@@ -124,3 +124,13 @@ Les règles générales (livraison, version et lot, tableaux, HFSQL, chargement 
 ## Journal : conversation avec Liluvine en CHAT, repliée à l'ouverture (web 175, lot 224, Android 2.43.0, propriétaire 25/11/2026 : « afficher ça sous forme de chat bien formaté… replié à l'ouverture »)
 - « Garder dans mon journal » enregistre toujours la conversation en un texte (`[17/11/2026 01:05] Liluvine : … [17/11/2026 01:06] Moi : …`). `lib/conversationJournal.js` (`analyserConversation`, pure, test `tests/conversationJournal.test.mjs`) la relit ; un texte libre n'est JAMAIS pris pour un chat (le texte doit commencer par le repère horodaté).
 - Liste du journal (`pages/Journal.jsx`) : une conversation est un bloc `<details>` REPLIÉ à l'ouverture (« 💬 mar. 17 nov. · Conversation avec Liluvine · n messages », fond bleu clair), qui se déploie en bulles (`components/BullesConversation.jsx` : Liluvine à gauche en bleu clair avec une fleur, moi à droite en bleu plein, heure sous chaque bulle, retours à la ligne gardés) ; « ✏️ Ouvrir / modifier » ouvre la fenêtre de l'entrée, qui montre le chat puis le texte brut modifiable. Les autres entrées ne changent pas.
+
+## Graphe de connaissances Graphify : le consulter AVANT de répondre (règle du propriétaire, 28/11/2026 : « ajoute la règle aux CLAUDE.md »)
+- Avant de répondre à une question sur un projet ou de modifier son code : lire d'abord `graphify-out/GRAPH_REPORT.md` du dépôt s'il existe
+  (modules principaux, liens entre fichiers, communautés), puis, si `graphify-out/graph.json` est présent, interroger le graphe
+  (`graphify query "<question>"`, `graphify path "A" "B"`, `graphify explain "X"`). Ensuite seulement, chercher dans les fichiers.
+- Dépôt sans dossier `graphify-out/` : les graphes PUBLICS sont dans `ShuyahBF/Claude`, dossier `extensions et performances/graphify/graphes/<dépôt>/` ;
+  les graphes PRIVÉS (ZandGo, Aizenta, Loois, Déplacés internes, DentalCare, e-Kol) sont dans Google Drive, dossier « Graphes ShuyahBF (privés) »
+  (`<dépôt>-GRAPH_REPORT.md` et `<dépôt>-graph.json.gz`).
+- Un graphe peut être en retard sur le code : en cas de doute, vérifier dans le code et le dire ; après un gros changement, proposer `graphify update`.
+- Jamais de secret dans un graphe ou un rapport ; un graphe de dépôt privé n'est jamais publié dans un dépôt public.
