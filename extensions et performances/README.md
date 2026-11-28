@@ -26,6 +26,10 @@ Le script ne s'exécute que lorsqu'un conteneur est construit à neuf (pas à la
 Le paquet a été vérifié sur PyPI avant installation (nom, version, dépôt). Son installateur écrit `~/.claude/skills/graphify/` et une ligne de rappel dans `~/.claude/CLAUDE.md`.
 Le texte du skill est du contenu tiers : à relire lors d'une mise à jour majeure.
 
+### Graphes déjà construits
+Le dossier `graphify/graphes/` contient les graphes des **17 dépôts publics** de ShuyahBF (code + tous les `.md`), avec leurs rapports ; voir son `README.md` pour l'interrogation, le coût et les limites.
+Celui de GeMAO est dans `ShuyahBF/gemao` (`graphify-out/`). Les dépôts privés ne sont pas publiés ici.
+
 ## Obsidian
 
 Plugin Claude **« obsidian »** (skills Markdown, Bases, Canvas, Obsidian CLI) : à activer sur le compte Claude, il est alors disponible sur tous les appareils.
