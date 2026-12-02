@@ -147,3 +147,15 @@ Les règles générales (livraison, version et lot, tableaux, HFSQL, chargement 
   aide sous le champ, focus coloré, pied avec « Modifié, non enregistré » (règle 15). Pas de formulaire nu ni de champs sans mise en valeur ; les écrans existants suivent lot par lot, tout écran créé ou retouché applique la règle.
 - **Outils et scripts livrés** : compte rendu concis (ce que fait l'outil, pas le détail de l'implémentation) pour garder une vue d'ensemble.
 - **Charte graphique de CE dépôt** (ne jamais reprendre celle d'une autre plateforme, par exemple GeMAO : graphite / blanc / orange) : charte auRor (`mobile-payments-web/frontend/tailwind.config.js`) — `primary` azur #006bf7 (boutons, liens), `primary-dark`, `accent` bleu profond #0a3d9e (sur-titres), `ink` #0f1d3d (texte et bandeaux), `creme` (fond), échelle `nuit-950…600` pour les bandeaux sombres ; touches `auror.*` (cyan, menthe, violet, émeraude, rouge) rares, jamais seules (règle 16). S'applique à `mobile-payments-web` ; l'application Android `mobile-payments-app` suit sa charte Compose existante.
+
+## Gestion hôtelière (dossier `hotel-management/`, propriétaire 02/12/2026)
+- Application complète pour hôtel : chambres et appartements meublés ou non, séjours à la nuit / semaine / mois, réservation et paiement en ligne,
+  arrivées / départs, fiches clients, factures et proforma, services de chambre (ménage, repassage, mini-bar), personnel, Centre de Messagerie calqué sur SAWALI,
+  tableau de bord. Serveur FastAPI + SQLAlchemy (SQLite en local, PostgreSQL sur Render), site React / Vite / Tailwind. Détails : `hotel-management/README.md`.
+- **Charte graphique** : celle de SAWALI (bleu nuit `#0E1F3D`, bleu électrique `#1E90FF`, fond `#F8FAFC`, Space Grotesk + Geist), pas celle d'auRor.
+- **Anonymisation** (spécification du propriétaire) : seuls le super-administrateur, l'administrateur et le gérant voient les identités ; pour les autres rôles le SERVEUR
+  envoie « Client C0042 » / « Agent 7F3A » et masque les coordonnées (`backend/app/anonymisation.py`, rôles listés dans `security.py`, réglable dans Paramètres). Toute nouvelle route qui renvoie un nom passe par ces fonctions.
+- **Données de test** : lignes marquées `is_test`, générées et supprimées UNIQUEMENT par le super-administrateur (`backend/app/donnees_test.py`, Paramètres → Données de test) ; jamais de suppression de données réelles.
+- Version et lot : `backend/lot.py` à mettre à jour à chaque déploiement, carte « Nouveautés » dans `backend/nouveautes.py` (règles 1, 2 et 5).
+- Chaque prestation de service porte le membre du personnel affecté (`assigne_id`) ; les départs créent automatiquement les fiches de ménage et d'inventaire du mini-bar.
+- Tests : `cd hotel-management/backend && python -m pytest`.
