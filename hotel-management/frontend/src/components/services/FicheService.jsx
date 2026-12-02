@@ -22,7 +22,8 @@ export const listeControle = (type) => (CONTROLES[type] || []).map((l) => ({ lib
 
 const num = (v) => Math.max(0, parseInt(v, 10) || 0);
 
-export default function FicheService({ service, ecriture, onFermer, onMaj }) {
+export default function FicheService({ service: serviceInitial, ecriture, onFermer, onMaj }) {
+  const [service, setService] = useState(serviceInitial); // fiche courante (mise à jour après démarrage)
   const [lignes, setLignes] = useState(service.lignes || []);
   const [notes, setNotes] = useState(service.notes || "");
   const [modifie, setModifie] = useState(false);
@@ -39,10 +40,12 @@ export default function FicheService({ service, ecriture, onFermer, onMaj }) {
 
   // Enregistre la fiche (lignes + notes) ; retourne la fiche à jour
   const enregistrer = () => put(`/services/${service.id}`, { chambre_id: service.chambre_id, type: t, lignes, notes, assigne_id: undefined, reservation_id: service.reservation_id });
-  const action = async (enCours, fn, ok) => {
+  const action = async (enCours, fn, ok, fermer = true) => {
     try {
       const r = await avecAvis(enCours, async () => { if (editable && modifie) await enregistrer(); return fn(); }, ok);
-      setModifie(false); onMaj(); if (r?.statut) onFermer();
+      setModifie(false); onMaj();
+      // Démarrer garde la fiche ouverte (on peut saisir les quantités) ; terminer, annuler et facturer la ferment
+      if (r?.statut === "en_cours") setService(r); else if (fermer) onFermer();
     } catch { /* déjà signalé */ }
   };
 
@@ -71,7 +74,7 @@ export default function FicheService({ service, ecriture, onFermer, onMaj }) {
       modifie={editable ? modifie : undefined}
       pied={<>
         {editable && <BoutonIcone icone={Save} titre="Enregistrer la fiche" couleur="bleu" disabled={!modifie} onClick={() => action("Enregistrement en cours…", enregistrer, "Fiche enregistrée.")} />}
-        {ecriture && service.statut === "a_faire" && <BoutonIcone icone={Play} titre="Démarrer la prestation" couleur="vert" onClick={() => action("Démarrage en cours…", () => post(`/services/${service.id}/demarrer`), "Prestation démarrée.")} />}
+        {ecriture && service.statut === "a_faire" && <BoutonIcone icone={Play} titre="Démarrer la prestation" couleur="vert" onClick={() => action("Démarrage en cours…", () => post(`/services/${service.id}/demarrer`), "Prestation démarrée.", false)} />}
         {ecriture && !verrou && <BoutonIcone icone={CheckCircle2} titre="Terminer la prestation" couleur="vert" onClick={() => action("Clôture en cours…", () => post(`/services/${service.id}/terminer`), "Prestation terminée.")} />}
         {ecriture && !verrou && <BoutonIcone icone={Ban} titre="Annuler la prestation" couleur="rouge" onClick={() => action("Annulation en cours…", () => post(`/services/${service.id}/annuler`), "Prestation annulée.")} />}
         {ecriture && service.statut === "termine" && service.montant > 0 && service.reservation_id && !service.facture_id &&
