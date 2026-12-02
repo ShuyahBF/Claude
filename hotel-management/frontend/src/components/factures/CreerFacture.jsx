@@ -10,7 +10,7 @@ import { BoutonIcone, BoutonPrincipal } from "../Boutons";
 import ChampClient from "../reservations/ChampClient";
 import { get, post, put } from "../../lib/api";
 import { avecAvis } from "../../lib/avis";
-import { dateFr, fcfa } from "../../lib/format";
+import { ajouterJours, aujourdhui, dateFr, fcfa } from "../../lib/format";
 
 export default function CreerFacture({ facture, onFermer, onFait }) {
   const edition = !!facture;
@@ -18,6 +18,7 @@ export default function CreerFacture({ facture, onFermer, onFait }) {
   const [type, setType] = useState(facture?.type || "proforma");
   const [reservations, setReservations] = useState([]);
   const [resaId, setResaId] = useState("");
+  const [filtre, setFiltre] = useState(""); // recherche dans la liste des séjours
   const [services, setServices] = useState(true);
   const [client, setClient] = useState(null);
   const [lignes, setLignes] = useState(facture?.lignes?.length ? facture.lignes.map((l) => ({ ...l })) : [{ libelle: "", quantite: 1, pu: 0 }]);
@@ -28,8 +29,10 @@ export default function CreerFacture({ facture, onFermer, onFait }) {
   const m = (fn) => (...a) => { setModifie(true); fn(...a); };
 
   // Liste des séjours facturables (création uniquement)
-  useEffect(() => { if (!edition) get("/reservations", { statut: "confirmee,arrivee,depart,en_attente", limite: 300 }).then(setReservations).catch((e) => setErreur(e.message)); }, [edition]);
+  useEffect(() => { if (!edition) get("/reservations", { statut: "confirmee,arrivee,depart,en_attente", du: ajouterJours(aujourdhui(), -120), limite: 800 }).then(setReservations).catch((e) => setErreur(e.message)); }, [edition]);
 
+  // Séjours correspondant au filtre saisi (le séjour déjà choisi reste toujours listé)
+  const visible = (r) => String(r.id) === resaId || `${r.code} ${r.client} ${r.chambre}`.toLowerCase().includes(filtre.toLowerCase());
   const majLigne = (i, k, v) => setLignes((ls) => ls.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
   const total = Math.max(0, lignes.reduce((s, l) => s + (Number(l.quantite) || 0) * (Number(l.pu) || 0), 0) - (Number(remise) || 0));
 
@@ -83,7 +86,8 @@ export default function CreerFacture({ facture, onFermer, onFait }) {
       )}
       {!edition && mode === "sejour" && (
         <Section titre="Séjour à facturer" icone={Receipt} couleur="brand">
-          <Champ label="Séjour" requis><Liste value={resaId} onChange={m((e) => setResaId(e.target.value))} vide="— Choisir un séjour —" options={reservations.map((r) => ({ valeur: String(r.id), libelle: `${r.code} · ${r.client} · ${r.chambre_numero} · ${dateFr(r.date_arrivee)} → ${dateFr(r.date_depart)} · ${fcfa(r.total_du)}` }))} /></Champ>
+          <Entree value={filtre} onChange={(e) => setFiltre(e.target.value)} placeholder="Filtrer les séjours (code, client, chambre…)" aria-label="Filtrer les séjours" className="mb-2" />
+          <Champ label={`Séjour (${reservations.filter(visible).length})`} requis><Liste value={resaId} onChange={m((e) => setResaId(e.target.value))} vide="— Choisir un séjour —" options={reservations.filter(visible).map((r) => ({ valeur: String(r.id), libelle: `${r.code} · ${r.client} · ${r.chambre_numero} · ${dateFr(r.date_arrivee)} → ${dateFr(r.date_depart)} · ${fcfa(r.total_du)}` }))} /></Champ>
           <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={services} onChange={m((e) => setServices(e.target.checked))} />Inclure les prestations terminées (mini-bar, repassage…)</label>
         </Section>
       )}
