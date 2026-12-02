@@ -3,7 +3,7 @@
 # (règle : modifier backend/lot.py à CHAQUE déploiement, ce qui force aussi le redéploiement).
 services:
   - type: web
-    name: hotel-gestion
+    name: hotel-sng
     runtime: docker
     rootDir: hotel-management
     dockerfilePath: ./Dockerfile
