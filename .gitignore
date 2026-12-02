@@ -4,3 +4,9 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+
+# Gestion hôtelière : données locales, dépendances et site compilé
+hotel-management/backend/data/
+hotel-management/frontend/node_modules/
+hotel-management/frontend/dist/
+.pytest_cache/
