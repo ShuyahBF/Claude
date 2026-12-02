@@ -9,7 +9,7 @@ Charte graphique SAWALI (bleu nuit `#0E1F3D`, bleu électrique `#1E90FF`), inter
 | Domaine | Fonctions |
 |---|---|
 | **Page d'accueil** | Recherche par dates / type de séjour / personnes / meublé ; photos (galerie) et détails de chaque chambre ; réservation en ligne en 4 étapes ; paiement de l'acompte ; « Ma réservation » (consulter, payer, annuler) ; chat avec la réception |
-| **Chambres** | Chambre ou appartement, meublé ou non, étage, capacité, 3 tarifs (nuit / semaine / mois), 38 commodités : ventilation (standard), climatisation, wifi, télévision nationale ou satellite, mini-bar, coffre-fort, piscine, navette aéroport… ; photos envoyées ou illustrations |
+| **Chambres** | Chambre ou appartement, meublé ou non, étage, capacité, 3 tarifs (nuit / semaine / mois), 40 commodités : ventilation (standard), climatisation, wifi, télévision nationale ou satellite, mini-bar, coffre-fort, piscine, navette aéroport… ; photos envoyées ou illustrations |
 | **Réservations** | Contrôle de disponibilité (aucun chevauchement) et de capacité, plan des chambres, acompte, confirmation, annulation, absence |
 | **Arrivées / départs** | Fiche de renseignements du client exigée à l'arrivée ; solde exigé au départ ; au départ, fiches de **ménage** et d'**inventaire du mini-bar** créées et affectées automatiquement |
 | **Factures** | Proforma → facture (FAC-AAAA-NNNN), lignes hébergement + taxe de séjour + prestations, TVA, remise, acomptes rattachés, impression |
@@ -26,7 +26,7 @@ la recherche par nom est désactivée pour eux, sinon elle permettrait de devine
 L'administrateur peut élargir la liste des rôles autorisés dans *Paramètres → Identités visibles*.
 
 ## Données de test
-Au tout premier démarrage, le site est rempli de données de démonstration (26 chambres et appartements, ~85 clients, ~150 séjours, factures, paiements,
+Au tout premier démarrage, le site est rempli de données de démonstration (27 chambres et appartements, 84 clients, ~150 séjours, factures, paiements,
 prestations, conversations, personnel de 15 comptes `@hotel-demo.test`). **Seul le super-administrateur** peut les générer ou les supprimer
 (*Paramètres → Données de test*) ; la suppression ne touche jamais aux données réelles. Le mot de passe des comptes de test est tiré au hasard
 à chaque génération et n'est affiché qu'une fois (à l'écran, et dans le journal du serveur au premier démarrage).
