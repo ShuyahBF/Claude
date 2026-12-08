@@ -188,32 +188,53 @@ class PontAuRor(private val activite: WebActivity) {
             var chaineMasquee = ""               // même chaîne avec le code secret remplacé par **** : c'est CELLE-CI que le bouton « copier » du débogage met dans le presse-papiers
             var chaine = ""                      // chaîne exactement envoyée (code secret en clair) : rendue au site pour l'affichage de débogage, jamais enregistrée
             fun finir(r: JSONObject) { if (!termine) { termine = true; if (chaine.isNotBlank()) { r.put("chaine", chaine); r.put("chaine_masquee", chaineMasquee) }; activite.retour(id, r) } }
-            FenetrePaiement(activite).afficher(FenetrePaiement.lire(resume).let { if (it.operateur.isBlank()) it.copy(operateur = operateur) else it }, montant, true,
-                surValider = { pin ->
-                    // Le service d'accessibilité doit être activé une fois : sinon on ouvre les réglages et on explique
-                    if (!SaisieUssd.serviceActif(contexte)) {
-                        try { contexte.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
-                        finir(JSONObject().put("erreur", "Activation nécessaire (une seule fois) : dans Réglages → Accessibilité → Applications installées, activez « auRor direct », puis revenez ici et appuyez sur Réessayer. " +
-                            "Si Android grise l'option : Réglages → Applications → auRor direct → ⋮ → « Autoriser les paramètres restreints »."))
-                        return@afficher
-                    }
-                    activite.demanderAutorisations(arrayOf(Manifest.permission.CALL_PHONE)) { _ ->
-                        if (!UssdDirect.autorise(contexte)) { finir(JSONObject().put("erreur", "Autorisation « Appels » refusée : utilisez « Composer sur ce téléphone ».")); return@demanderAutorisations }
-                        chaine = "${code.trim()}  puis, dans la fenêtre de l'opérateur, saisie du code secret : $pin"
-                        chaineMasquee = "${code.trim()}  puis, dans la fenêtre de l'opérateur, saisie du code secret : ****"
-                        // Armer le service (il tapera le code secret), puis composer le code SANS code secret
-                        JournalUssd.ajouter(contexte, "Paiement en deux temps : code composé = ${code.trim()} (le code secret sera tapé dans la fenêtre de l'opérateur)")
-                        SaisieUssd.armer(contexte, pin) { r ->
-                            // Retour dans auRor une fois la réponse lue
-                            try { contexte.startActivity(Intent(contexte, WebActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
-                            finir(if (r.texte != null) JSONObject().put("texte", r.texte) else JSONObject().put("erreur", r.erreur ?: "Échec de l'envoi."))
+            // 2.45 : l'activation d'Accessibilité est contrôlée AVANT de demander le montant et le code secret (avant, l'utilisateur tapait son code secret pour rien).
+            // Sans le service, deux choix : l'activer (une seule fois) ou faire composer le code par auRor et taper soi-même le code secret dans la fenêtre de l'opérateur
+            // (plus de copier / coller du code dans le composeur).
+            fun lancer(automatique: Boolean) {
+                FenetrePaiement(activite).afficher(FenetrePaiement.lire(resume).let { if (it.operateur.isBlank()) it.copy(operateur = operateur) else it }, montant, automatique,
+                    surValider = { pin ->
+                        activite.demanderAutorisations(arrayOf(Manifest.permission.CALL_PHONE)) { _ ->
+                            if (!UssdDirect.autorise(contexte)) { finir(JSONObject().put("erreur", "Autorisation « Appels » refusée : utilisez « Composer sur ce téléphone ».")); return@demanderAutorisations }
+                            val intentionAppel = Intent(Intent.ACTION_CALL, Uri.parse("tel:" + Uri.encode(code.trim()))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            if (!automatique) {
+                                // Mode manuel : auRor compose le code, l'utilisateur tape son code secret dans la fenêtre de l'opérateur
+                                JournalUssd.ajouter(contexte, "Paiement manuel : code composé = ${code.trim()} (code secret à taper dans la fenêtre de l'opérateur)")
+                                try {
+                                    contexte.startActivity(intentionAppel)
+                                    finir(JSONObject().put("texte", "Code composé : tapez votre code secret dans la fenêtre de l'opérateur, puis appuyez sur Envoyer."))
+                                } catch (e: Exception) { finir(JSONObject().put("erreur", "Impossible de composer le code : " + (e.message ?: e.javaClass.simpleName))) }
+                                return@demanderAutorisations
+                            }
+                            chaine = "${code.trim()}  puis, dans la fenêtre de l'opérateur, saisie du code secret : $pin"
+                            chaineMasquee = "${code.trim()}  puis, dans la fenêtre de l'opérateur, saisie du code secret : ****"
+                            // Armer le service (il tapera le code secret), puis composer le code SANS code secret
+                            JournalUssd.ajouter(contexte, "Paiement en deux temps : code composé = ${code.trim()} (le code secret sera tapé dans la fenêtre de l'opérateur)")
+                            SaisieUssd.armer(contexte, pin) { r ->
+                                // Retour dans auRor une fois la réponse lue
+                                try { contexte.startActivity(Intent(contexte, WebActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+                                finir(if (r.texte != null) JSONObject().put("texte", r.texte) else JSONObject().put("erreur", r.erreur ?: "Échec de l'envoi."))
+                            }
+                            try { contexte.startActivity(intentionAppel) }
+                            catch (e: Exception) { SaisieUssd.terminer(UssdDirect.Reponse(null, "Impossible de composer le code : " + (e.message ?: e.javaClass.simpleName))) }
                         }
-                        try {
-                            contexte.startActivity(Intent(Intent.ACTION_CALL, Uri.parse("tel:" + Uri.encode(code.trim()))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        } catch (e: Exception) { SaisieUssd.terminer(UssdDirect.Reponse(null, "Impossible de composer le code : " + (e.message ?: e.javaClass.simpleName))) }
-                    }
-                },
-                surAnnuler = { finir(JSONObject().put("erreur", "Paiement annulé : rien n'a été envoyé.")) })
+                    },
+                    surAnnuler = { finir(JSONObject().put("erreur", "Paiement annulé : rien n'a été envoyé.")) })
+            }
+            if (SaisieUssd.serviceActif(contexte)) { lancer(true); return@runOnUiThread }
+            android.app.AlertDialog.Builder(activite)
+                .setTitle("Envoi automatique du code secret")
+                .setMessage("auRor peut taper votre code secret à votre place dans la fenêtre de l'opérateur. Pour cela, activez « auRor direct » dans Accessibilité (une seule fois).\n\n" +
+                    "Sinon, auRor compose le code et vous tapez vous-même votre code secret dans la fenêtre de l'opérateur.\n\n" +
+                    "Si Android grise l'option : Réglages → Applications → auRor direct → ⋮ → « Autoriser les paramètres restreints ».")
+                .setPositiveButton("Activer (une fois)") { _, _ ->
+                    try { contexte.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+                    finir(JSONObject().put("erreur", "Activez « auRor direct » dans Réglages → Accessibilité → Applications installées, puis revenez ici et appuyez sur Réessayer."))
+                }
+                .setNegativeButton("Taper le code moi-même") { _, _ -> lancer(false) }
+                .setNeutralButton("Annuler") { _, _ -> finir(JSONObject().put("erreur", "Paiement annulé : rien n'a été envoyé.")) }
+                .setOnCancelListener { finir(JSONObject().put("erreur", "Paiement annulé : rien n'a été envoyé.")) }
+                .show()
         }
     }
 
