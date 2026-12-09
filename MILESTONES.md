@@ -204,6 +204,11 @@ concerné.
   (même modèle de données) ; Production : Recette -> Formulation.
   Doublons auto-liluvine : auto_add_new_contact_if_enabled cherchait « +digits »
   exact -> reconnaissance sur 8 derniers chiffres. 107 tests autonomes, E2E navigateur OK. Ensuite : découpage de server.py par lots. Lot 26 : 395/395 sondes OK sur 15 min.
+- **Sawali lot 517 — Registre des erreurs rouvert au serveur WebDev (Kalanda)** — **publié** le 2026-12-09
+  (PR #670, commit 1d721d7, version 1.707). 185.124.200.63 (serveur WebDev du propriétaire, relais Aizenta/Biolog/eKol)
+  en liste noire → 403 en boucle depuis ≥ 01/12. Exemption liste noire pour /api/errors/ingest seulement
+  (ERRORS_INGEST_IPS_AUTORISEES), doublons 10 min → OK sans fiche, frein 30/min/IP (429), réglages en cache 15 s.
+  Après déploiement : 503 = Registre EN PAUSE → le propriétaire doit lever la pause dans Paramètres.
 - **Sawali lot 516 — fichiers absents mémorisés + état des postes Loois** — **publié** le 2026-12-09
   (PR #669, commit f321af7, version 1.706). /api/files lents = 404 de fichiers absents de R2 (4-6 lectures R2,
   2 à la fois, jusqu'à 13 s) → marque files.absent_stockage_le (24 h, jamais sur panne R2, effacée si retour),
