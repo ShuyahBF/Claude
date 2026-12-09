@@ -36,7 +36,8 @@ router = APIRouter(prefix="/webhooks", tags=["Retours de SAWALI"])
 VALIDITE_SECONDES = 300                                      # un retour signé n'est valable que 5 minutes (contre le rejeu)
 # Identifiant d'un message de partage : smspart-<uuid>-txt  ou  smspart-<uuid>-img<n>
 # Web 185 : nouvel essai n → smspart-<uuid>-r<n>-txt  ou  smspart-<uuid>-r<n>-img<k>
-RE_MESSAGE = re.compile(r"^smspart-([0-9a-f-]{36})-(?:r(\d{1,2})-)?(txt|img\d{1,2})$")
+# Version 187 : texte découpé → txt, txt2, txt3…
+RE_MESSAGE = re.compile(r"^smspart-([0-9a-f-]{36})-(?:r(\d{1,2})-)?(txt\d{0,2}|img\d{1,2})$")
 # État annoncé par Liluvine → état gardé. Le RANG évite qu'un « remis » tardif écrase un « lu ».
 ETATS = {"sent": "envoye", "envoye": "envoye", "delivered": "remis", "remis": "remis", "read": "lu", "lu": "lu", "failed": "echec", "echec": "echec", "error": "echec"}
 RANG = {"envoye": 1, "remis": 2, "lu": 3, "echec": 4}

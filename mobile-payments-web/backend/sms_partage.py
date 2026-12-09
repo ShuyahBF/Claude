@@ -30,11 +30,12 @@ def date_heure_fr(quand_ms: int) -> str:
     return datetime.fromtimestamp(int(quand_ms) / 1000, tz=timezone.utc).strftime("%d/%m/%Y %H:%M")
 
 
-def message_texte(numero: str, origine: str, quand_partage: datetime, elements: Iterable[dict]) -> str:
-    """Message WhatsApp qui regroupe les SMS partagés EN TEXTE (le solde est déjà biffé dans `texte`)."""
-    lignes = [f"🧾 Preuve de paiement n° {numero}",
+def message_texte(numero: str, origine: str, quand_partage: datetime, elements: Iterable[dict], debut: int = 1, partie: str = "") -> str:
+    """Message WhatsApp qui regroupe les SMS partagés EN TEXTE (le solde est déjà biffé dans `texte`).
+    Version 187 : `debut` = numéro du premier SMS de ce message, `partie` = « 2/3 » quand le partage tient en plusieurs messages."""
+    lignes = [f"🧾 Preuve de paiement n° {numero}" + (f" ({partie})" if partie else ""),
               f"Partagée par {origine} via auRor le {quand_partage.strftime('%d/%m/%Y %H:%M')}", ""]
-    for i, e in enumerate(elements, 1):
+    for i, e in enumerate(elements, debut):
         lignes.append(f"{i}) {e['adresse']} · {date_heure_fr(e['quand'])}")
         lignes.append(f"« {e['texte']} »")
         lignes.append("")

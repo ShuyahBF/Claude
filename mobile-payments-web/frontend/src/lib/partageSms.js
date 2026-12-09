@@ -12,6 +12,8 @@ import { biffer, MASQUE } from "@/lib/biffer";
 export { biffer, MASQUE };
 
 // Version 186 : l'indicatif n'est utile que hors du Burkina Faso (le pays choisi à gauche du champ l'ajoute tout seul)
+// Version 187 : avertissement affiché dès qu'un SMS est coché « En image »
+export const AVERTISSEMENT_IMAGES = "Chaque SMS en image part dans un message WhatsApp séparé : au-delà de quelques messages, WhatsApp peut bloquer l'envoi. Le texte (un seul message) est plus sûr.";
 export const AIDE_NUMERO = "Burkina Faso : les 8 chiffres suffisent (+226 est ajouté). Autre pays : choisissez-le dans la liste à gauche.";
 
 /**
@@ -86,9 +88,10 @@ export async function lirePartages() {
  * Web 185 — RÉESSAYER un partage en échec, au même numéro ou à un autre : les images des SMS « en image » sont refabriquées
  * ici à partir du texte gardé (solde déjà biffé), car le serveur ne garde jamais les images. Rend le partage (statut « en_cours »).
  */
-export async function reessayerPartage(partage, telephone) {
+export async function reessayerPartage(partage, telephone, garderImages = false) {
+  // Version 187 : EN TEXTE par défaut (un seul message) ; les images ne sont fabriquées que si on choisit de les renvoyer
   const images = {};
-  partage.sms.forEach((s, i) => { if (s.en_image) images[String(i)] = imageSms({ adresse: s.adresse, quand: s.quand, texte: s.texte }); });
-  const r = await apiClient.post(`/sms-partages/${partage.id}/reessayer`, { telephone, accord: true, images });
+  if (garderImages) partage.sms.forEach((s, i) => { if (s.en_image) images[String(i)] = imageSms({ adresse: s.adresse, quand: s.quand, texte: s.texte }); });
+  const r = await apiClient.post(`/sms-partages/${partage.id}/reessayer`, { telephone, accord: true, images, garder_images: garderImages });
   return r.data;
 }

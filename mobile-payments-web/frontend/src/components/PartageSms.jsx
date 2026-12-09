@@ -3,7 +3,7 @@ import ChampTelephone from "@/components/ChampTelephone";
 import Modal from "@/components/Modal";
 import { useToast } from "@/components/Toast";
 import { messageErreur } from "@/lib/api";
-import { AIDE_NUMERO, biffer, envoyerPartage, imageSms, retrouverCorps } from "@/lib/partageSms";
+import { AIDE_NUMERO, AVERTISSEMENT_IMAGES, biffer, envoyerPartage, imageSms, retrouverCorps } from "@/lib/partageSms";
 import { decouperEnLots, libelleEnvoi, nombrePartages, SMS_PAR_PARTAGE } from "@/lib/lotsPartage";   // web 184 : plus de 8 SMS → plusieurs partages
 
 const dateHeure = (ms) => new Date(ms).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
@@ -81,6 +81,8 @@ export default function PartageSms({ lignes, ouvert, onFermer, surEnvoye }) {
             <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900" data-testid="partage-en-plusieurs">
               📦 {partageables.length} SMS : l'envoi part automatiquement en <b>{nombrePartages(partageables.length)} partages</b> de {SMS_PAR_PARTAGE} SMS au plus
               (chacun compte dans les 20 partages par jour d'un compte ; pas de plafond pour l'administrateur).</p>)}
+          {/* Version 187 : le texte est le choix par défaut ; avertissement dès qu'un SMS part en image */}
+          {nbImages > 0 && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900" data-testid="avertissement-images">⚠️ {nbImages} SMS en image. {AVERTISSEMENT_IMAGES}</p>}
           {introuvables.length > 0 && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">{introuvables.length} SMS ne sont plus dans la boîte de réception de ce téléphone : ils ne seront pas partagés.</p>}
           {partageables.length === 0 ? <p className="text-sm text-gray-600">Aucun SMS à partager.</p> : (
             <ul className="space-y-2" data-testid="apercu-partage">

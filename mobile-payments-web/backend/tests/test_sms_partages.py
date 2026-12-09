@@ -301,8 +301,9 @@ def test_reessayer_controles(client, utilisateur, sawali, sans_envoi):
     url = f"/api/sms-partages/{p['id']}/reessayer"
     assert client.post(url, headers=h, json={"telephone": "76 55 44 33", "accord": False}).status_code == 422          # accord obligatoire
     assert client.post(url, headers=h, json={"telephone": "12", "accord": True}).status_code == 422                    # numéro invalide
-    assert client.post(url, headers=h, json={"telephone": "76 55 44 33", "accord": True}).status_code == 422          # image refabriquée manquante
-    r = client.post(url, headers=h, json={"telephone": "76 55 44 33", "accord": True, "images": {"0": IMG}})
+    # Images demandées (version 187 : seulement avec garder_images) mais absentes → refus
+    assert client.post(url, headers=h, json={"telephone": "76 55 44 33", "accord": True, "garder_images": True}).status_code == 422
+    r = client.post(url, headers=h, json={"telephone": "76 55 44 33", "accord": True, "garder_images": True, "images": {"0": IMG}})
     assert r.status_code == 200 and sans_envoi[-1][1] == {0: IMG}
     assert client.post("/api/sms-partages/inconnu/reessayer", headers=h, json={"telephone": "76 55 44 33", "accord": True}).status_code == 404
 
@@ -367,3 +368,47 @@ def test_refus_502_de_whatsapp_relaye_et_traduit(sawali):
         assert False, "une erreur était attendue"
     except sms_partages.HTTPException as exc:
         assert exc.status_code == 502 and "24 h" in exc.detail
+
+
+# --- Version 187 : texte par défaut ; texte découpé en messages de 850 caractères au plus ---
+def test_reessayer_en_texte_par_defaut(client, utilisateur, sawali, sans_envoi):
+    _, h, _ = utilisateur
+    p = _echoue(client, h, sans_envoi, elements=[{"adresse": "OM", "quand": 1, "texte": "Paiement", "image": IMG}])
+    r = client.post(f"/api/sms-partages/{p['id']}/reessayer", headers=h, json={"telephone": "76 55 44 33", "accord": True})
+    assert r.status_code == 200, r.text
+    partage, images = sans_envoi[-1]
+    assert images == {} and partage["sms"][0]["en_image"] is False                       # parti en texte, sans image demandée
+    assert asyncio.run(db.sms_partages.find_one({"id": p["id"]}))["sms"][0]["en_image"] is False
+    # garder_images=True : l'image est exigée et renvoyée
+    asyncio.run(db.sms_partages.update_one({"id": p["id"]}, {"$set": {"statut": "echec", "sms.0.en_image": True}}))
+    assert client.post(f"/api/sms-partages/{p['id']}/reessayer", headers=h, json={"telephone": "76 55 44 33", "accord": True, "garder_images": True}).status_code == 422
+    r = client.post(f"/api/sms-partages/{p['id']}/reessayer", headers=h, json={"telephone": "76 55 44 33", "accord": True, "garder_images": True, "images": {"0": IMG}})
+    assert r.status_code == 200 and sans_envoi[-1][1] == {0: IMG}
+
+
+def test_texte_long_decoupe_en_plusieurs_messages(sawali):
+    p = _partage()
+    long = "Paiement de 15 000 FCFA reussi chez le marchand " + "x" * 300
+    p["sms"] = [{"adresse": f"OM{i}", "quand": 1763576520000 + i, "texte": long, "en_image": False} for i in range(8)]
+    asyncio.run(db.sms_partages.update_one({"id": "pid-1"}, {"$set": {"sms": p["sms"]}}))
+    asyncio.run(sms_partages.expedier(p, {}))
+    envois = [json.loads(q.content) for q in sawali]
+    assert len(envois) > 1 and all(len(e["message"]) <= sms_partages.TEXTE_MESSAGE_MAX for e in envois)
+    assert envois[0]["id"].endswith("-txt") and envois[1]["id"].endswith("-txt2")
+    assert f"(1/{len(envois)})" in envois[0]["message"]
+    tout = "\n".join(e["message"] for e in envois)
+    assert all(f"{i}) OM{i - 1}" in tout for i in range(1, 9))                            # numérotation continue, aucun SMS perdu
+    d = asyncio.run(db.sms_partages.find_one({"id": "pid-1"}, {"_id": 0}))
+    assert d["nb_textes"] == len(envois) and sms_partages.reception(d)["attendus"] == len(envois)
+
+
+def test_retour_d_un_message_texte_suivant(client, sawali):
+    ident = "cdcdcdcd-1234-1234-1234-123456789012"
+    _partage(); asyncio.run(db.sms_partages.update_one({"id": "pid-1"}, {"$set": {"id": ident, "statut": "envoye", "nb_textes": 2}}))
+    def etat():
+        return sms_partages.vue(asyncio.run(db.sms_partages.find_one({"id": ident}, {"_id": 0})))["reception"]
+    _retour(client, {"type": "statut", "id": f"smspart-{ident}-txt", "statut": "delivered"})
+    assert etat()["etat"] == "envoye" and etat()["attendus"] == 2                       # le 2e message n'a pas encore de nouvelle
+    _retour(client, {"type": "statut", "id": f"smspart-{ident}-txt2", "statut": "delivered"})
+    assert etat()["etat"] == "remis"
+    asyncio.run(db.sms_partages.delete_many({"id": ident}))
