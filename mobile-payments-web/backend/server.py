@@ -11,6 +11,8 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from catalogue_defaut import initialiser_catalogue
@@ -18,6 +20,7 @@ from config import get_settings
 from db import db, ensure_indexes
 import presence_sawali
 import version_plateforme
+from messages_validation import erreurs_en_francais
 from signal_connexion import adresse_ip
 from routes import abonnement, annonceurs, presse, android, anniversaires, archives, auth, catalogue, comptes, comptes_marchands, garde, marchands, meteo, ocr, paiements, presence, publicites, push, qr_operateurs, rappels, rappels_medicaments, rappels_paiements, carnet_ussd, voix, cartes, suppression_compte, portefeuille, journal_operateur, agenda, journal_intime, sauvegarde, moderation_admin, empreinte, google, flux, pieces, sms_partages, retours_sawali
 import support_sawali
@@ -28,6 +31,13 @@ settings = get_settings()
 log = logging.getLogger("paiement_mobile")
 
 app = FastAPI(title="auRor API", version=str(version_plateforme.VERSION or "dev"))
+
+
+# Web 184 : refus de validation (422) en FRANÇAIS — « 8 éléments au maximum, 18 reçus » au lieu de
+# « List should have at most 8 items after validation, not 18 ». Même format de réponse qu'avant.
+@app.exception_handler(RequestValidationError)
+async def validation_en_francais(_request: Request, exc: RequestValidationError):
+    return JSONResponse(status_code=422, content={"detail": erreurs_en_francais(exc.errors())})
 
 app.add_middleware(
     CORSMiddleware,

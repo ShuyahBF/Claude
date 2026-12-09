@@ -3,7 +3,7 @@
 // En résumé (pour un développeur WinDev) : le serveur accepte 8 SMS au plus par partage (ELEMENTS_MAX de
 // backend/routes/sms_partages.py). Quand l'utilisateur en coche davantage (18 par exemple), le site ne
 // refuse plus : il envoie automatiquement 3 partages (8 + 8 + 2), l'un après l'autre. Chaque partage
-// reçoit son numéro SMP-… et compte dans les 20 partages par jour. Logique PURE (aucun import) : testée
+// reçoit son numéro SMP-… et compte dans les 20 partages par jour (aucun plafond pour l'administrateur). Logique PURE (aucun import) : testée
 // sans navigateur par tests/lotsPartage.test.mjs.
 
 // Même valeur que ELEMENTS_MAX côté serveur (le serveur renvoie aussi « elements_max » avec la liste des partages).

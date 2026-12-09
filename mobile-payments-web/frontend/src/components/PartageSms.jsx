@@ -54,7 +54,7 @@ export default function PartageSms({ lignes, ouvert, onFermer, surEnvoye }) {
         const p = await envoyerPartage({ telephone, elements });
         numeros.push(p.numero); idsEnvoyes.push(...lot.map((l) => l.id));
       } catch (err) {
-        // Échec en cours de route (ex. limite de 20 partages par jour) : on garde ce qui est parti, on décoche
+        // Échec en cours de route (ex. 20 partages par jour atteints) : on garde ce qui est parti, on décoche
         // les SMS déjà envoyés, et les autres restent cochés pour réessayer plus tard (aucun doublon).
         const motif = messageErreur(err, "Partage impossible");
         if (numeros.length) {
@@ -79,8 +79,8 @@ export default function PartageSms({ lignes, ouvert, onFermer, surEnvoye }) {
           <p className="rounded-lg bg-blue-50 p-2 text-xs text-blue-900">🔒 Le <b>solde</b> est biffé avant l'envoi : il n'apparaît ni dans le message ni dans l'image.</p>
           {nombrePartages(partageables.length) > 1 && (
             <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900" data-testid="partage-en-plusieurs">
-              📦 {partageables.length} SMS : l'envoi se fait en <b>{nombrePartages(partageables.length)} partages</b> de {SMS_PAR_PARTAGE} SMS au plus,
-              qui comptent chacun dans les 20 partages par jour.</p>)}
+              📦 {partageables.length} SMS : l'envoi part automatiquement en <b>{nombrePartages(partageables.length)} partages</b> de {SMS_PAR_PARTAGE} SMS au plus
+              (chacun compte dans les 20 partages par jour d'un compte ; pas de plafond pour l'administrateur).</p>)}
           {introuvables.length > 0 && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">{introuvables.length} SMS ne sont plus dans la boîte de réception de ce téléphone : ils ne seront pas partagés.</p>}
           {partageables.length === 0 ? <p className="text-sm text-gray-600">Aucun SMS à partager.</p> : (
             <ul className="space-y-2" data-testid="apercu-partage">
