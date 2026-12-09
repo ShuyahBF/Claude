@@ -162,7 +162,7 @@ export default function LectureSms() {
         {affichees.length > 0 && (
           <ul className="space-y-2" data-testid="lignes-sms">
             {affichees.slice(0, 100).map((l) => (
-              <li key={l.id} className="rounded-xl border border-gray-200 p-3 text-sm">
+              <li key={l.id} className="rounded-xl border border-primary/70 bg-white p-3 shadow-sm text-sm">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
                   <span className="font-semibold text-nuit-900">{l.adresse}</span>
                   <span>{dateHeure(l.quand)}</span>
