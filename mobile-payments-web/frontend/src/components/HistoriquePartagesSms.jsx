@@ -3,7 +3,7 @@ import ChampTelephone from "@/components/ChampTelephone";
 import Modal from "@/components/Modal";
 import { useToast } from "@/components/Toast";
 import { messageErreur } from "@/lib/api";
-import { AIDE_NUMERO, imageSms, lirePartages, reessayerPartage } from "@/lib/partageSms";
+import { AIDE_NUMERO, AVERTISSEMENT_IMAGES, imageSms, lirePartages, reessayerPartage } from "@/lib/partageSms";
 import { detailReception, statutPartage } from "@/lib/receptionPartage";
 
 const dateHeure = (iso) => new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
@@ -21,14 +21,15 @@ export default function HistoriquePartagesSms({ ouvert, onFermer }) {
   const [nouveauNumero, setNouveauNumero] = useState("");
   const [accord, setAccord] = useState(false);
   const [envoiEssai, setEnvoiEssai] = useState(false);
-  const ouvrirDetail = (p) => { setDetail(p); setNouveauNumero(`+${p.numero_destinataire}`); setAccord(false); };
+  const [garderImages, setGarderImages] = useState(false);      // version 187 : nouvel essai EN TEXTE par défaut
+  const ouvrirDetail = (p) => { setDetail(p); setNouveauNumero(`+${p.numero_destinataire}`); setAccord(false); setGarderImages(false); };
 
   // Renvoie le partage au numéro saisi ; met à jour la ligne de la table et le détail ; relit l'état quelques secondes plus tard
   const reessayer = async () => {
     if (!detail || envoiEssai) return;
     setEnvoiEssai(true);
     try {
-      const p = await reessayerPartage(detail, nouveauNumero);
+      const p = await reessayerPartage(detail, nouveauNumero, garderImages);
       setPartages((liste) => (liste || []).map((x) => (x.id === p.id ? p : x)));
       setDetail(p);
       toast.succes(`${p.numero} : nouvel envoi vers +${p.numero_destinataire} en cours`);
@@ -97,6 +98,10 @@ export default function HistoriquePartagesSms({ ouvert, onFermer }) {
                   {/* Version 186 : même champ que pour un partage (pays et indicatif visibles, +226 par défaut) */}
                   <ChampTelephone key={detail.id} id="reessai-tel" valeur={nouveauNumero} onChange={setNouveauNumero} ariaLabel="Numéro WhatsApp du destinataire" />
                   <p className="mt-1 text-gray-600">{AIDE_NUMERO}</p></div>
+                <p className="text-xs text-gray-700">📝 Les SMS repartent <b>en texte</b>, regroupés dans un seul message (ou quelques-uns s'ils sont longs).</p>
+                {detail.sms.some((s) => s.en_image) && (
+                  <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={garderImages} onChange={(e) => setGarderImages(e.target.checked)} />
+                    <span>🖼️ Renvoyer plutôt les images ({detail.sms.filter((s) => s.en_image).length}){garderImages && <span className="block text-amber-800">⚠️ {AVERTISSEMENT_IMAGES}</span>}</span></label>)}
                 <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={accord} onChange={(e) => setAccord(e.target.checked)} />
                   <span>Le destinataire est d'accord pour recevoir ces SMS</span></label>
                 <button type="button" className="btn-primary btn-sm" disabled={!accord || !nouveauNumero.trim() || envoiEssai} onClick={reessayer}>

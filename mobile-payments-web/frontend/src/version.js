@@ -27,10 +27,10 @@
 // ============================================================================
 
 // Compteur de déploiements : +1 à chaque déploiement.
-export const VERSION = 186;
+export const VERSION = 187;
 
 // Numéro de la PR GitHub fusionnée pour ce déploiement.
-export const LOT = 244;
+export const LOT = 245;
 
 // Hash court du commit compilé (RENDER_GIT_COMMIT sur Render, sinon `git`),
 // injecté par vite.config.js. "dev" si introuvable.
