@@ -99,9 +99,33 @@ async def prochain_numero(user_id: str, annee: int) -> str:
     return f"SMP-{annee}-{int(doc['n']):06d}"
 
 
+def reception(p: dict) -> dict:
+    """Ce que SAWALI nous a dit de la RÉCEPTION (retours de statut WhatsApp) : « lu », « remis », « echec » ou « envoye » (accepté, pas encore de nouvelle).
+    Un partage compte 1 message pour les SMS en texte + 1 message par SMS en image ; il est « remis » / « lu » quand TOUS ses messages le sont."""
+    attendus = (1 if any(not e.get("en_image") for e in p.get("sms") or []) else 0) + sum(1 for e in p.get("sms") or [] if e.get("en_image"))
+    suivi = p.get("suivi") or {}
+    etats = [(v or {}).get("etat") for v in suivi.values()]
+    if p.get("statut") != "envoye":
+        return {"etat": None, "remis": 0, "lus": 0, "attendus": attendus, "cause": None}
+    cause = next((v.get("cause") for v in suivi.values() if (v or {}).get("etat") == "echec" and v.get("cause")), None)
+    remis = sum(1 for e in etats if e in ("remis", "lu"))
+    lus = sum(1 for e in etats if e == "lu")
+    if "echec" in etats:
+        etat = "echec"
+    elif attendus and lus >= attendus:
+        etat = "lu"
+    elif attendus and remis >= attendus:
+        etat = "remis"
+    else:
+        etat = "envoye"
+    return {"etat": etat, "remis": remis, "lus": lus, "attendus": attendus, "cause": cause}
+
+
 def vue(p: dict) -> dict:
     """Le partage tel que le site l'affiche (sans les images : elles ne sont jamais gardées)."""
-    return {k: p.get(k) for k in ("id", "numero", "cree_le", "numero_destinataire", "numero_origine", "intitule_origine", "sms", "statut", "erreur", "envoye_le")}
+    v = {k: p.get(k) for k in ("id", "numero", "cree_le", "numero_destinataire", "numero_origine", "intitule_origine", "sms", "statut", "erreur", "envoye_le")}
+    v["reception"] = reception(p)
+    return v
 
 
 async def expedier(partage: dict, images: Dict[int, str]) -> None:

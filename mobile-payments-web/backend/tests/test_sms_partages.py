@@ -179,3 +179,81 @@ def test_intitule_dans_le_message_whatsapp(sawali):
 def test_intitule_trop_long_refuse(client, utilisateur):
     _, h, _ = utilisateur
     assert client.put("/api/sms-partages/intitule", headers=h, json={"intitule": "x" * 41}).status_code == 422
+
+
+# --- Retours de SAWALI : le destinataire a-t-il reçu / lu ? ---
+def _retour(client, corps_json, cle="cle-de-test", ts=None, signature=None):
+    """Envoie un retour de SAWALI signé comme le fait Liluvine (X-Timestamp, X-Signature = HMAC de « <horodatage>.<corps brut> »)."""
+    import signal_connexion
+    import time as _t
+    brut = json.dumps(corps_json)
+    ts = ts or str(int(_t.time()))
+    sig = signature or signal_connexion.signer(cle, ts, brut)
+    return client.post("/api/webhooks/liluvine-retour", content=brut, headers={"X-Timestamp": ts, "X-Signature": sig, "Content-Type": "application/json"})
+
+
+def _envoye(images=()):
+    """Un partage déjà envoyé (statut « envoye ») : SMS 0 en texte ; SMS 1 en image si demandé."""
+    p = _partage(images)
+    asyncio.run(db.sms_partages.update_one({"id": "pid-1"}, {"$set": {"statut": "envoye"}}))
+    return p
+
+
+def _lire():
+    return sms_partages.vue(asyncio.run(db.sms_partages.find_one({"id": "pid-1"}, {"_id": 0})))
+
+
+def test_retour_signature_obligatoire(client, sawali):
+    _envoye()
+    assert _retour(client, {"type": "statut"}, signature="0" * 64).status_code == 401           # fausse signature
+    assert _retour(client, {"type": "statut"}, ts="1000").status_code == 401                    # horodatage périmé
+    assert client.post("/api/webhooks/liluvine-retour", json={"type": "statut"}).status_code == 401
+
+
+def test_retour_sans_cle_503(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "liluvine_wa_hmac", "")
+    assert _retour(client, {"type": "statut"}).status_code == 503
+
+
+def test_retour_etats_et_recul_interdit(client, sawali):
+    ident = "11111111-2222-3333-4444-555555555555"
+    p = _partage(); asyncio.run(db.sms_partages.update_one({"id": "pid-1"}, {"$set": {"id": ident, "statut": "envoye"}}))
+    def etat():
+        return sms_partages.vue(asyncio.run(db.sms_partages.find_one({"id": ident}, {"_id": 0})))["reception"]
+    assert _retour(client, {"type": "statut", "id": f"smspart-{ident}-txt", "statut": "delivered"}).status_code == 200
+    assert etat()["etat"] == "remis" and etat()["attendus"] == 1
+    _retour(client, {"type": "statut", "id": f"smspart-{ident}-txt", "statut": "read"})
+    assert etat()["etat"] == "lu" and etat()["lus"] == 1
+    _retour(client, {"type": "statut", "id": f"smspart-{ident}-txt", "statut": "delivered"})      # un « remis » tardif ne fait pas reculer
+    assert etat()["etat"] == "lu"
+    asyncio.run(db.sms_partages.delete_many({"id": ident}))
+
+
+def test_retour_partage_avec_image_attend_tous_les_messages(client, sawali):
+    ident = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+    _partage((1,)); asyncio.run(db.sms_partages.update_one({"id": "pid-1"}, {"$set": {"id": ident, "statut": "envoye"}}))
+    def etat():
+        return sms_partages.vue(asyncio.run(db.sms_partages.find_one({"id": ident}, {"_id": 0})))["reception"]
+    _retour(client, {"type": "statut", "id": f"smspart-{ident}-txt", "statut": "read"})
+    assert etat()["attendus"] == 2 and etat()["etat"] == "envoye"                                 # l'image n'a pas encore de nouvelle
+    _retour(client, {"type": "statut", "id": f"smspart-{ident}-img1", "statut": "delivered"})
+    assert etat()["etat"] == "remis" and etat()["lus"] == 1                                       # tout remis, un seul lu
+    _retour(client, {"type": "statut", "id": f"smspart-{ident}-img1", "statut": "failed", "erreur": "numéro sans WhatsApp"})
+    assert etat()["etat"] == "remis"                                                              # un échec ne recule pas un message déjà remis
+    asyncio.run(db.sms_partages.delete_many({"id": ident}))
+
+
+def test_retour_echec_et_cause(client, sawali):
+    ident = "99999999-8888-7777-6666-555555555555"
+    _partage(); asyncio.run(db.sms_partages.update_one({"id": "pid-1"}, {"$set": {"id": ident, "statut": "envoye"}}))
+    _retour(client, {"type": "statut", "id": f"smspart-{ident}-txt", "statut": "failed", "erreur": "numéro sans WhatsApp"})
+    r = sms_partages.vue(asyncio.run(db.sms_partages.find_one({"id": ident}, {"_id": 0})))["reception"]
+    assert r["etat"] == "echec" and "WhatsApp" in r["cause"]
+    asyncio.run(db.sms_partages.delete_many({"id": ident}))
+
+
+def test_retour_autres_types_et_message_inconnu(client, sawali):
+    assert _retour(client, {"type": "statut", "id": "autre-chose", "statut": "read"}).json() == {"ok": True}      # message qui n'est pas un partage : ignoré
+    assert _retour(client, {"type": "reponse", "texte": "merci"}).json() == {"ok": True}
+    stats = _retour(client, {"type": "stats_du_jour"}).json()
+    assert {i["cle"] for i in stats["indicateurs"]} >= {"comptes", "partages_jour"} and stats["version"]
