@@ -1,0 +1,67 @@
+import { useCallback, useMemo, useState } from "react";
+import Modal from "@/components/Modal";
+import { useToast } from "@/components/Toast";
+import { messageErreur } from "@/lib/api";
+import { lirePartages } from "@/lib/partageSms";
+
+const dateHeure = (iso) => new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+const STATUT = { en_cours: ["⏳ En cours", "bg-amber-100 text-amber-900"], envoye: ["✅ Envoyé", "bg-green-100 text-green-800"], echec: ["❌ Échec", "bg-red-100 text-red-700"] };
+const COLONNES = [["numero", "N°"], ["cree_le", "Date / heure"], ["numero_destinataire", "Destinataire"], ["origine", "Origine"], ["nb", "SMS"], ["statut", "Statut"]];
+const valeur = (p, cle) => (cle === "nb" ? p.sms.length : cle === "origine" ? (p.intitule_origine || p.numero_origine || "") : p[cle] ?? "");
+
+// Table « SMSPartagés » : mes partages (numéro automatique, date et heure, numéro destinataire, origine, SMS partagés), colonnes triables, détail en fenêtre.
+export default function HistoriquePartagesSms({ ouvert, onFermer }) {
+  const toast = useToast();
+  const [partages, setPartages] = useState(null);
+  const [tri, setTri] = useState({ cle: "cree_le", sens: -1 });
+  const [detail, setDetail] = useState(null);
+
+  const charger = useCallback(async (annonce = false) => {
+    if (annonce) toast.info("Relecture des partages en cours…");
+    try { const r = await lirePartages(); setPartages(r.partages); if (annonce) toast.succes(`${r.partages.length} partage(s) relu(s)`); }
+    catch (err) { toast.erreur(messageErreur(err, "Partages indisponibles")); setPartages((p) => p || []); }
+  }, [toast]);
+  // Chargé à chaque ouverture
+  const [vu, setVu] = useState(false);
+  if (ouvert && !vu) { setVu(true); charger(); }
+  if (!ouvert && vu) setVu(false);
+
+  const triees = useMemo(() => [...(partages || [])].sort((a, b) => {
+    const va = valeur(a, tri.cle), vb = valeur(b, tri.cle);
+    return (typeof va === "number" ? va - vb : String(va).localeCompare(String(vb), "fr", { sensitivity: "base" })) * tri.sens;
+  }), [partages, tri]);
+  const changerTri = (cle) => setTri((t) => (t.cle === cle ? { cle, sens: -t.sens } : { cle, sens: 1 }));
+  const totalSms = triees.reduce((t, p) => t + p.sms.length, 0);
+
+  return (
+    <>
+      <Modal ouvert={ouvert} titre="SMS partagés" onFermer={onFermer} large>
+        <div className="mb-2 flex gap-2"><button type="button" className="btn-outline btn-sm" onClick={() => charger(true)}>🔄 Actualiser</button></div>
+        {!partages ? <p className="text-sm text-gray-600">Chargement…</p> : partages.length === 0 ? <p className="text-sm text-gray-600">Aucun partage pour l'instant.</p> : (
+          <div className="overflow-x-auto"><table className="w-full text-left text-xs" data-testid="table-partages">
+            <thead><tr>{COLONNES.map(([cle, lib]) => (
+              <th key={cle} className={`py-1 pr-2 ${cle === "nb" ? "text-right" : ""}`}><button type="button" onClick={() => changerTri(cle)} className={`font-semibold ${tri.cle === cle ? "text-orange-600" : ""}`} aria-label={`Trier par ${lib}`}>
+                {lib} {tri.cle === cle ? (tri.sens === 1 ? "▲" : "▼") : <span className="text-gray-400">⇅</span>}</button></th>))}</tr></thead>
+            <tbody>{triees.map((p) => (
+              <tr key={p.id} className="cursor-pointer border-t hover:bg-sky-50" onClick={() => setDetail(p)}>
+                <td className="py-1 pr-2 font-mono text-primary">{p.numero}</td><td className="pr-2">{dateHeure(p.cree_le)}</td><td className="pr-2">+{p.numero_destinataire}</td>
+                <td className="pr-2">{p.intitule_origine || p.numero_origine}</td><td className="pr-2 text-right tabular-nums">{p.sms.length}</td>
+                <td><span className={`rounded-full px-2 py-0.5 font-semibold ${STATUT[p.statut]?.[1] || ""}`}>{STATUT[p.statut]?.[0] || p.statut}</span></td></tr>))}</tbody>
+            <tfoot><tr className="border-t-2 font-semibold"><td colSpan={4} className="py-1">{triees.length} partage(s)</td><td className="pr-2 text-right tabular-nums">{totalSms}</td><td /></tr></tfoot>
+          </table></div>
+        )}
+      </Modal>
+      <Modal ouvert={!!detail} titre={detail ? `Partage ${detail.numero}` : ""} onFermer={() => setDetail(null)}>
+        {detail && (
+          <div className="space-y-2 text-sm">
+            <p>Le {dateHeure(detail.cree_le)} · de <b>{detail.intitule_origine || detail.numero_origine}</b>{detail.intitule_origine && detail.intitule_origine !== detail.numero_origine ? ` (${detail.numero_origine})` : ""} vers <b>+{detail.numero_destinataire}</b></p>
+            <p><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUT[detail.statut]?.[1] || ""}`}>{STATUT[detail.statut]?.[0]}</span>{detail.erreur && <span className="ml-2 text-xs text-red-700">{detail.erreur}</span>}</p>
+            <ul className="space-y-1.5">{detail.sms.map((s, i) => (
+              <li key={i} className="rounded-lg border border-primary/70 p-2"><div className="text-xs text-gray-500"><b>{s.adresse}</b> · {dateHeure(s.quand)}{s.en_image ? " · 🖼️ image" : ""}</div>
+                <p className="whitespace-pre-line break-words font-mono text-xs">{s.texte}</p></li>))}</ul>
+            <button type="button" className="btn-outline" onClick={() => setDetail(null)}>✖ Fermer</button>
+          </div>)}
+      </Modal>
+    </>
+  );
+}

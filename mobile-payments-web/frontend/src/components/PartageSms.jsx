@@ -1,0 +1,85 @@
+import { useEffect, useMemo, useState } from "react";
+import ChampTelephone from "@/components/ChampTelephone";
+import Modal from "@/components/Modal";
+import { useToast } from "@/components/Toast";
+import { messageErreur } from "@/lib/api";
+import { biffer, envoyerPartage, imageSms, retrouverCorps } from "@/lib/partageSms";
+
+const dateHeure = (ms) => new Date(ms).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+
+// Fenêtre « Partager par WhatsApp » : les SMS cochés (après filtrage) sont retrouvés dans la boîte de réception du téléphone, le SOLDE est biffé (« •••• »),
+// chaque SMS peut partir en TEXTE ou en IMAGE, puis l'envoi est confié à Liluvine par le serveur (qui range le partage dans la table « SMSPartagés »).
+export default function PartageSms({ lignes, ouvert, onFermer, surEnvoye }) {
+  const toast = useToast();
+  const [etat, setEtat] = useState("lecture");            // "lecture" | "pret" | "envoi" | { erreur }
+  const [corps, setCorps] = useState({});                 // idLigne → texte complet (solde biffé)
+  const [introuvables, setIntrouvables] = useState([]);
+  const [enImage, setEnImage] = useState({});             // idLigne → true : ce SMS part en image
+  const [telephone, setTelephone] = useState("");
+  const [accord, setAccord] = useState(false);
+
+  // À l'ouverture : on retrouve le texte complet de chaque SMS (les lignes enregistrées n'en gardent que le début)
+  useEffect(() => {
+    if (!ouvert) return undefined;
+    let actif = true;
+    setEtat("lecture"); setCorps({}); setIntrouvables([]); setEnImage({}); setAccord(false);
+    retrouverCorps(lignes).then((r) => {
+      if (!actif) return;
+      if (r.erreur) { setEtat({ erreur: r.erreur }); return; }
+      setCorps(Object.fromEntries(Object.entries(r.corps).map(([id, t]) => [id, biffer(t)])));   // le solde est biffé DÈS la lecture
+      setIntrouvables(r.introuvables); setEtat("pret");
+    });
+    return () => { actif = false; };
+  }, [ouvert]);   // eslint-disable-line
+
+  const partageables = useMemo(() => lignes.filter((l) => corps[l.id] !== undefined), [lignes, corps]);
+  const nbImages = partageables.filter((l) => enImage[l.id]).length;
+
+  const envoyer = async () => {
+    if (!telephone) { toast.erreur("Saisissez le numéro WhatsApp du destinataire"); return; }
+    if (!accord) { toast.erreur("Confirmez l'accord du destinataire"); return; }
+    setEtat("envoi"); toast.info("Préparation du partage en cours…");
+    try {
+      const elements = partageables.map((l) => ({
+        adresse: l.adresse, quand: l.quand, texte: corps[l.id],
+        ...(enImage[l.id] ? { image: imageSms({ adresse: l.adresse, quand: l.quand, texte: corps[l.id] }) } : {}),
+      }));
+      const p = await envoyerPartage({ telephone, elements });
+      toast.succes(`Partage ${p.numero} enregistré : envoi par WhatsApp en cours`);
+      surEnvoye?.(p); onFermer();
+    } catch (err) { toast.erreur(messageErreur(err, "Partage impossible")); setEtat("pret"); }
+  };
+
+  return (
+    <Modal ouvert={ouvert} titre="Partager par WhatsApp" onFermer={onFermer} large>
+      {etat === "lecture" && <p className="text-sm text-gray-600">Lecture du texte des SMS sur ce téléphone…</p>}
+      {etat?.erreur && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-900">{etat.erreur}</p>}
+      {(etat === "pret" || etat === "envoi") && (
+        <div className="space-y-3">
+          <p className="rounded-lg bg-blue-50 p-2 text-xs text-blue-900">🔒 Le <b>solde</b> est biffé avant l'envoi : il n'apparaît ni dans le message ni dans l'image.</p>
+          {introuvables.length > 0 && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">{introuvables.length} SMS ne sont plus dans la boîte de réception de ce téléphone : ils ne seront pas partagés.</p>}
+          {partageables.length === 0 ? <p className="text-sm text-gray-600">Aucun SMS à partager.</p> : (
+            <ul className="space-y-2" data-testid="apercu-partage">
+              {partageables.map((l) => (
+                <li key={l.id} className="rounded-xl border border-primary/70 p-2 text-sm">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500"><b className="text-nuit-900">{l.adresse}</b><span>{dateHeure(l.quand)}</span>
+                    <label className="ml-auto inline-flex items-center gap-1 font-semibold text-primary">
+                      <input type="checkbox" checked={!!enImage[l.id]} onChange={(e) => setEnImage((x) => ({ ...x, [l.id]: e.target.checked }))} />🖼️ En image</label></div>
+                  <p className="mt-1 whitespace-pre-line break-words font-mono text-xs text-gray-800">{corps[l.id]}</p>
+                </li>))}
+            </ul>
+          )}
+          <div><label className="label" htmlFor="partage-tel">Numéro WhatsApp du destinataire</label>
+            <ChampTelephone id="partage-tel" valeur={telephone} onChange={setTelephone} ariaLabel="Numéro WhatsApp du destinataire" /></div>
+          <label className="flex items-start gap-2 text-xs text-gray-700"><input type="checkbox" className="mt-0.5" checked={accord} onChange={(e) => setAccord(e.target.checked)} data-testid="accord-partage" />
+            Je confirme que le destinataire est d'accord pour recevoir ces SMS.</label>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-outline" onClick={onFermer} disabled={etat === "envoi"}>✖ Fermer</button>
+            <button type="button" className="btn-primary flex-1" onClick={envoyer} disabled={etat === "envoi" || partageables.length === 0} data-testid="envoyer-partage">
+              {etat === "envoi" ? "Patientez…" : `📤 Envoyer ${partageables.length} SMS${nbImages ? ` (dont ${nbImages} en image)` : ""}`}</button>
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+}

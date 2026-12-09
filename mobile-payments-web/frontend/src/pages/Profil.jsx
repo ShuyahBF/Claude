@@ -11,7 +11,8 @@ import NomMarchandProfil from "@/components/NomMarchandProfil";                /
 import LiluvineProfil from "@/components/LiluvineProfil";   // réglage de Liluvine (présente, silencieuse, désactivée)
 import SynchroProfil from "@/components/SynchroProfil";   // lot 223 : synchronisation entre appareils
 import BudgetProfil from "@/components/BudgetProfil";   // lot 217 : budget de dépenses (tous opérateurs)
-import GoogleProfil from "@/components/GoogleProfil";   // lot 222 : compte Google
+import GoogleProfil from "@/components/GoogleProfil";
+import IntitulePartageProfil from "@/components/IntitulePartageProfil";   // intitulé de la source des partages de SMS   // lot 222 : compte Google
 import PinProfil from "@/components/PinProfil";                           // lot 130 : envoi du code secret par opérateur (application direct)
 import PortefeuillesProfil from "@/components/PortefeuillesProfil";   // lot 88 : opérateurs chez qui on a un portefeuille
 import { etatAutorisation, geolocalisationDisponible, positionActuelle } from "@/lib/geoloc";
@@ -160,6 +161,7 @@ export default function Profil() {
       {/* Lot 88 : opérateurs cochés = portefeuilles suivis dans l'Historique */}
       <PortefeuillesProfil />
       <BudgetProfil />
+      <IntitulePartageProfil />
       <EmpreinteProfil />
       <GoogleProfil />
       <PinProfil />

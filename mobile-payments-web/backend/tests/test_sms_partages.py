@@ -1,0 +1,181 @@
+"""Partage de SMS de paiement par WhatsApp (Liluvine) : solde biffé, table SMSPartagés auto-numérotée, texte ou image, statuts. Aucun accès réseau."""
+import asyncio
+import json
+from datetime import datetime, timezone
+
+import httpx
+import pytest
+
+import support_sawali
+from config import get_settings
+from db import db
+from routes import sms_partages
+from sms_partage import biffer_solde, message_texte
+
+IMG = "data:image/png;base64,iVBORw0KGgo="
+
+
+class Recues(list):
+    def __init__(self):
+        super().__init__()
+        self.statut = 200
+
+
+@pytest.fixture
+def sawali():
+    """Faux serveur SAWALI : garde les requêtes reçues ; la clé HMAC est posée le temps du test."""
+    recues = Recues()
+    r = get_settings(); ancienne = r.liluvine_wa_hmac
+    r.liluvine_wa_hmac = "cle-de-test"
+    support_sawali._transport = httpx.MockTransport(lambda q: (recues.append(q), httpx.Response(recues.statut, json={"ok": True}))[1])
+    yield recues
+    r.liluvine_wa_hmac = ancienne
+    support_sawali._transport = None
+
+
+@pytest.fixture
+def sans_envoi(monkeypatch):
+    """L'envoi en arrière-plan est remplacé par un relevé : on teste la route seule."""
+    lances = []
+    monkeypatch.setattr(sms_partages, "lancer", lambda partage, images: lances.append((partage, images)))
+    return lances
+
+
+@pytest.fixture(autouse=True)
+def vider():
+    asyncio.run(db.sms_partages.delete_many({})); yield; asyncio.run(db.sms_partages.delete_many({}))
+
+
+def corps(**plus):
+    base = {"telephone": "70 11 22 33", "accord": True, "elements": [{"adresse": "OrangeMoney", "quand": 1763576520000, "texte": "Paiement de 15 000 FCFA reussi. Votre solde est de 432 603 FCFA. Id: OM1"}]}
+    base.update(plus); return base
+
+
+# --- Solde biffé (fonction pure) ---
+@pytest.mark.parametrize("brut,attendu", [
+    ("Votre solde est de 432 603 FCFA. Id: OM1", "Votre solde est de ••••. Id: OM1"),
+    ("Nouveau solde: 5030 FCFA", "Nouveau solde: ••••"),
+    ("solde 12,500.00 F CFA merci", "solde •••• merci"),
+    ("Paiement de 15 000 FCFA reussi", "Paiement de 15 000 FCFA reussi"),          # le montant du paiement n'est PAS touché
+    ("Ancien solde 1000 FCFA, nouveau solde 500 FCFA", "Ancien solde ••••, nouveau solde ••••"),
+])
+def test_solde_biffe_et_montant_du_paiement_gardé(brut, attendu):
+    assert biffer_solde(brut) == attendu
+    assert biffer_solde(attendu) == attendu                                          # répétable sans effet
+
+
+def test_message_texte_regroupe_les_sms():
+    t = message_texte("SMP-2026-000001", "+22670000000", datetime(2026, 12, 9, 8, 0, tzinfo=timezone.utc),
+                      [{"adresse": "OrangeMoney", "quand": 1763576520000, "texte": "Paiement ••••"}])
+    assert "SMP-2026-000001" in t and "+22670000000" in t and "1) OrangeMoney · 19/11/2025" in t and "masqués" in t
+
+
+# --- Route ---
+def test_connexion_requise(client):
+    assert client.post("/api/sms-partages", json=corps()).status_code == 401
+    assert client.get("/api/sms-partages").status_code == 401
+
+
+def test_non_configure_503(client, utilisateur, monkeypatch):
+    _, h, _ = utilisateur
+    monkeypatch.setattr(get_settings(), "liluvine_wa_hmac", "")
+    assert client.post("/api/sms-partages", headers=h, json=corps()).status_code == 503
+
+
+def test_accord_et_numero_obligatoires(client, utilisateur, sawali, sans_envoi):
+    _, h, _ = utilisateur
+    assert client.post("/api/sms-partages", headers=h, json=corps(accord=False)).status_code == 422
+    assert client.post("/api/sms-partages", headers=h, json=corps(telephone="12")).status_code in (422,)
+    assert sans_envoi == []
+
+
+def test_partage_numerote_solde_biffe_cote_serveur(client, utilisateur, sawali, sans_envoi):
+    fiche, h, _ = utilisateur
+    r = client.post("/api/sms-partages", headers=h, json=corps())
+    assert r.status_code == 201, r.text
+    p = r.json()
+    assert p["numero"].startswith("SMP-") and p["numero"].endswith("-000001") and p["statut"] == "en_cours"
+    assert p["numero_destinataire"] == "22670112233"                                  # 8 chiffres locaux → indicatif 226
+    assert p["numero_origine"][-8:] == fiche["telephone"].replace("+", "")[-8:]       # le compte qui partage
+    assert "432" not in p["sms"][0]["texte"] and "••••" in p["sms"][0]["texte"] and "15 000" in p["sms"][0]["texte"]   # solde biffé même si le site l'avait laissé
+    assert client.post("/api/sms-partages", headers=h, json=corps()).json()["numero"].endswith("-000002")                # numérotation automatique
+    assert len(sans_envoi) == 2
+
+
+def test_historique_prive_et_trie(client, utilisateur, sawali, sans_envoi):
+    _, h, _ = utilisateur
+    client.post("/api/sms-partages", headers=h, json=corps()); client.post("/api/sms-partages", headers=h, json=corps())
+    lst = client.get("/api/sms-partages", headers=h).json()["partages"]
+    assert [x["numero"][-1] for x in lst] == ["2", "1"]                              # plus récent d'abord
+    from conftest import _entetes  # noqa: F401
+    r2 = client.post("/api/auth/inscription", json={"nom": "Autre", "prenom": "Moussa", "telephone": "71 99 88 77", "email": "partage99@test.bf", "mot_de_passe": "motdepasse-123"})
+    h2 = {"Authorization": f"Bearer {r2.json()['access_token']}"}
+    client.cookies.clear()
+    assert client.get("/api/sms-partages", headers=h2).json()["partages"] == []     # chacun ne voit que les siens
+
+
+def test_plafond_par_jour_et_images_controlees(client, utilisateur, sawali, sans_envoi, monkeypatch):
+    _, h, _ = utilisateur
+    monkeypatch.setattr(sms_partages, "PARTAGES_PAR_JOUR", 2)
+    assert client.post("/api/sms-partages", headers=h, json=corps(elements=[{"adresse": "OM", "quand": 1, "texte": "x", "image": "data:text/html;base64,AAA"}])).status_code == 422
+    assert [client.post("/api/sms-partages", headers=h, json=corps()).status_code for _ in range(3)] == [201, 201, 429]
+
+
+# --- Envoi (arrière-plan) ---
+def _partage(images_indices=()):
+    sms = [{"adresse": "OrangeMoney", "quand": 1763576520000, "texte": "Paiement ••••", "en_image": 0 in images_indices},
+           {"adresse": "Moov", "quand": 1763576600000, "texte": "Recu ••••", "en_image": 1 in images_indices}]
+    p = {"id": "pid-1", "user_id": "u", "numero": "SMP-2026-000007", "cree_le": datetime(2026, 12, 9, 8, 0, tzinfo=timezone.utc).isoformat(),
+         "numero_destinataire": "22611223344", "numero_origine": "22670000000", "sms": sms, "statut": "en_cours", "erreur": None, "envoye_le": None}
+    asyncio.run(db.sms_partages.insert_one(p.copy())); return p
+
+
+def test_envoi_texte_un_seul_message_regroupe(sawali):
+    p = _partage()
+    asyncio.run(sms_partages.expedier(p, {}))
+    assert len(sawali) == 1
+    corps_envoye = json.loads(sawali[0].content)
+    assert corps_envoye["to"] == "22611223344" and "SMP-2026-000007" in corps_envoye["message"] and "media" not in corps_envoye
+    assert asyncio.run(db.sms_partages.find_one({"id": "pid-1"}))["statut"] == "envoye"
+
+
+def test_envoi_image_un_message_par_sms_image(sawali):
+    p = _partage(images_indices=(1,))
+    asyncio.run(sms_partages.expedier(p, {1: IMG}))
+    envois = [json.loads(q.content) for q in sawali]
+    assert len(envois) == 2                                                          # le SMS 1 en texte, le SMS 2 en image
+    assert envois[1]["media"]["type"] == "image" and envois[1]["media"]["contenu_base64"] == "iVBORw0KGgo=" and envois[1]["id"].endswith("img1")
+
+
+def test_destinataire_desinscrit_echec_lisible(sawali):
+    sawali.statut = 409
+    p = _partage()
+    asyncio.run(sms_partages.expedier(p, {}))
+    d = asyncio.run(db.sms_partages.find_one({"id": "pid-1"}))
+    assert d["statut"] == "echec" and "plus recevoir" in d["erreur"]
+
+
+# --- Intitulé de la source (Profil) ---
+def test_intitule_par_defaut_puis_personnalise_puis_retour(client, utilisateur, sawali, sans_envoi):
+    fiche, h, _ = utilisateur
+    d = client.get("/api/sms-partages/intitule", headers=h).json()
+    assert d["personnalise"] is False and d["intitule"] == d["par_defaut"] and d["par_defaut"][-8:] == fiche["telephone"].replace("+", "")[-8:]
+    assert client.post("/api/sms-partages", headers=h, json=corps()).json()["intitule_origine"] == d["par_defaut"]      # par défaut : le numéro du compte
+    r = client.put("/api/sms-partages/intitule", headers=h, json={"intitule": "  Boutique \n Awa  "}).json()
+    assert r["intitule"] == "Boutique Awa" and r["personnalise"] is True                                               # une seule ligne, espaces nettoyés
+    p = client.post("/api/sms-partages", headers=h, json=corps()).json()
+    assert p["intitule_origine"] == "Boutique Awa" and p["numero_origine"][-8:] == d["par_defaut"][-8:]                # le numéro reste enregistré à côté
+    assert client.put("/api/sms-partages/intitule", headers=h, json={"intitule": ""}).json()["personnalise"] is False   # vide = retour au numéro
+    assert client.post("/api/sms-partages", headers=h, json=corps()).json()["intitule_origine"] == d["par_defaut"]
+
+
+def test_intitule_dans_le_message_whatsapp(sawali):
+    p = _partage(); p["intitule_origine"] = "Boutique Awa"
+    asyncio.run(sms_partages.expedier(p, {}))
+    envoye = json.loads(sawali[0].content)
+    assert "Partagée par Boutique Awa" in envoye["message"] and envoye["source"] == "auRor — Boutique Awa"
+
+
+def test_intitule_trop_long_refuse(client, utilisateur):
+    _, h, _ = utilisateur
+    assert client.put("/api/sms-partages/intitule", headers=h, json={"intitule": "x" * 41}).status_code == 422
