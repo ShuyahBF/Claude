@@ -27,7 +27,7 @@
 // ============================================================================
 
 // Compteur de déploiements : +1 à chaque déploiement.
-export const VERSION = 183;
+export const VERSION = 184;
 
 // Numéro de la PR GitHub fusionnée pour ce déploiement.
 export const LOT = 241;

@@ -4,6 +4,7 @@ import Modal from "@/components/Modal";
 import { useToast } from "@/components/Toast";
 import { messageErreur } from "@/lib/api";
 import { biffer, envoyerPartage, imageSms, retrouverCorps } from "@/lib/partageSms";
+import { decouperEnLots, libelleEnvoi, nombrePartages, SMS_PAR_PARTAGE } from "@/lib/lotsPartage";   // web 184 : plus de 8 SMS → plusieurs partages
 
 const dateHeure = (ms) => new Date(ms).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
 
@@ -39,15 +40,34 @@ export default function PartageSms({ lignes, ouvert, onFermer, surEnvoye }) {
     if (!telephone) { toast.erreur("Saisissez le numéro WhatsApp du destinataire"); return; }
     if (!accord) { toast.erreur("Confirmez l'accord du destinataire"); return; }
     setEtat("envoi"); toast.info("Préparation du partage en cours…");
-    try {
-      const elements = partageables.map((l) => ({
-        adresse: l.adresse, quand: l.quand, texte: corps[l.id],
-        ...(enImage[l.id] ? { image: imageSms({ adresse: l.adresse, quand: l.quand, texte: corps[l.id] }) } : {}),
-      }));
-      const p = await envoyerPartage({ telephone, elements });
-      toast.succes(`Partage ${p.numero} enregistré : envoi par WhatsApp en cours`);
-      surEnvoye?.(p); onFermer();
-    } catch (err) { toast.erreur(messageErreur(err, "Partage impossible")); setEtat("pret"); }
+    // Web 184 : le serveur accepte 8 SMS au plus par partage. Au-delà, on envoie plusieurs partages,
+    // l'un après l'autre (8 + 8 + 2 pour 18 SMS). Chaque partage a son numéro SMP-… .
+    const lots = decouperEnLots(partageables);
+    const numeros = []; const idsEnvoyes = [];
+    for (const lot of lots) {
+      try {
+        // Les images sont fabriquées lot par lot : jamais 18 images en mémoire à la fois sur le téléphone.
+        const elements = lot.map((l) => ({
+          adresse: l.adresse, quand: l.quand, texte: corps[l.id],
+          ...(enImage[l.id] ? { image: imageSms({ adresse: l.adresse, quand: l.quand, texte: corps[l.id] }) } : {}),
+        }));
+        const p = await envoyerPartage({ telephone, elements });
+        numeros.push(p.numero); idsEnvoyes.push(...lot.map((l) => l.id));
+      } catch (err) {
+        // Échec en cours de route (ex. limite de 20 partages par jour) : on garde ce qui est parti, on décoche
+        // les SMS déjà envoyés, et les autres restent cochés pour réessayer plus tard (aucun doublon).
+        const motif = messageErreur(err, "Partage impossible");
+        if (numeros.length) {
+          toast.erreur(`${numeros.length} partage(s) enregistré(s) (${numeros.join(", ")}), ${partageables.length - idsEnvoyes.length} SMS non envoyés : ${motif}`);
+          surEnvoye?.(idsEnvoyes); onFermer();
+        } else { toast.erreur(motif); setEtat("pret"); }
+        return;
+      }
+    }
+    toast.succes(numeros.length > 1
+      ? `${numeros.length} partages enregistrés (${numeros.join(", ")}) : envoi par WhatsApp en cours`
+      : `Partage ${numeros[0]} enregistré : envoi par WhatsApp en cours`);
+    surEnvoye?.(idsEnvoyes); onFermer();
   };
 
   return (
@@ -57,6 +77,10 @@ export default function PartageSms({ lignes, ouvert, onFermer, surEnvoye }) {
       {(etat === "pret" || etat === "envoi") && (
         <div className="space-y-3">
           <p className="rounded-lg bg-blue-50 p-2 text-xs text-blue-900">🔒 Le <b>solde</b> est biffé avant l'envoi : il n'apparaît ni dans le message ni dans l'image.</p>
+          {nombrePartages(partageables.length) > 1 && (
+            <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900" data-testid="partage-en-plusieurs">
+              📦 {partageables.length} SMS : l'envoi se fait en <b>{nombrePartages(partageables.length)} partages</b> de {SMS_PAR_PARTAGE} SMS au plus,
+              qui comptent chacun dans les 20 partages par jour.</p>)}
           {introuvables.length > 0 && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">{introuvables.length} SMS ne sont plus dans la boîte de réception de ce téléphone : ils ne seront pas partagés.</p>}
           {partageables.length === 0 ? <p className="text-sm text-gray-600">Aucun SMS à partager.</p> : (
             <ul className="space-y-2" data-testid="apercu-partage">
@@ -76,7 +100,7 @@ export default function PartageSms({ lignes, ouvert, onFermer, surEnvoye }) {
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn-outline" onClick={onFermer} disabled={etat === "envoi"}>✖ Fermer</button>
             <button type="button" className="btn-primary flex-1" onClick={envoyer} disabled={etat === "envoi" || partageables.length === 0} data-testid="envoyer-partage">
-              {etat === "envoi" ? "Patientez…" : `📤 Envoyer ${partageables.length} SMS${nbImages ? ` (dont ${nbImages} en image)` : ""}`}</button>
+              {etat === "envoi" ? "Patientez…" : libelleEnvoi(partageables.length, nbImages)}</button>
           </div>
         </div>
       )}
