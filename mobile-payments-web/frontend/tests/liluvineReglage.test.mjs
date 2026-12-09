@@ -46,7 +46,7 @@ try {
   assert.equal(S.lireLiluvine().messages.length, 1); assert.equal(S.lireLiluvine().nonLus, 1);
 
   // 6. On rend Liluvine silencieuse après son bonjour : pastille, bulle et bonjour en attente disparaissent
-  assert.ok(R.ecrireReglage("u1", silence)); S.appliquerReglageLiluvine("u1");
+  assert.ok(R.ecrireReglage("u1", silence)); S.appliquerReglageLiluvine("u1", lundi8h);
   assert.equal(S.lireLiluvine().nonLus, 0); assert.equal(S.lireLiluvine().bulle, null); assert.equal(localStorage.getItem("mpw_liluvine_bonjour_nonlu_u1"), null);
 
   // 7. Réglage propre à chaque compte

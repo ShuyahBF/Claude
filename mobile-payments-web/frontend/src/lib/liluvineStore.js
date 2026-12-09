@@ -48,7 +48,7 @@ export function verifierBonjour(idUtilisateur, maintenant = new Date()) {
   lierUtilisateur(idUtilisateur);
   pourUtilisateur(idUtilisateur);
   if (!accordDonne("liluvine")) return;
-  if (etatLiluvine(lireReglage(idUtilisateur)) !== "active") return;          // réglage du profil : silencieuse ou désactivée = pas de bonjour, pas de pastille
+  if (etatLiluvine(lireReglage(idUtilisateur), maintenant.getTime()) !== "active") return;   // l'heure donnée (et non l'horloge réelle) décide de la fin du silence          // réglage du profil : silencieuse ou désactivée = pas de bonjour, pas de pastille
   // 1. bonjour non lu mémorisé : on le remet dans la conversation (sans son), la pastille s'allume
   if (!etat.messages.some((m) => m.initiative)) {
     let attente = null; try { attente = JSON.parse(lireLS(cleBonjourNonLu(idUtilisateur)) || "null"); } catch { /* sans importance */ }
@@ -72,7 +72,7 @@ export const etatReglage = () => etatLiluvine(lireReglage(etat.utilisateur));
 /** Le réglage du profil vient de changer : une Liluvine désactivée ou silencieuse n'a plus de bulle ni de pastille ni de bonjour en attente. */
 export function appliquerReglageLiluvine(idUtilisateur, maintenant = new Date()) {
   lierUtilisateur(idUtilisateur);
-  if (etatLiluvine(lireReglage(idUtilisateur)) !== "active") { oublierBonjourNonLu(); emettre({ bulle: null, nonLus: 0, messages: etat.messages.filter((m) => !m.initiative) }); }
+  if (etatLiluvine(lireReglage(idUtilisateur), maintenant.getTime()) !== "active") { oublierBonjourNonLu(); emettre({ bulle: null, nonLus: 0, messages: etat.messages.filter((m) => !m.initiative) }); }
   else verifierBonjour(idUtilisateur, maintenant);
 }
 
