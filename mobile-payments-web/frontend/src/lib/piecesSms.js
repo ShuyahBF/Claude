@@ -3,7 +3,7 @@
 // Elles ne sont pas dans la sauvegarde en ligne (trop lourdes) : seul le texte (motif, détails) l'est, avec la ligne.
 import { reduireImage } from "@/lib/archiveMedia";
 import { apiClient } from "@/lib/api";
-import { appliquerNumeros, planNumerotation, plancherLocal, prefixePiece } from "@/lib/piecesNumeros";
+import { appliquerNumeros, planNumerotation, plancherLocal, prefixePiece, retirerNumerosEnDouble } from "@/lib/piecesNumeros";
 import { chargerLignes, enregistrerLignes } from "@/lib/smsPaiements";
 
 const BASE = "auror_pieces_sms", MAGASIN = "pieces";
@@ -52,15 +52,18 @@ export async function numeroterManquantes() {
   if (numerotationEnCours) return null;
   numerotationEnCours = true;
   try {
+    // 2.50 : les numéros EN DOUBLE (anciens numéros de téléphone, version 2.46) sont d'abord retirés : ces pièces sont renumérotées avec le compteur unique du serveur
+    const doublons = retirerNumerosEnDouble(chargerLignes());
+    if (doublons.retirees > 0 && !enregistrerLignes(doublons.lignes)) return null;
     const plan = planNumerotation(chargerLignes());
-    if (plan.length === 0) return null;
+    if (plan.length === 0) return doublons.retirees > 0 ? { numerotees: 0, retirees: doublons.retirees, lignes: chargerLignes() } : null;
     const attributions = [];
     for (const g of plan) attributions.push({ g, numeros: await reserverNumeros(g.prefixe, g.annee, g.pieces.length, g.plancher) });
     // Les lignes sont RELUES juste avant l'enregistrement : l'utilisateur a pu modifier un paiement pendant l'attente du serveur
     let lignes = chargerLignes();
     attributions.forEach(({ g, numeros }) => { lignes = appliquerNumeros(lignes, g, numeros); });
     if (!enregistrerLignes(lignes)) return null;
-    return { numerotees: attributions.reduce((t, x) => t + x.numeros.length, 0), lignes };
+    return { numerotees: attributions.reduce((t, x) => t + x.numeros.length, 0), retirees: doublons.retirees, lignes };
   } catch { return null; } finally { numerotationEnCours = false; }
 }
 /** Lit une pièce (Blob) ou null. */

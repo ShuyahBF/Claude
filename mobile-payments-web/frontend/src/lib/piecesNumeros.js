@@ -73,3 +73,29 @@ export function appliquerNumeros(lignes, groupe, numeros) {
   return lignes.map((l) => (l.pieces?.some((p) => parPiece.get(`${l.id}|${p.id}`))
     ? { ...l, pieces: l.pieces.map((p) => (parPiece.get(`${l.id}|${p.id}`) ? { ...p, numero: parPiece.get(`${l.id}|${p.id}`) } : p)) } : l));
 }
+
+/**
+ * NUMÉROS EN DOUBLE (pièces numérotées par le téléphone avant le compteur unique du serveur, version 2.46) : deux téléphones ont pu donner le même numéro à deux pièces différentes.
+ * Pour chaque numéro porté par plusieurs pièces, la pièce du paiement le PLUS ANCIEN le garde (à égalité : le plus petit identifiant de pièce) ; les autres perdent leur numéro,
+ * ce qui les fait renuméroter par le serveur (numeroterManquantes). Le choix ne dépend que des données : deux téléphones qui fusionnent leurs lignes aboutissent au même résultat.
+ * Rend { lignes (nouvelles si changement, sinon les mêmes), retirees: nombre de numéros retirés }.
+ */
+export function retirerNumerosEnDouble(lignes) {
+  const porteurs = new Map();                       // numéro → [{ ligneId, pieceId, quand }]
+  (lignes || []).forEach((l) => (l.pieces || []).forEach((p) => {
+    if (!analyserNumero(p.numero)) return;
+    if (!porteurs.has(p.numero)) porteurs.set(p.numero, []);
+    porteurs.get(p.numero).push({ ligneId: l.id, pieceId: p.id, quand: Number(l.quand) || 0 });
+  }));
+  const aRetirer = new Set();                       // « ligneId|pieceId » dont le numéro est retiré
+  porteurs.forEach((liste) => {
+    const distinctes = new Map(liste.map((x) => [x.pieceId, x]));          // une même pièce vue deux fois (copie de ligne) n'est pas un doublon
+    if (distinctes.size < 2) return;
+    const [, ...autres] = [...distinctes.values()].sort((a, b) => a.quand - b.quand || String(a.pieceId).localeCompare(String(b.pieceId)));
+    autres.forEach((x) => aRetirer.add(`${x.ligneId}|${x.pieceId}`));
+  });
+  if (aRetirer.size === 0) return { lignes, retirees: 0 };
+  const nouvelles = lignes.map((l) => (l.pieces?.some((p) => aRetirer.has(`${l.id}|${p.id}`))
+    ? { ...l, pieces: l.pieces.map((p) => { if (!aRetirer.has(`${l.id}|${p.id}`)) return p; const { numero, ...reste } = p; return reste; }) } : l));
+  return { lignes: nouvelles, retirees: aRetirer.size };
+}
