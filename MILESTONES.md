@@ -366,6 +366,9 @@ concerné.
 - Site statique `albarka-maintenance` (srv-dccmcpu8bjmc7383jfpg) créé : dépôt ShuyahBF/Claude, branche
   claude/serene-hawking-86aesu, publication du dossier `albarka-maintenance/` (index.html + 404.html,
   toutes les adresses affichent le message), auto-deploy désactivé. https://albarka-maintenance.onrender.com
-- Reste à faire par l'utilisateur : déplacer les domaines albarka-bf.com et www.albarka-bf.com
-  d'albarka-frontend vers albarka-maintenance (Settings → Custom Domains).
-- Réouverture : domaines remis sur albarka-frontend, Resume frontend + backend, suspendre/supprimer albarka-maintenance.
+- Domaines déplacés via l'API Render (clé API Render enregistrée dans l'environnement « SAWALI
+  Environnement », injectée par le proxy pour api.render.com) : albarka-bf.com et www.albarka-bf.com
+  retirés d'albarka-frontend et ajoutés à albarka-maintenance le 2026-12-09 ; vérifié : toutes les
+  adresses affichent la page de maintenance (www redirige vers le domaine principal).
+- Réouverture (je peux la faire via l'API) : retirer les domaines d'albarka-maintenance, les remettre sur
+  albarka-frontend, Resume frontend + backend, puis suspendre ou supprimer albarka-maintenance.
