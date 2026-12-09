@@ -43,3 +43,20 @@ const apres = P.appliquerNumeros(anciennes, g26, ["FCT-2026-000005", "FCT-2026-0
 ok("numéros inscrits dans les lignes", apres[1].pieces[0].numero === "FCT-2026-000005" && apres[0].pieces[0].numero === "FCT-2026-000006");
 ok("autres pièces inchangées", apres[1].pieces[1].numero === undefined && apres[3] === anciennes[3]);
 ok("plus rien à numéroter ensuite", P.planNumerotation(P.appliquerNumeros(P.appliquerNumeros(P.appliquerNumeros(apres, plan.find((g) => g.prefixe === "RCU"), ["RCU-2026-000001"]), plan.find((g) => g.annee === 2025), ["FCT-2025-000001"]), g26, [])).length === 0);
+
+// ---- Numéros en double entre téléphones (numérotation locale d'avant le compteur du serveur) ----
+const dbl = [
+  { id: "l1", quand: 2000, pieces: [{ id: "pB", nom: "Facture", numero: "FCT-2026-000005" }] },      // plus récent : perd son numéro
+  { id: "l2", quand: 1000, pieces: [{ id: "pA", nom: "Facture", numero: "FCT-2026-000005" }, { id: "pC", nom: "Reçu", numero: "RCU-2026-000001" }] },   // plus ancien : le garde
+  { id: "l3", quand: 3000, pieces: [{ id: "pD", nom: "Facture", numero: "FCT-2026-000006" }] },
+];
+const r1 = P.retirerNumerosEnDouble(dbl);
+ok("un doublon retiré", r1.retirees === 1);
+ok("le paiement le plus ancien garde le numéro", r1.lignes[1].pieces[0].numero === "FCT-2026-000005");
+ok("le plus récent le perd (sera renuméroté)", r1.lignes[0].pieces[0].numero === undefined && r1.lignes[0].pieces[0].id === "pB");
+ok("les numéros uniques sont intacts", r1.lignes[1].pieces[1].numero === "RCU-2026-000001" && r1.lignes[2] === dbl[2]);
+ok("la pièce sans numéro rejoint le plan de numérotation", P.planNumerotation(r1.lignes).some((g) => g.prefixe === "FCT" && g.pieces.length === 1));
+ok("sans doublon : rien ne change", P.retirerNumerosEnDouble(r1.lignes).retirees === 0 && P.retirerNumerosEnDouble(r1.lignes).lignes === r1.lignes);
+const m1 = P.retirerNumerosEnDouble([dbl[0], dbl[1]]).lignes, m2 = P.retirerNumerosEnDouble([dbl[1], dbl[0]]).lignes;
+ok("résultat identique quel que soit l'ordre des lignes (deux téléphones convergent)", m1.find((l) => l.id === "l1").pieces[0].numero === undefined && m2.find((l) => l.id === "l1").pieces[0].numero === undefined);
+ok("même pièce présente deux fois : pas un doublon", P.retirerNumerosEnDouble([dbl[1], { ...dbl[1] }]).retirees === 0);

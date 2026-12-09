@@ -150,3 +150,7 @@ Les règles générales (livraison, version et lot, tableaux, HFSQL, chargement 
 
 ## Filet bleu autour de chaque bloc de SMS (web 179, Android 2.48.0, propriétaire 09/12/2026)
 - Dans « Mes SMS de paiement » (`components/LectureSms.jsx`), chaque bloc de SMS est entouré d'un mince filet bleu (`border-primary/70`, fond blanc, ombre légère) pour voir où il commence et finit.
+
+## Reprise du paiement après activation d'Accessibilité, et numéros de pièces en double (web 181, Android 2.50.0, propriétaire 09/12/2026)
+- Paiement direct : après « Activer (une fois) », le paiement REPREND TOUT SEUL au retour dans auRor (`PontAuRor.repriseApresActivation`, relancée par `WebActivity.onResume` → `surRetourAuPremierPlan`, 5 minutes au plus) ; la fenêtre de sécurité (montant retapé, code secret) s'affiche comme d'habitude. Service toujours inactif au retour : message « pas encore activé… Réessayer ». À essayer sur téléphone.
+- Pièces : `retirerNumerosEnDouble` (`lib/piecesNumeros.js`, testé) retire le numéro des pièces qui portent le même numéro qu'une autre (numérotation locale de la 2.46) : le paiement le plus ancien le garde, les autres sont renumérotées par le compteur du serveur (`numeroterManquantes`) ; résultat identique sur deux téléphones. Limite : une pièce papier déjà annotée de l'ancien numéro doit être reportée avec le nouveau.

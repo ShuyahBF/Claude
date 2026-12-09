@@ -180,6 +180,16 @@ class PontAuRor(private val activite: WebActivity) {
      * Même fenêtre de sécurité (montant retapé + code secret), puis le code est composé et le service d'accessibilité tape le code secret dans la fenêtre de l'opérateur.
      * Rend {texte} (réponse finale de l'opérateur) ou {erreur}.
      */
+    /** Suite d'un paiement en attente de l'activation d'Accessibilité : (échéance en ms, action). Rendue au retour d'auRor au premier plan. */
+    private var repriseApresActivation: Pair<Long, () -> Unit>? = null
+
+    /** Appelée par WebActivity.onResume : relance le paiement en attente si l'utilisateur revient des réglages dans les 5 minutes. */
+    fun surRetourAuPremierPlan() {
+        val r = repriseApresActivation ?: return
+        repriseApresActivation = null
+        if (System.currentTimeMillis() <= r.first) activite.runOnUiThread { r.second() }
+    }
+
     @JavascriptInterface
     fun payerDirectDialogue(id: String, operateur: String, code: String, resume: String, montant: String) {
         activite.runOnUiThread {
@@ -228,8 +238,14 @@ class PontAuRor(private val activite: WebActivity) {
                     "Sinon, auRor compose le code et vous tapez vous-même votre code secret dans la fenêtre de l'opérateur.\n\n" +
                     "Si Android grise l'option : Réglages → Applications → auRor direct → ⋮ → « Autoriser les paramètres restreints ».")
                 .setPositiveButton("Activer (une fois)") { _, _ ->
-                    try { contexte.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
-                    finir(JSONObject().put("erreur", "Activez « auRor direct » dans Réglages → Accessibilité → Applications installées, puis revenez ici et appuyez sur Réessayer."))
+                    // 2.50 : le paiement REPREND TOUT SEUL au retour dans auRor (plus besoin d'appuyer sur « Réessayer ») : on garde la suite en attente
+                    // (5 minutes au plus), puis `surRetourAuPremierPlan` la lance. La fenêtre de sécurité (montant retapé, code secret) s'affiche comme d'habitude.
+                    repriseApresActivation = Pair(System.currentTimeMillis() + 5 * 60_000L) {
+                        if (SaisieUssd.serviceActif(contexte)) lancer(true)
+                        else finir(JSONObject().put("erreur", "« auRor direct » n'est pas encore activé dans Accessibilité. Activez-le, puis revenez ici et appuyez sur Réessayer."))
+                    }
+                    try { contexte.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    catch (_: Exception) { repriseApresActivation = null; finir(JSONObject().put("erreur", "Ouvrez Réglages → Accessibilité, activez « auRor direct », puis revenez ici et appuyez sur Réessayer.")) }
                 }
                 .setNegativeButton("Taper le code moi-même") { _, _ -> lancer(false) }
                 .setNeutralButton("Annuler") { _, _ -> finir(JSONObject().put("erreur", "Paiement annulé : rien n'a été envoyé.")) }

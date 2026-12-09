@@ -41,7 +41,7 @@ export default function LectureSms() {
   // Anciennes pièces et photos prises sans réseau : numérotées automatiquement (au chargement, puis après chaque enregistrement de détails)
   const numeroterPieces = async (annoncer) => {
     const r = await numeroterManquantes();
-    if (r) { setLignes(r.lignes); if (annoncer) toast.succes(`${r.numerotees} pièce${r.numerotees > 1 ? "s" : ""} numérotée${r.numerotees > 1 ? "s" : ""}`); }
+    if (r) { setLignes(r.lignes); if (annoncer) toast.succes(`${r.numerotees} pièce${r.numerotees > 1 ? "s" : ""} numérotée${r.numerotees > 1 ? "s" : ""}${r.retirees ? ` (dont ${r.retirees} renumérotée${r.retirees > 1 ? "s" : ""} : numéro en double)` : ""}`); }
   };
   useEffect(() => { numeroterPieces(true); }, []);   // eslint-disable-line
   const garderDetails = (id, d) => {

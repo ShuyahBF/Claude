@@ -251,7 +251,9 @@ class WebActivity : FragmentActivity() {
         }
         // Session du site : le cookie de connexion (site et API sur deux adresses d'auRor) doit être conservé
         CookieManager.getInstance().apply { setAcceptCookie(true); setAcceptThirdPartyCookies(web, true) }
-        web.addJavascriptInterface(PontAuRor(this), "AuRorAndroid")
+        val pontAuRor = PontAuRor(this)
+        pont = pontAuRor
+        web.addJavascriptInterface(pontAuRor, "AuRorAndroid")
 
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -341,11 +343,12 @@ class WebActivity : FragmentActivity() {
             surEchec = { message -> verrouEnCours = false; Toast.makeText(this, "auRor est verrouillé : $message", Toast.LENGTH_LONG).show(); finish() })
     }
     // Le cookie de session du site est écrit sur le disque dès que l'application quitte l'écran : sans cela, Android peut l'oublier et la page de connexion réapparaît
+    private var pont: PontAuRor? = null
     override fun onPause() { CookieManager.getInstance().flush(); super.onPause() }
     override fun onStop() { CookieManager.getInstance().flush(); super.onStop(); if (!verrouEnCours) derniereOuverture = System.currentTimeMillis() }
     override fun onStart() { super.onStart(); verrouiller() }
 
-    override fun onResume() { super.onResume(); PresenceSawali.signaler(this) }   // règle 4 : présence auprès de SAWALI
+    override fun onResume() { super.onResume(); PresenceSawali.signaler(this); pont?.surRetourAuPremierPlan() }   // reprise du paiement après activation d'Accessibilité   // règle 4 : présence auprès de SAWALI
     override fun onSaveInstanceState(sortie: Bundle) { super.onSaveInstanceState(sortie); web.saveState(sortie) }
     override fun onDestroy() { EnregistreurEcran.auChangement = null; clignotement?.cancel(); web.destroy(); super.onDestroy() }
 
