@@ -204,6 +204,16 @@ concerné.
   (même modèle de données) ; Production : Recette -> Formulation.
   Doublons auto-liluvine : auto_add_new_contact_if_enabled cherchait « +digits »
   exact -> reconnaissance sur 8 derniers chiffres. 107 tests autonomes, E2E navigateur OK. Ensuite : découpage de server.py par lots. Lot 26 : 395/395 sondes OK sur 15 min.
+- **Sawali lot 515 — interrogations des postes Loois allégées** — **publié** le
+  2026-12-09 (ShuyahBF/Emergent PR #668 fusionnée dans render-production, commit
+  9827351, version 1.705, déploiement Render live 20:08 UTC, journaux sans erreur).
+  Mesure de départ (depuis 03:00) : controle-distance/poste/demande 203 726 appels /
+  4 818 s ; loois-sql/prochaine 101 232 / 4 466 s. « Aucune demande » mémorisée
+  60 s par poste (vidée à chaque création de demande, compteur de génération) ;
+  file SQL lue sans requetes.lignes/colonnes/schema ; machines interdites en cache
+  5 s, remis à zéro à la modification. 5 tests (dont un qui échoue sur l'ancien
+  code). Compte rendu e-mail envoyé. Reste : re-mesurer le tableau ; ensuite
+  /api/files/{id} (4,3 s moy.), support-loois/etat.
 - **Sawali lot 29 — Centre de Messagerie plus rapide + mesure des temps de réponse**
   — **publié** (production deploy_seq 56 le 2026-09-27 ; GitHub : commit 6e35b75 sur conflict_230926_1008, vérifié le 2026-12-09, aussi inclus dans render-production).
   Mesure réelle (361 contacts, X-Process-Time, 3 essais) : /me/contacts 407 → 193 ms (−53 %) ;
