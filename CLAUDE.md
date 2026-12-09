@@ -147,3 +147,6 @@ Les règles générales (livraison, version et lot, tableaux, HFSQL, chargement 
   aide sous le champ, focus coloré, pied avec « Modifié, non enregistré » (règle 15). Pas de formulaire nu ni de champs sans mise en valeur ; les écrans existants suivent lot par lot, tout écran créé ou retouché applique la règle.
 - **Outils et scripts livrés** : compte rendu concis (ce que fait l'outil, pas le détail de l'implémentation) pour garder une vue d'ensemble.
 - **Charte graphique de CE dépôt** (ne jamais reprendre celle d'une autre plateforme, par exemple GeMAO : graphite / blanc / orange) : charte auRor (`mobile-payments-web/frontend/tailwind.config.js`) — `primary` azur #006bf7 (boutons, liens), `primary-dark`, `accent` bleu profond #0a3d9e (sur-titres), `ink` #0f1d3d (texte et bandeaux), `creme` (fond), échelle `nuit-950…600` pour les bandeaux sombres ; touches `auror.*` (cyan, menthe, violet, émeraude, rouge) rares, jamais seules (règle 16). S'applique à `mobile-payments-web` ; l'application Android `mobile-payments-app` suit sa charte Compose existante.
+
+## Filet bleu autour de chaque bloc de SMS (web 179, Android 2.48.0, propriétaire 09/12/2026)
+- Dans « Mes SMS de paiement » (`components/LectureSms.jsx`), chaque bloc de SMS est entouré d'un mince filet bleu (`border-primary/70`, fond blanc, ombre légère) pour voir où il commence et finit.
