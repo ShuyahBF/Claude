@@ -7,7 +7,7 @@ Pour un développeur WinDev :
   - chaque SMS peut partir EN TEXTE (un seul message qui les regroupe) ou EN IMAGE (une image par SMS, fabriquée par le site) ;
   - l'envoi passe par la transmission WhatsApp de Liluvine (SAWALI) et part EN ARRIÈRE-PLAN (règle 7) : la réponse arrive tout de suite avec le statut
     « en_cours », puis « envoye » ou « echec » (motif lisible) ; le STOP du destinataire est respecté par Liluvine (409) ;
-  - l'expéditeur déclare avoir l'accord du destinataire ; 20 partages par jour et par compte, 8 SMS au plus par partage.
+  - l'expéditeur déclare avoir l'accord du destinataire ; 20 partages par jour (aucun plafond pour l'administrateur, web 184), 8 SMS au plus par partage (le site découpe).
 
 Routes (utilisateur connecté) :
     POST /api/sms-partages   {telephone, accord, elements:[{adresse, quand, texte, image?}]}  →  le partage (statut « en_cours »)
@@ -41,7 +41,10 @@ logger = logging.getLogger("paiement_mobile.sms_partages")
 router = APIRouter(prefix="/sms-partages", tags=["SMS partagés"])
 
 SANS_ID = {"_id": 0}
+# Web 184 (propriétaire 09/12/2026) : « Pour les autres utilisateurs on peut garder 20/jour mais pas pour moi le super admin ».
+# 20 partages (paquets de 8 SMS au plus) par 24 h glissantes pour un utilisateur ; AUCUN plafond pour l'administrateur.
 PARTAGES_PAR_JOUR = 20
+# 8 SMS par requête : taille de PAQUET (images lourdes) ; le site découpe un grand envoi en paquets.
 ELEMENTS_MAX = 8
 TEXTE_MAX = 480
 INTITULE_MAX = 40
@@ -160,6 +163,11 @@ def lancer(partage: dict, images: Dict[int, str]) -> None:
     tache.add_done_callback(_taches.discard)
 
 
+def sans_plafond(user: dict) -> bool:
+    """Web 184 : l'administrateur de la plateforme (le propriétaire, « super admin ») partage sans plafond quotidien."""
+    return user.get("role") == "admin"
+
+
 @router.post("", status_code=201, dependencies=[Depends(limiter_appels_publics)])
 async def partager(data: Demande, user: dict = Depends(get_current_user)):
     if not signal_connexion.configure():
@@ -170,9 +178,11 @@ async def partager(data: Demande, user: dict = Depends(get_current_user)):
         destinataire = normaliser_telephone(data.telephone).lstrip("+")      # règle du Burkina Faso (8 chiffres → 226…)
     except ErreurSaisie:
         raise HTTPException(422, "Numéro invalide : 8 chiffres au Burkina Faso (ex. 70 00 00 00) ou numéro international")
-    depuis = (maintenant() - timedelta(hours=24)).isoformat()
-    if await db.sms_partages.count_documents({"user_id": user["id"], "cree_le": {"$gte": depuis}}) >= PARTAGES_PAR_JOUR:
-        raise HTTPException(429, f"{PARTAGES_PAR_JOUR} partages par jour au maximum : réessayez demain")
+    # Plafond sur 24 h glissantes : 20 partages pour un utilisateur ; l'administrateur (propriétaire) n'en a pas
+    if not sans_plafond(user):
+        depuis = (maintenant() - timedelta(hours=24)).isoformat()
+        if await db.sms_partages.count_documents({"user_id": user["id"], "cree_le": {"$gte": depuis}}) >= PARTAGES_PAR_JOUR:
+            raise HTTPException(429, f"{PARTAGES_PAR_JOUR} partages par jour au maximum : réessayez demain")
     for e in data.elements:
         if e.image is not None and not e.image.startswith(("data:image/png;base64,", "data:image/jpeg;base64,")):
             raise HTTPException(422, "Image invalide (PNG ou JPEG attendu)")
@@ -191,7 +201,7 @@ async def partager(data: Demande, user: dict = Depends(get_current_user)):
 @router.get("")
 async def lister(user: dict = Depends(get_current_user)):
     docs = await db.sms_partages.find({"user_id": user["id"]}, SANS_ID).sort("cree_le", -1).to_list(200)
-    return {"partages": [vue(p) for p in docs], "par_jour": PARTAGES_PAR_JOUR, "elements_max": ELEMENTS_MAX}
+    return {"partages": [vue(p) for p in docs], "par_jour": None if sans_plafond(user) else PARTAGES_PAR_JOUR, "elements_max": ELEMENTS_MAX}
 
 
 @router.get("/intitule")

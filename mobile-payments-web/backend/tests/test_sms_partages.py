@@ -121,6 +121,18 @@ def test_plafond_par_jour_et_images_controlees(client, utilisateur, sawali, sans
     assert [client.post("/api/sms-partages", headers=h, json=corps()).status_code for _ in range(3)] == [201, 201, 429]
 
 
+def test_administrateur_sans_plafond_et_refus_en_francais(client, utilisateur, sawali, sans_envoi, monkeypatch):
+    """Web 184 : 20 partages par jour pour un utilisateur, aucun plafond pour l'administrateur ; 422 en français."""
+    _, h, _ = utilisateur
+    monkeypatch.setattr(sms_partages, "PARTAGES_PAR_JOUR", 1)
+    assert sms_partages.sans_plafond({"role": "admin"}) and not sms_partages.sans_plafond({"role": "utilisateur"})
+    # 18 SMS dans UNE demande : refus clair, en français (plus « List should have at most 8 items… »)
+    trop = corps(elements=[{"adresse": "OrangeMoney", "quand": 1 + i, "texte": f"SMS {i}"} for i in range(18)])
+    r = client.post("/api/sms-partages", headers=h, json=trop)
+    assert r.status_code == 422
+    msg = r.json()["detail"][0]["msg"]
+    assert msg == "8 éléments au maximum, 18 reçus" and "should" not in msg
+    assert "SMS choisis" in r.json()["detail"][0]["loc"]
 # --- Envoi (arrière-plan) ---
 def _partage(images_indices=()):
     sms = [{"adresse": "OrangeMoney", "quand": 1763576520000, "texte": "Paiement ••••", "en_image": 0 in images_indices},

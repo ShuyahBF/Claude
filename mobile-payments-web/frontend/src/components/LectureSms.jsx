@@ -220,7 +220,10 @@ export default function LectureSms() {
         )}
       </div>
       {detailsDe && <DetailsLigneSms ligne={detailsDe} onFermer={() => setDetailsDe(null)} onEnregistrer={(d) => garderDetails(detailsDe.id, d)} />}
-      <PartageSms ouvert={partageOuvert} lignes={cochees} onFermer={() => setPartageOuvert(false)} surEnvoye={() => setCoches({})} />
+      <PartageSms ouvert={partageOuvert} lignes={cochees} onFermer={() => setPartageOuvert(false)} surEnvoye={(ids) => setCoches((c) => {   // web 184 : on décoche seulement les SMS réellement envoyés
+        if (!Array.isArray(ids)) return {};
+        const reste = { ...c }; ids.forEach((id) => { delete reste[id]; }); return reste;
+      })} />
       <HistoriquePartagesSms ouvert={historiqueOuvert} onFermer={() => setHistoriqueOuvert(false)} />
       <FenetreContact contact={nouveauContact} onFermer={() => setNouveauContact(null)} carnet={carnet} />
     </details>
