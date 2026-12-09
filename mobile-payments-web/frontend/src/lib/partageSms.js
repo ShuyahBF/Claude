@@ -11,6 +11,9 @@ import { analyserSms } from "@/lib/smsPaiements";
 import { biffer, MASQUE } from "@/lib/biffer";
 export { biffer, MASQUE };
 
+// Version 186 : l'indicatif n'est utile que hors du Burkina Faso (le pays choisi à gauche du champ l'ajoute tout seul)
+export const AIDE_NUMERO = "Burkina Faso : les 8 chiffres suffisent (+226 est ajouté). Autre pays : choisissez-le dans la liste à gauche.";
+
 /**
  * Retrouve le TEXTE COMPLET des SMS choisis dans la boîte de réception du téléphone (application Android « direct »).
  * Rend { corps: { idLigne → texte }, introuvables: [idLigne…] } ; rien n'est enregistré ni envoyé ici.

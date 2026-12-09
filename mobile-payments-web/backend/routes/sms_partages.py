@@ -112,6 +112,27 @@ async def prochain_numero(user_id: str, annee: int) -> str:
     return f"SMP-{annee}-{int(doc['n']):06d}"
 
 
+# Version 186 (propriétaire, 09/12/2026) : refus de WhatsApp (Meta) en anglais → motif en français ET conseil à suivre.
+# Clé = morceau du texte anglais renvoyé par Meta (comparaison sans tenir compte des majuscules).
+MOTIFS_META = [
+    ("healthy ecosystem engagement", "Bloqué par WhatsApp : ce numéro a reçu trop de messages automatiques. Demandez au destinataire "
+                                     "d'écrire d'abord « Bonjour » au WhatsApp de Liluvine, puis réessayez (au plus tôt dans 1 h)."),
+    ("re-engagement message", "Plus de 24 h sans message du destinataire : demandez-lui d'écrire d'abord « Bonjour » au WhatsApp de Liluvine, puis réessayez."),
+    ("message undeliverable", "Message non remis : ce numéro n'a peut-être pas WhatsApp, ou n'a pas accepté les dernières conditions de WhatsApp."),
+    ("part of an experiment", "Numéro écarté pour le moment par WhatsApp (essai de Meta) : réessayez plus tard."),
+    ("spam rate limit", "Trop de messages envoyés à ce numéro : réessayez plus tard."),
+    ("invalid parameter", "WhatsApp refuse ce destinataire : vérifiez qu'il a WhatsApp et que ce n'est pas le numéro de Liluvine lui-même."),
+]
+
+
+def motif_en_francais(brut: Optional[str]) -> Optional[str]:
+    """Traduit un motif de refus connu de WhatsApp ; un motif inconnu (ou déjà en français) est rendu tel quel."""
+    if not brut:
+        return brut
+    bas = str(brut).lower()
+    return next((fr for cle, fr in MOTIFS_META if cle in bas), brut)
+
+
 def reception(p: dict) -> dict:
     """Ce que SAWALI nous a dit de la RÉCEPTION (retours de statut WhatsApp) : « lu », « remis », « echec » ou « envoye » (accepté, pas encore de nouvelle).
     Un partage compte 1 message pour les SMS en texte + 1 message par SMS en image ; il est « remis » / « lu » quand TOUS ses messages le sont."""
@@ -120,7 +141,7 @@ def reception(p: dict) -> dict:
     etats = [(v or {}).get("etat") for v in suivi.values()]
     if p.get("statut") != "envoye":
         return {"etat": None, "remis": 0, "lus": 0, "attendus": attendus, "cause": None}
-    cause = next((v.get("cause") for v in suivi.values() if (v or {}).get("etat") == "echec" and v.get("cause")), None)
+    cause = motif_en_francais(next((v.get("cause") for v in suivi.values() if (v or {}).get("etat") == "echec" and v.get("cause")), None))
     remis = sum(1 for e in etats if e in ("remis", "lu"))
     lus = sum(1 for e in etats if e == "lu")
     if "echec" in etats:
@@ -151,6 +172,7 @@ def vue(p: dict) -> dict:
     """Le partage tel que le site l'affiche (sans les images : elles ne sont jamais gardées)."""
     v = {k: p.get(k) for k in ("id", "numero", "cree_le", "numero_destinataire", "numero_origine", "intitule_origine", "sms", "statut", "erreur", "envoye_le")}
     v["reception"] = reception(p)
+    v["erreur"] = motif_en_francais(p.get("erreur"))         # version 186 : refus en français
     v["essais"] = p.get("essais") or []                      # web 185 : essais précédents (destinataire et motif d'échec)
     v["reessayable"] = reessayable(p)
     return v
@@ -250,7 +272,7 @@ async def reessayer(partage_id: str, data: Reessai, user: dict = Depends(get_cur
             raise HTTPException(422, f"Image du SMS n° {i + 1} manquante ou invalide (PNG ou JPEG attendu)")
         images[i] = img
     ancien = {"le": maintenant().isoformat(), "destinataire": partage["numero_destinataire"],
-              "erreur": partage.get("erreur") or reception(partage).get("cause") or "Non remis"}
+              "erreur": motif_en_francais(partage.get("erreur")) or reception(partage).get("cause") or "Non remis"}
     essai = int(partage.get("essai") or 0) + 1
     maj = {"numero_destinataire": destinataire, "statut": "en_cours", "erreur": None, "envoye_le": None, "suivi": {}, "essai": essai}
     await db.sms_partages.update_one({"id": partage_id}, {"$set": maj, "$push": {"essais": ancien}})

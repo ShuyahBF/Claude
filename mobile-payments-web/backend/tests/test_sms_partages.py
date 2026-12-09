@@ -336,3 +336,34 @@ def test_refus_422_de_liluvine_relaye_en_francais(sawali):
         assert False, "une erreur était attendue"
     except sms_partages.HTTPException as exc:
         assert exc.status_code == 422 and "Liluvine lui-même" in exc.detail
+
+
+# --- Version 186 : refus de WhatsApp (Meta) traduits en français, avec le conseil à suivre ---
+def test_motifs_meta_en_francais():
+    f = sms_partages.motif_en_francais
+    assert "écrire d'abord" in f("This message was not delivered to maintain healthy ecosystem engagement.")
+    assert "24 h" in f("(#131047) Re-engagement message")
+    assert "pas WhatsApp" in f("Message undeliverable")
+    assert f("Destinataire injoignable") == "Destinataire injoignable"         # inconnu ou déjà en français : inchangé
+    assert f(None) is None
+
+
+def test_cause_traduite_dans_l_historique(client, sawali):
+    ident = "abababab-1234-1234-1234-123456789012"
+    _partage(); asyncio.run(db.sms_partages.update_one({"id": "pid-1"}, {"$set": {"id": ident, "statut": "envoye"}}))
+    _retour(client, {"type": "statut", "id": f"smspart-{ident}-txt", "statut": "failed",
+                     "erreur": "This message was not delivered to maintain healthy ecosystem engagement."})
+    v = sms_partages.vue(asyncio.run(db.sms_partages.find_one({"id": ident}, {"_id": 0})))
+    assert v["reception"]["etat"] == "echec" and v["reception"]["cause"].startswith("Bloqué par WhatsApp")
+    asyncio.run(db.sms_partages.delete_many({"id": ident}))
+
+
+def test_refus_502_de_whatsapp_relaye_et_traduit(sawali):
+    from routes import cartes
+    import support_sawali as _s
+    _s._transport = httpx.MockTransport(lambda q: httpx.Response(502, json={"detail": "Échec envoi WhatsApp : (#131047) Re-engagement message"}))
+    try:
+        asyncio.run(cartes.poster_a_liluvine({"id": "x", "to": "22670000000", "message": "m"}))
+        assert False, "une erreur était attendue"
+    except sms_partages.HTTPException as exc:
+        assert exc.status_code == 502 and "24 h" in exc.detail
