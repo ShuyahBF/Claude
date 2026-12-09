@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import { useToast } from "@/components/Toast";
 import { EVENEMENT_MAJ, lireResume, synchroniserSms } from "@/lib/lectureSms";
 import { capacites, notificationsActives, ouvrirReglagesNotifications } from "@/lib/pontAndroid";
 import { chargerLignes, enregistrerLignes, estTransaction, filtrerLignes, energieParMois, filtreActif } from "@/lib/smsPaiements";
 import RechercheRubriques from "@/components/RechercheRubriques";   // lot 218 : recherche plein texte dans les rubriques
+import { numeroterManquantes } from "@/lib/piecesSms";   // numéros uniques des pièces (compteur du compte auRor)
 import DetailsLigneSms from "@/components/DetailsLigneSms";   // lot 217 : motif, détail des achats et photos d'une ligne
 import { aDesDetails, avecDetails, remplacerLigne } from "@/lib/budget";
 import FenetreContact, { useCarnet } from "@/components/FenetreContact";   // lot 167 : « ➕ Carnet » depuis un SMS
@@ -18,6 +20,7 @@ const fcfa = (n) => `${Number(n).toLocaleString("fr-FR")} FCFA`;
 
 export default function LectureSms() {
   const appli = capacites();
+  const toast = useToast();
   const [jours, setJours] = useState(30);
   const [etat, setEtat] = useState(null);                 // null | "lecture" | { erreur } | { lus, nouvelles }
   const [resume, setResume] = useState(lireResume);       // { le, lus, operateurs: [{ nom, nb }] }
@@ -35,10 +38,16 @@ export default function LectureSms() {
   };
   // Lot 217 : détails (motif, achats, photos) d'une ligne, gardés dans la ligne sur le téléphone
   const [detailsDe, setDetailsDe] = useState(null);                // ligne dont on édite les détails
+  // Anciennes pièces et photos prises sans réseau : numérotées automatiquement (au chargement, puis après chaque enregistrement de détails)
+  const numeroterPieces = async (annoncer) => {
+    const r = await numeroterManquantes();
+    if (r) { setLignes(r.lignes); if (annoncer) toast.succes(`${r.numerotees} pièce${r.numerotees > 1 ? "s" : ""} numérotée${r.numerotees > 1 ? "s" : ""}`); }
+  };
+  useEffect(() => { numeroterPieces(true); }, []);   // eslint-disable-line
   const garderDetails = (id, d) => {
     const suite = remplacerLigne(chargerLignes(), id, (l) => avecDetails(l, d));         // relue juste avant : une lecture automatique a pu ajouter des lignes
     if (!enregistrerLignes(suite)) { alert("Impossible de garder ces détails sur ce téléphone."); return; }
-    setLignes(suite);
+    setLignes(suite); numeroterPieces(false);
   };
   const modif = (champ) => (e) => setFiltre((f) => ({ ...f, [champ]: e.target.value }));
   const affichees = filtrerLignes(lignes, filtre);

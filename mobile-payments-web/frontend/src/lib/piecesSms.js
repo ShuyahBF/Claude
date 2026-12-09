@@ -2,7 +2,9 @@
 // Gardées SUR LE TÉLÉPHONE (IndexedDB « auror_pieces_sms »), réduites avant l'enregistrement ; jamais envoyées au serveur.
 // Elles ne sont pas dans la sauvegarde en ligne (trop lourdes) : seul le texte (motif, détails) l'est, avec la ligne.
 import { reduireImage } from "@/lib/archiveMedia";
-import { formaterNumero, numeroSuivant, prefixePiece } from "@/lib/piecesNumeros";
+import { apiClient } from "@/lib/api";
+import { appliquerNumeros, planNumerotation, plancherLocal, prefixePiece } from "@/lib/piecesNumeros";
+import { chargerLignes, enregistrerLignes } from "@/lib/smsPaiements";
 
 const BASE = "auror_pieces_sms", MAGASIN = "pieces";
 
@@ -18,26 +20,48 @@ const transaction = async (mode, f) => {
   return new Promise((ok, ko) => { const tx = db.transaction(MAGASIN, mode); const req = f(tx.objectStore(MAGASIN)); tx.oncomplete = () => { db.close(); ok(req?.result); }; tx.onerror = () => ko(tx.error); });
 };
 
-const CLE_COMPTEURS = "auror_pieces_compteurs";
-
-/** Attribue le numéro suivant (compteur gardé sur le téléphone, un par préfixe et par année) ; sans stockage disponible, le numéro repose sur l'heure. */
-function attribuerNumero(type) {
-  const annee = new Date().getFullYear();
-  try {
-    const compteurs = JSON.parse(localStorage.getItem(CLE_COMPTEURS) || "{}");
-    const r = numeroSuivant(compteurs, type, annee);
-    localStorage.setItem(CLE_COMPTEURS, JSON.stringify(r.compteurs));
-    return r.numero;
-  } catch { return formaterNumero(prefixePiece(type), annee, Number(String(Date.now()).slice(-6))); }   // sans stockage : numéro tiré de l'heure
+/**
+ * Réserve des numéros auprès du SERVEUR : un compteur par compte auRor (numéro WhatsApp / e-mail), donc UNIQUE quel que soit le téléphone.
+ * `plancher` = plus grand numéro déjà utilisé sur ce téléphone (le compteur ne repart jamais en dessous). Rend la liste des numéros ; lève une erreur sans réseau.
+ */
+export async function reserverNumeros(prefixe, annee, nombre, plancher = 0) {
+  const r = await apiClient.post("/pieces/numeros", { prefixe, annee, nombre, plancher });
+  return r.data.numeros;
 }
 
-/** Réduit la photo puis la garde avec son NUMÉRO D'ENREGISTREMENT (ex. FCT-2026-000012) ; rend { id, nom, type, numero } à inscrire dans la ligne. */
+/** Réduit la photo puis la garde ; rend { id, nom, numero?, type }. Le NUMÉRO D'ENREGISTREMENT (ex. FCT-2026-000012) est donné par le serveur ; sans réseau, la pièce
+ *  est gardée SANS numéro et le recevra automatiquement dès que le réseau revient (voir numeroterManquantes). */
 export async function ajouterPiece(fichier, nom) {
   const f = await reduireImage(fichier, 1600, 0.82);
   const id = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-  const numero = attribuerNumero(nom);
-  await transaction("readwrite", (m) => m.put({ id, nom, numero, type: f.type, blob: f }));
-  return { id, nom, numero, type: f.type };
+  let numero;
+  try {
+    const prefixe = prefixePiece(nom), annee = new Date().getFullYear();
+    [numero] = await reserverNumeros(prefixe, annee, 1, plancherLocal(chargerLignes(), prefixe, annee));
+  } catch { numero = undefined; }
+  await transaction("readwrite", (m) => m.put({ id, nom, ...(numero ? { numero } : {}), type: f.type, blob: f }));
+  return { id, nom, ...(numero ? { numero } : {}), type: f.type };
+}
+
+let numerotationEnCours = false;
+/**
+ * Numérote TOUTES les pièces des paiements qui n'ont pas encore de numéro (anciennes pièces, photos prises sans réseau), de la plus ancienne à la plus récente.
+ * Rend { numerotees, lignes } (lignes relues et enregistrées) ou null si rien à faire, déjà en cours, ou serveur injoignable (on réessaiera plus tard).
+ */
+export async function numeroterManquantes() {
+  if (numerotationEnCours) return null;
+  numerotationEnCours = true;
+  try {
+    const plan = planNumerotation(chargerLignes());
+    if (plan.length === 0) return null;
+    const attributions = [];
+    for (const g of plan) attributions.push({ g, numeros: await reserverNumeros(g.prefixe, g.annee, g.pieces.length, g.plancher) });
+    // Les lignes sont RELUES juste avant l'enregistrement : l'utilisateur a pu modifier un paiement pendant l'attente du serveur
+    let lignes = chargerLignes();
+    attributions.forEach(({ g, numeros }) => { lignes = appliquerNumeros(lignes, g, numeros); });
+    if (!enregistrerLignes(lignes)) return null;
+    return { numerotees: attributions.reduce((t, x) => t + x.numeros.length, 0), lignes };
+  } catch { return null; } finally { numerotationEnCours = false; }
 }
 /** Lit une pièce (Blob) ou null. */
 export const lirePiece = async (id) => (await transaction("readonly", (m) => m.get(id)))?.blob || null;
