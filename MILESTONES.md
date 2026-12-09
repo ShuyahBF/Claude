@@ -411,3 +411,6 @@ concerné.
 - auRor web 185 / lot 243 (ShuyahBF/Claude PR #243, f6e5303) : bouton « 🔁 Réessayer » dans le détail d'un partage
   en échec, avec changement de destinataire (POST /api/sms-partages/{id}/reessayer, 5 essais au plus, essais
   précédents affichés, identifiants Liluvine `smspart-<id>-r<n>-…`). Refus 422 de SAWALI relayé en français.
+- auRor version 186 / lot 244 (PR #244, 45b1d97, en ligne à 23:42 UTC) : refus WhatsApp (Meta) traduits en français avec
+  conseil (`motif_en_francais`) ; champ pays + aide « 8 chiffres suffisent » sous le numéro. Échecs de 23:30 :
+  131049 « healthy ecosystem engagement » (limite des modèles Marketing) et limite SAWALI de 20 messages/h/destinataire.
