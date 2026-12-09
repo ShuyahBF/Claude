@@ -78,3 +78,14 @@ export async function lirePartages() {
   const r = await apiClient.get("/sms-partages");
   return r.data;
 }
+
+/**
+ * Web 185 — RÉESSAYER un partage en échec, au même numéro ou à un autre : les images des SMS « en image » sont refabriquées
+ * ici à partir du texte gardé (solde déjà biffé), car le serveur ne garde jamais les images. Rend le partage (statut « en_cours »).
+ */
+export async function reessayerPartage(partage, telephone) {
+  const images = {};
+  partage.sms.forEach((s, i) => { if (s.en_image) images[String(i)] = imageSms({ adresse: s.adresse, quand: s.quand, texte: s.texte }); });
+  const r = await apiClient.post(`/sms-partages/${partage.id}/reessayer`, { telephone, accord: true, images });
+  return r.data;
+}

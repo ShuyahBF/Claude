@@ -269,3 +269,70 @@ def test_retour_autres_types_et_message_inconnu(client, sawali):
     assert _retour(client, {"type": "reponse", "texte": "merci"}).json() == {"ok": True}
     stats = _retour(client, {"type": "stats_du_jour"}).json()
     assert {i["cle"] for i in stats["indicateurs"]} >= {"comptes", "partages_jour"} and stats["version"]
+
+
+# --- Web 185 : réessayer un partage en échec, au même ou à un autre destinataire ---
+def _echoue(client, h, sans_envoi, **plus):
+    """Crée un partage par la route puis le marque « échec » comme l'aurait fait l'envoi en arrière-plan."""
+    p = client.post("/api/sms-partages", headers=h, json=corps(**plus)).json()
+    asyncio.run(db.sms_partages.update_one({"id": p["id"]}, {"$set": {"statut": "echec", "erreur": "Liluvine a refusé ce destinataire"}}))
+    return p
+
+
+def test_reessayer_avec_un_autre_destinataire(client, utilisateur, sawali, sans_envoi):
+    _, h, _ = utilisateur
+    p = _echoue(client, h, sans_envoi)
+    assert client.get("/api/sms-partages", headers=h).json()["partages"][0]["reessayable"] is True
+    r = client.post(f"/api/sms-partages/{p['id']}/reessayer", headers=h, json={"telephone": "76 55 44 33", "accord": True})
+    assert r.status_code == 200, r.text
+    v = r.json()
+    assert v["numero"] == p["numero"] and v["numero_destinataire"] == "22676554433" and v["statut"] == "en_cours"    # même numéro SMP
+    assert v["essais"][0]["destinataire"] == "22670112233" and "refusé" in v["essais"][0]["erreur"]                    # ancien essai noté
+    partage, images = sans_envoi[-1]
+    assert partage["essai"] == 1 and images == {}
+    assert sms_partages.ident_message(partage, "txt") == f"smspart-{p['id']}-r1-txt"     # nouvel identifiant : pas pris pour un doublon
+    # Un partage en cours (pas en échec) ne se renvoie pas
+    assert client.post(f"/api/sms-partages/{p['id']}/reessayer", headers=h, json={"telephone": "76 55 44 33", "accord": True}).status_code == 409
+
+
+def test_reessayer_controles(client, utilisateur, sawali, sans_envoi):
+    _, h, _ = utilisateur
+    p = _echoue(client, h, sans_envoi, elements=[{"adresse": "OM", "quand": 1, "texte": "Paiement", "image": IMG}])
+    url = f"/api/sms-partages/{p['id']}/reessayer"
+    assert client.post(url, headers=h, json={"telephone": "76 55 44 33", "accord": False}).status_code == 422          # accord obligatoire
+    assert client.post(url, headers=h, json={"telephone": "12", "accord": True}).status_code == 422                    # numéro invalide
+    assert client.post(url, headers=h, json={"telephone": "76 55 44 33", "accord": True}).status_code == 422          # image refabriquée manquante
+    r = client.post(url, headers=h, json={"telephone": "76 55 44 33", "accord": True, "images": {"0": IMG}})
+    assert r.status_code == 200 and sans_envoi[-1][1] == {0: IMG}
+    assert client.post("/api/sms-partages/inconnu/reessayer", headers=h, json={"telephone": "76 55 44 33", "accord": True}).status_code == 404
+
+
+def test_reessais_limites(client, utilisateur, sawali, sans_envoi):
+    _, h, _ = utilisateur
+    p = _echoue(client, h, sans_envoi)
+    asyncio.run(db.sms_partages.update_one({"id": p["id"]}, {"$set": {"essais": [{"destinataire": "x"}] * sms_partages.ESSAIS_MAX}}))
+    assert client.post(f"/api/sms-partages/{p['id']}/reessayer", headers=h, json={"telephone": "76 55 44 33", "accord": True}).status_code == 409
+
+
+def test_retour_d_un_ancien_essai_ignore(client, sawali):
+    ident = "12345678-1234-1234-1234-123456789012"
+    _partage(); asyncio.run(db.sms_partages.update_one({"id": "pid-1"}, {"$set": {"id": ident, "statut": "envoye", "essai": 1}}))
+    def etat():
+        return sms_partages.vue(asyncio.run(db.sms_partages.find_one({"id": ident}, {"_id": 0})))["reception"]
+    _retour(client, {"type": "statut", "id": f"smspart-{ident}-txt", "statut": "failed", "erreur": "ancien destinataire"})
+    assert etat()["etat"] == "envoye"                                                        # nouvelle de l'essai 0 : ignorée
+    _retour(client, {"type": "statut", "id": f"smspart-{ident}-r1-txt", "statut": "delivered"})
+    assert etat()["etat"] == "remis"                                                         # essai en cours : pris en compte
+    asyncio.run(db.sms_partages.delete_many({"id": ident}))
+
+
+def test_refus_422_de_liluvine_relaye_en_francais(sawali):
+    sawali.statut = 422
+    from routes import cartes
+    import support_sawali as _s
+    _s._transport = httpx.MockTransport(lambda q: httpx.Response(422, json={"detail": "Impossible d'envoyer au numéro WhatsApp de Liluvine lui-même (Liluvine Standard · +22625658165) : choisis un autre destinataire."}))
+    try:
+        asyncio.run(cartes.poster_a_liluvine({"id": "x", "to": "22625658165", "message": "m"}))
+        assert False, "une erreur était attendue"
+    except sms_partages.HTTPException as exc:
+        assert exc.status_code == 422 and "Liluvine lui-même" in exc.detail

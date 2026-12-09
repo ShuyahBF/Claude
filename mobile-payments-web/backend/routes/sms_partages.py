@@ -12,6 +12,7 @@ Pour un développeur WinDev :
 Routes (utilisateur connecté) :
     POST /api/sms-partages   {telephone, accord, elements:[{adresse, quand, texte, image?}]}  →  le partage (statut « en_cours »)
     GET  /api/sms-partages                                                                    →  mes partages, du plus récent au plus ancien
+    POST /api/sms-partages/{id}/reessayer   {telephone, accord, images?}                      →  renvoie un partage en échec, au même ou à un autre numéro (web 185)
     GET  /api/sms-partages/intitule                                                           →  l'intitulé de la source (Profil) et sa valeur par défaut
     PUT  /api/sms-partages/intitule   {intitule}                                              →  change l'intitulé ; vide = revenir au numéro du compte
 
@@ -49,6 +50,7 @@ ELEMENTS_MAX = 8
 TEXTE_MAX = 480
 INTITULE_MAX = 40
 IMAGE_MAX = 1_500_000                       # caractères de l'image (data URL) : environ 1 Mo
+ESSAIS_MAX = 5                              # web 185 : nouveaux essais d'un même partage, au plus
 _taches: Set[asyncio.Task] = set()          # références gardées : Python n'efface pas une tâche d'arrière-plan en cours
 
 
@@ -64,6 +66,14 @@ class Demande(BaseModel):
     telephone: str = Field(min_length=6, max_length=25)
     accord: bool = False
     elements: List[Element] = Field(min_length=1, max_length=ELEMENTS_MAX)
+
+
+class Reessai(BaseModel):
+    """Web 185 — nouvel essai d'un partage en échec : nouveau destinataire (ou le même) et images refabriquées par le site
+    (les images ne sont jamais gardées) : {indice du SMS : data URL}."""
+    telephone: str = Field(min_length=6, max_length=25)
+    accord: bool = False
+    images: Dict[str, str] = Field(default_factory=dict)
 
 
 class Intitule(BaseModel):
@@ -124,10 +134,25 @@ def reception(p: dict) -> dict:
     return {"etat": etat, "remis": remis, "lus": lus, "attendus": attendus, "cause": cause}
 
 
+def reessayable(p: dict) -> bool:
+    """Web 185 — un partage peut être renvoyé s'il a échoué (envoi refusé, ou message non remis) et n'a pas épuisé ses essais."""
+    echoue = p.get("statut") == "echec" or reception(p)["etat"] == "echec"
+    return echoue and len(p.get("essais") or []) < ESSAIS_MAX
+
+
+def ident_message(partage: dict, piece: str) -> str:
+    """Identifiant d'un message chez Liluvine : smspart-<id>-txt au 1er envoi, smspart-<id>-r<n>-txt au n-ième nouvel essai.
+    Il change à chaque essai : sinon Liluvine prendrait le nouvel envoi pour un doublon du premier (idempotence)."""
+    n = int(partage.get("essai") or 0)
+    return f"smspart-{partage['id']}-{f'r{n}-' if n else ''}{piece}"
+
+
 def vue(p: dict) -> dict:
     """Le partage tel que le site l'affiche (sans les images : elles ne sont jamais gardées)."""
     v = {k: p.get(k) for k in ("id", "numero", "cree_le", "numero_destinataire", "numero_origine", "intitule_origine", "sms", "statut", "erreur", "envoye_le")}
     v["reception"] = reception(p)
+    v["essais"] = p.get("essais") or []                      # web 185 : essais précédents (destinataire et motif d'échec)
+    v["reessayable"] = reessayable(p)
     return v
 
 
@@ -139,12 +164,12 @@ async def expedier(partage: dict, images: Dict[int, str]) -> None:
         source = f"auRor — {origine}"[:60]
         if en_texte:
             texte = message_texte(partage["numero"], origine, datetime.fromisoformat(partage["cree_le"]), en_texte)
-            await poster_a_liluvine({"id": f"smspart-{partage['id']}-txt", "to": partage["numero_destinataire"], "source": source, "message": texte})
+            await poster_a_liluvine({"id": ident_message(partage, "txt"), "to": partage["numero_destinataire"], "source": source, "message": texte})
         for i, data_url in sorted(images.items()):
             e = partage["sms"][i]
             entete, _, b64 = data_url.partition(",")
             mime = entete[5:].split(";")[0] if entete.startswith("data:") else "image/png"
-            await poster_a_liluvine({"id": f"smspart-{partage['id']}-img{i}", "to": partage["numero_destinataire"], "source": source,
+            await poster_a_liluvine({"id": ident_message(partage, f"img{i}"), "to": partage["numero_destinataire"], "source": source,
                                      "message": f"🧾 Preuve de paiement n° {partage['numero']}",
                                      "media": {"type": "image", "contenu_base64": b64, "mime": mime, "nom_fichier": f"sms-{i + 1}.png",
                                                "legende": f"🧾 {partage['numero']} · {e['adresse']} · {date_heure_fr(e['quand'])}"}})
@@ -194,6 +219,43 @@ async def partager(data: Demande, user: dict = Depends(get_current_user)):
                "sms": sms, "statut": "en_cours", "erreur": None, "envoye_le": None}
     await db.sms_partages.insert_one(partage.copy())
     images = {i: e.image for i, e in enumerate(data.elements) if e.image is not None}
+    lancer(partage, images)
+    return vue(partage)
+
+
+@router.post("/{partage_id}/reessayer", dependencies=[Depends(limiter_appels_publics)])
+async def reessayer(partage_id: str, data: Reessai, user: dict = Depends(get_current_user)):
+    """Web 185 (propriétaire, 09/12/2026) : « Réessayer l'envoi en changeant le destinataire ». Le partage garde son numéro SMP ;
+    l'essai précédent (destinataire, motif) est noté dans `essais`, le suivi de réception repart de zéro."""
+    if not signal_connexion.configure():
+        raise HTTPException(503, "Le partage par WhatsApp n'est pas configuré sur cette plateforme")
+    partage = await db.sms_partages.find_one({"id": partage_id, "user_id": user["id"]}, SANS_ID)
+    if not partage:
+        raise HTTPException(404, "Partage introuvable")
+    if not reessayable(partage):
+        raise HTTPException(409, "Ce partage ne peut pas être renvoyé (il n'est pas en échec, ou les 5 essais sont épuisés)")
+    if not data.accord:
+        raise HTTPException(422, "Confirmez que le destinataire est d'accord pour recevoir ces SMS")
+    try:
+        destinataire = normaliser_telephone(data.telephone).lstrip("+")
+    except ErreurSaisie:
+        raise HTTPException(422, "Numéro invalide : 8 chiffres au Burkina Faso (ex. 70 00 00 00) ou numéro international")
+    # Images : une par SMS « en image », refabriquée par le site ; contrôlées comme au premier envoi
+    images: Dict[int, str] = {}
+    for i, e in enumerate(partage["sms"]):
+        if not e.get("en_image"):
+            continue
+        img = data.images.get(str(i))
+        if not img or len(img) > IMAGE_MAX or not img.startswith(("data:image/png;base64,", "data:image/jpeg;base64,")):
+            raise HTTPException(422, f"Image du SMS n° {i + 1} manquante ou invalide (PNG ou JPEG attendu)")
+        images[i] = img
+    ancien = {"le": maintenant().isoformat(), "destinataire": partage["numero_destinataire"],
+              "erreur": partage.get("erreur") or reception(partage).get("cause") or "Non remis"}
+    essai = int(partage.get("essai") or 0) + 1
+    maj = {"numero_destinataire": destinataire, "statut": "en_cours", "erreur": None, "envoye_le": None, "suivi": {}, "essai": essai}
+    await db.sms_partages.update_one({"id": partage_id}, {"$set": maj, "$push": {"essais": ancien}})
+    partage.update(maj)
+    partage["essais"] = (partage.get("essais") or []) + [ancien]
     lancer(partage, images)
     return vue(partage)
 

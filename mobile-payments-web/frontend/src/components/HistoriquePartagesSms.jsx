@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import Modal from "@/components/Modal";
 import { useToast } from "@/components/Toast";
 import { messageErreur } from "@/lib/api";
-import { imageSms, lirePartages } from "@/lib/partageSms";
+import { imageSms, lirePartages, reessayerPartage } from "@/lib/partageSms";
 import { detailReception, statutPartage } from "@/lib/receptionPartage";
 
 const dateHeure = (iso) => new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
@@ -16,6 +16,28 @@ export default function HistoriquePartagesSms({ ouvert, onFermer }) {
   const [tri, setTri] = useState({ cle: "cree_le", sens: -1 });
   const [detail, setDetail] = useState(null);
   const [image, setImage] = useState(null);       // image d'un SMS partagé, refabriquée à la demande (les images ne sont jamais gardées)
+  // Web 185 — « Réessayer » un partage en échec : numéro du destinataire (modifiable), accord, envoi en cours
+  const [nouveauNumero, setNouveauNumero] = useState("");
+  const [accord, setAccord] = useState(false);
+  const [envoiEssai, setEnvoiEssai] = useState(false);
+  const ouvrirDetail = (p) => { setDetail(p); setNouveauNumero(`+${p.numero_destinataire}`); setAccord(false); };
+
+  // Renvoie le partage au numéro saisi ; met à jour la ligne de la table et le détail ; relit l'état quelques secondes plus tard
+  const reessayer = async () => {
+    if (!detail || envoiEssai) return;
+    setEnvoiEssai(true);
+    try {
+      const p = await reessayerPartage(detail, nouveauNumero);
+      setPartages((liste) => (liste || []).map((x) => (x.id === p.id ? p : x)));
+      setDetail(p);
+      toast.succes(`${p.numero} : nouvel envoi vers +${p.numero_destinataire} en cours`);
+      setTimeout(() => charger(), 6000);
+    } catch (err) {
+      toast.erreur(messageErreur(err, "Nouvel envoi impossible"));
+    } finally {
+      setEnvoiEssai(false);
+    }
+  };
 
   // Refabrique l'image du SMS à partir du texte gardé (solde déjà biffé) : c'est le même dessin que celui envoyé au destinataire.
   const voirImage = (s) => {
@@ -50,7 +72,7 @@ export default function HistoriquePartagesSms({ ouvert, onFermer }) {
               <th key={cle} className={`py-1 pr-2 ${cle === "nb" ? "text-right" : ""}`}><button type="button" onClick={() => changerTri(cle)} className={`font-semibold ${tri.cle === cle ? "text-orange-600" : ""}`} aria-label={`Trier par ${lib}`}>
                 {lib} {tri.cle === cle ? (tri.sens === 1 ? "▲" : "▼") : <span className="text-gray-400">⇅</span>}</button></th>))}</tr></thead>
             <tbody>{triees.map((p) => (
-              <tr key={p.id} className="cursor-pointer border-t hover:bg-sky-50" onClick={() => setDetail(p)}>
+              <tr key={p.id} className="cursor-pointer border-t hover:bg-sky-50" onClick={() => ouvrirDetail(p)}>
                 <td className="py-1 pr-2 font-mono text-primary">{p.numero}</td><td className="pr-2">{dateHeure(p.cree_le)}</td><td className="pr-2">+{p.numero_destinataire}</td>
                 <td className="pr-2">{p.intitule_origine || p.numero_origine}</td><td className="pr-2 text-right tabular-nums">{p.sms.length}</td>
                 <td><span className={`rounded-full px-2 py-0.5 font-semibold ${statutPartage(p).classe}`}>{statutPartage(p).texte}</span></td></tr>))}</tbody>
@@ -64,6 +86,20 @@ export default function HistoriquePartagesSms({ ouvert, onFermer }) {
             <p>Le {dateHeure(detail.cree_le)} · de <b>{detail.intitule_origine || detail.numero_origine}</b>{detail.intitule_origine && detail.intitule_origine !== detail.numero_origine ? ` (${detail.numero_origine})` : ""} vers <b>+{detail.numero_destinataire}</b></p>
             <p><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${statutPartage(detail).classe}`}>{statutPartage(detail).texte}</span>{detail.erreur && <span className="ml-2 text-xs text-red-700">{detail.erreur}</span>}</p>
             {detailReception(detail) && <p className="text-xs text-gray-600" data-testid="detail-reception">{detailReception(detail)}</p>}
+            {detail.essais?.length > 0 && (
+              <ul className="text-xs text-gray-600" data-testid="essais-precedents">{detail.essais.map((e, i) => (
+                <li key={i}>↩️ Essai {i + 1} vers +{e.destinataire} : {e.erreur}</li>))}</ul>)}
+            {detail.reessayable && (
+              <div className="space-y-2 rounded-lg border border-amber-400 bg-amber-50 p-2" data-testid="bloc-reessayer">
+                <p className="text-xs font-semibold">🔁 Réessayer l'envoi (vous pouvez changer le destinataire)</p>
+                <label className="block text-xs">Numéro WhatsApp du destinataire
+                  <input className="input mt-1 w-full" type="tel" inputMode="tel" value={nouveauNumero} onChange={(e) => setNouveauNumero(e.target.value)}
+                    placeholder="70 00 00 00" aria-label="Numéro WhatsApp du destinataire" /></label>
+                <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={accord} onChange={(e) => setAccord(e.target.checked)} />
+                  <span>Le destinataire est d'accord pour recevoir ces SMS</span></label>
+                <button type="button" className="btn-primary btn-sm" disabled={!accord || !nouveauNumero.trim() || envoiEssai} onClick={reessayer}>
+                  {envoiEssai ? "⏳ Envoi…" : "🔁 Réessayer"}</button>
+              </div>)}
             <ul className="space-y-1.5">{detail.sms.map((s, i) => (
               <li key={i} className="rounded-lg border border-primary/70 p-2"><div className="text-xs text-gray-500"><b>{s.adresse}</b> · {dateHeure(s.quand)}{s.en_image ? " · 🖼️ image" : ""}</div>
                 <p className="whitespace-pre-line break-words font-mono text-xs">{s.texte}</p>

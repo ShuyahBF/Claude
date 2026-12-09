@@ -143,6 +143,14 @@ async def poster_a_liluvine(corps: Dict[str, Any]) -> Dict[str, Any]:
         raise HTTPException(409, "Ce numéro a demandé à ne plus recevoir de messages : la carte ne peut pas lui être envoyée")
     if r.status_code == 429:
         raise HTTPException(429, "Trop de messages envoyés à ce numéro pour le moment : réessayez plus tard")
+    if r.status_code == 422:
+        # Web 185 : refus motivé de SAWALI, déjà en français (ex. « Impossible d'envoyer au numéro WhatsApp de Liluvine lui-même… »)
+        try:
+            motif = str((r.json() or {}).get("detail") or "")
+        except ValueError:
+            motif = ""
+        logger.warning("Envoi refusé par Liluvine (HTTP 422)")
+        raise HTTPException(422, motif[:200] if motif and not motif.startswith("[") else "Liluvine a refusé ce destinataire")
     if r.status_code >= 400:
         logger.warning("Carte refusée par Liluvine (HTTP %s)", r.status_code)
         raise HTTPException(502, "La carte n'a pas pu être envoyée : réessayez dans un instant")

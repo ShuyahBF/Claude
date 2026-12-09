@@ -35,7 +35,8 @@ router = APIRouter(prefix="/webhooks", tags=["Retours de SAWALI"])
 
 VALIDITE_SECONDES = 300                                      # un retour signé n'est valable que 5 minutes (contre le rejeu)
 # Identifiant d'un message de partage : smspart-<uuid>-txt  ou  smspart-<uuid>-img<n>
-RE_MESSAGE = re.compile(r"^smspart-([0-9a-f-]{36})-(txt|img\d{1,2})$")
+# Web 185 : nouvel essai n → smspart-<uuid>-r<n>-txt  ou  smspart-<uuid>-r<n>-img<k>
+RE_MESSAGE = re.compile(r"^smspart-([0-9a-f-]{36})-(?:r(\d{1,2})-)?(txt|img\d{1,2})$")
 # État annoncé par Liluvine → état gardé. Le RANG évite qu'un « remis » tardif écrase un « lu ».
 ETATS = {"sent": "envoye", "envoye": "envoye", "delivered": "remis", "remis": "remis", "read": "lu", "lu": "lu", "failed": "echec", "echec": "echec", "error": "echec"}
 RANG = {"envoye": 1, "remis": 2, "lu": 3, "echec": 4}
@@ -71,10 +72,12 @@ async def noter_statut(identifiant: str, etat_brut: str, cause: str = "") -> boo
     etat = ETATS.get(str(etat_brut or "").lower())
     if not m or not etat:
         return False
-    partage_id, piece = m.group(1), m.group(2)
-    fiche = await db.sms_partages.find_one({"id": partage_id}, {"_id": 0, "suivi": 1})
+    partage_id, essai, piece = m.group(1), int(m.group(2) or 0), m.group(3)
+    fiche = await db.sms_partages.find_one({"id": partage_id}, {"_id": 0, "suivi": 1, "essai": 1})
     if fiche is None:
         return False
+    if essai != int(fiche.get("essai") or 0):
+        return True                                           # web 185 : nouvelle d'un ANCIEN essai (autre destinataire) : ignorée
     actuel = ((fiche.get("suivi") or {}).get(piece) or {}).get("etat")
     # « remis » et « lu » sont DÉFINITIFS (un échec tardif ne les défait pas) ; un échec, lui, peut être suivi d'un « remis » (nouvel essai de Liluvine)
     if actuel in ("remis", "lu") and (etat == "echec" or RANG[actuel] >= RANG[etat]):
