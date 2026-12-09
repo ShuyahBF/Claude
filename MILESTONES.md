@@ -204,6 +204,14 @@ concerné.
   (même modèle de données) ; Production : Recette -> Formulation.
   Doublons auto-liluvine : auto_add_new_contact_if_enabled cherchait « +digits »
   exact -> reconnaissance sur 8 derniers chiffres. 107 tests autonomes, E2E navigateur OK. Ensuite : découpage de server.py par lots. Lot 26 : 395/395 sondes OK sur 15 min.
+- **Sawali lot 518 + 518.1 — sauvegarde de 03:00 sans pic de mémoire, rapport sur Gmail** — **publié** le 2026-12-09
+  (PR #671 commit 923d71d version 1.708 ; PR #672 commit 7e34159). Constat Render : oomKilled (512 Mi) presque chaque
+  nuit à 03:00:08–12, juste après _scheduled_sauvegarde_complete ; le 05/12 : 361 Mo → 512 Mo de 03:01 à 03:04.
+  Cause : lots de 500 documents sans limite de taille (3–4 copies) + upload R2 à 10 morceaux parallèles.
+  Correctif : lot 500 docs OU 1 Mo, curseur par 100, liberer_memoire() avant/après chaque collection,
+  TransferConfig(max_concurrency=2, 8 Mo), log « sauvegarde automatique RÉUSSIE ». Render : MALLOC_ARENA_MAX=2.
+  518.1 : variable SAUVEGARDE_RAPPORT_EMAIL (Gmail du propriétaire) prioritaire pour le rapport quotidien.
+  À vérifier le 10/12 après 03:00 : pas d'événement oomKilled, ligne RÉUSSIE dans les journaux, e-mail reçu.
 - **Sawali lot 517 — Registre des erreurs rouvert au serveur WebDev (Kalanda)** — **publié** le 2026-12-09
   (PR #670, commit 1d721d7, version 1.707). 185.124.200.63 (serveur WebDev du propriétaire, relais Aizenta/Biolog/eKol)
   en liste noire → 403 en boucle depuis ≥ 01/12. Exemption liste noire pour /api/errors/ingest seulement
