@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Page de maintenance d'ALBARKA : affichée pendant que les services sont suspendus -->
+  <meta name="robots" content="noindex">
+  <title>ALBARKA — Service momentanément indisponible</title>
+  <style>
+    /* Couleurs du cabinet ALBARKA (vert), thème clair et sombre */
+    :root { --bg: #F2F5F2; --card: #FFFFFF; --ink: #13201A; --muted: #5C6A63; --accent: #0F6B4A; --line: #DCE3DE; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0D1411; --card: #151F1A; --ink: #E4EBE7; --muted: #95A49C; --accent: #43B98A; --line: #26332C; }
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body { background: var(--bg); color: var(--ink); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+           display: grid; place-items: center; padding: 24px 16px; }
+    main { max-width: 560px; width: 100%; background: var(--card); border: 1px solid var(--line); border-top: 5px solid var(--accent);
+           border-radius: 14px; padding: 36px 28px; text-align: center; }
+    .marque { font-weight: 800; letter-spacing: .14em; color: var(--accent); font-size: 15px; }
+    h1 { font-size: 24px; line-height: 1.3; margin: 18px 0 12px; }
+    p { margin: 0 0 10px; color: var(--muted); }
+    .icone { width: 56px; height: 56px; margin: 6px auto 0; color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="marque">CABINET ALBARKA</div>
+    <!-- Icône outils (dessin simple, sans fichier externe) -->
+    <svg class="icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4 2.5-2.5z"/>
+    </svg>
+    <h1>Un problème technique est survenu.</h1>
+    <p>Nous nous attelons à le résoudre dans les plus brefs délais.</p>
+    <p>Veuillez réessayer plus tard.</p>
+  </main>
+</body>
+</html>
