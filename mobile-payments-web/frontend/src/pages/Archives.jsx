@@ -12,6 +12,9 @@ import { useToast } from "@/components/Toast";
 import { apiClient, messageErreur } from "@/lib/api";
 import { chiffrer, chiffrerJson, cleDeverrouillee, creerAvecSecret, dechiffrer, dechiffrerJson, depuisBase64, deverrouiller, deverrouillerAvecCode, deverrouillerAvecPoivre, nouveauSecours, nouveauSel, nouvelleEnveloppePin, preuveEtPartie, verrouiller, versBase64 } from "@/lib/archiveCrypto";
 import { ajouterCategorie, ajouterLocal, categoriesPerso, demanderStockageDurable, listerLocal, lireContenuLocal, modifierLocal, nouvelId, supprimerLocal } from "@/lib/archiveLocal";
+import { chargerLignes } from "@/lib/smsPaiements";
+import { piecesCorrespondant } from "@/lib/piecesNumeros";
+import { lirePiece } from "@/lib/piecesSms";
 import { anneeDe, aujourdhui, captureEcranDisponible, capturerEcran, reduireImage, taille, telecharger } from "@/lib/archiveMedia";
 
 // ============================================================================
@@ -95,6 +98,12 @@ export default function Archives() {
     tous.forEach((d) => (d.tags || []).forEach((t) => { n[t] = (n[t] || 0) + 1; }));
     return Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([t]) => t);
   }, [tous]);
+  // Pièces attachées aux paiements (SMS) : retrouvées par leur NUMÉRO d'enregistrement (FCT-2026-…, RCU-2026-…) ou par le motif, le tiers, le montant
+  const piecesPaiements = useMemo(() => piecesCorrespondant(chargerLignes(), recherche), [recherche]);
+  const ouvrirPiecePaiement = async (p) => {
+    try { const b = await lirePiece(p.id); if (!b) { toast.erreur("Cette photo n'est plus sur ce téléphone."); return; } window.open(URL.createObjectURL(b), "_blank"); }
+    catch { toast.erreur("Photo illisible."); }
+  };
   const affiches = useMemo(() => {
     const mots = norm(recherche).split(/\s+/).filter(Boolean);
     return tous.filter((d) => (!filtres.categorie || d.categorie === filtres.categorie) && (!filtres.annee || d.annee === filtres.annee)
@@ -485,7 +494,7 @@ export default function Archives() {
 
       {/* Recherche et filtres */}
       <section className="space-y-2">
-        <input className="input" type="search" placeholder="Rechercher : titre, catégorie, étiquette, année…" value={recherche} onChange={(e) => setRecherche(e.target.value)} aria-label="Rechercher dans les archives" />
+        <input className="input" type="search" placeholder="Rechercher : titre, catégorie, étiquette, année, n° de pièce (FCT-2026…)" value={recherche} onChange={(e) => setRecherche(e.target.value)} aria-label="Rechercher dans les archives" />
         <div className="grid grid-cols-2 gap-2">
           <select className="input" value={filtres.categorie} onChange={(e) => setFiltres({ ...filtres, categorie: e.target.value })} aria-label="Catégorie">
             <option value="">Toutes les catégories</option>{categories.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -503,6 +512,23 @@ export default function Archives() {
           </div>
         )}
       </section>
+
+      {/* Pièces des paiements (numéro d'enregistrement) */}
+      {piecesPaiements.length > 0 && (
+        <section className="card space-y-2" data-testid="pieces-paiements">
+          <h2 className="text-sm font-bold text-gray-900">📎 Pièces des paiements ({piecesPaiements.length})</h2>
+          <ul className="space-y-1.5">
+            {piecesPaiements.map(({ piece, ligne }) => (
+              <li key={piece.id} className="flex flex-wrap items-center gap-2 text-sm">
+                <button type="button" className="rounded-full border border-gray-300 px-2 py-0.5 text-xs font-semibold text-primary" onClick={() => ouvrirPiecePaiement(piece)} title="Ouvrir la photo en grand" aria-label={`Ouvrir la pièce ${piece.numero || piece.nom}`}>🖼️ Ouvrir</button>
+                <span className="font-mono font-semibold text-primary">{piece.numero || "sans numéro"}</span>
+                <span className="text-gray-700">{piece.nom}</span>
+                <span className="text-xs text-gray-500">{ligne.tiers || ligne.operateur || ""} · {Number(ligne.montant).toLocaleString("fr-FR")} FCFA{ligne.motif ? ` · ${ligne.motif}` : ""}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* Documents */}
       {affiches.length === 0 ? (
