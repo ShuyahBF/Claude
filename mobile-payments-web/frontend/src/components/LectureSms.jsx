@@ -8,6 +8,8 @@ import { numeroterManquantes } from "@/lib/piecesSms";   // numéros uniques des
 import DetailsLigneSms from "@/components/DetailsLigneSms";   // lot 217 : motif, détail des achats et photos d'une ligne
 import { aDesDetails, avecDetails, remplacerLigne } from "@/lib/budget";
 import FenetreContact, { useCarnet } from "@/components/FenetreContact";   // lot 167 : « ➕ Carnet » depuis un SMS
+import PartageSms from "@/components/PartageSms";   // partage des SMS cochés par WhatsApp (preuves de paiement)
+import HistoriquePartagesSms from "@/components/HistoriquePartagesSms";   // table « SMSPartagés »
 import { normaliserNumero, operateurDeAdresse, trouverContact } from "@/lib/carnet";
 
 // Lecture des SMS de paiement (application Android auRor, version « direct » seulement) : bloc REPLIABLE, affiché REPLIÉ avec un récapitulatif
@@ -49,8 +51,14 @@ export default function LectureSms() {
     if (!enregistrerLignes(suite)) { alert("Impossible de garder ces détails sur ce téléphone."); return; }
     setLignes(suite); numeroterPieces(false);
   };
+  // Partage par WhatsApp : SMS cochés (la sélection suit le filtre : un SMS qui n'est plus affiché est décoché)
+  const [coches, setCoches] = useState({});                       // id de ligne → true
+  const [partageOuvert, setPartageOuvert] = useState(false);
+  const [historiqueOuvert, setHistoriqueOuvert] = useState(false);
   const modif = (champ) => (e) => setFiltre((f) => ({ ...f, [champ]: e.target.value }));
   const affichees = filtrerLignes(lignes, filtre);
+  const cochees = affichees.filter((l) => coches[l.id]);
+  const basculerTous = () => setCoches(cochees.length === Math.min(affichees.length, 100) ? {} : Object.fromEntries(affichees.slice(0, 100).map((l) => [l.id, true])));
   const expediteurs = [...new Set(lignes.map((l) => l.adresse).filter(Boolean))].sort();
   // Seules les vraies transactions comptent ; promo, alerte de banque et message de personne restent affichés avec une pastille grise
   const nbTransactions = lignes.filter(estTransaction).length;
@@ -159,11 +167,20 @@ export default function LectureSms() {
         )}
         {lignes.length > 0 && affichees.length === 0 && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Aucun SMS ne correspond à ces filtres.</p>}
 
+        {appli?.sms && affichees.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-green-50 p-2 text-sm" data-testid="barre-partage">
+            <label className="inline-flex items-center gap-1 font-semibold"><input type="checkbox" checked={cochees.length > 0 && cochees.length === Math.min(affichees.length, 100)} onChange={basculerTous} aria-label="Tout sélectionner (SMS affichés)" />Tout sélectionner</label>
+            <span className="text-gray-600">{cochees.length} sélectionné(s)</span>
+            <button type="button" className="btn-primary btn-sm ml-auto" disabled={cochees.length === 0} onClick={() => setPartageOuvert(true)} data-testid="partager-sms" title="Partager les SMS cochés par WhatsApp (le solde est biffé)">💬 Partager par WhatsApp</button>
+            <button type="button" className="btn-outline btn-sm" onClick={() => setHistoriqueOuvert(true)} title="Mes partages de SMS">📚 SMS partagés</button>
+          </div>
+        )}
         {affichees.length > 0 && (
           <ul className="space-y-2" data-testid="lignes-sms">
             {affichees.slice(0, 100).map((l) => (
               <li key={l.id} className="rounded-xl border border-primary/70 bg-white p-3 shadow-sm text-sm">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                  {appli?.sms && <input type="checkbox" checked={!!coches[l.id]} onChange={(e) => setCoches((c) => ({ ...c, [l.id]: e.target.checked }))} aria-label={`Sélectionner le SMS de ${l.adresse} du ${dateHeure(l.quand)}`} />}
                   <span className="font-semibold text-nuit-900">{l.adresse}</span>
                   <span>{dateHeure(l.quand)}</span>
                   {estTransaction(l)
@@ -203,6 +220,8 @@ export default function LectureSms() {
         )}
       </div>
       {detailsDe && <DetailsLigneSms ligne={detailsDe} onFermer={() => setDetailsDe(null)} onEnregistrer={(d) => garderDetails(detailsDe.id, d)} />}
+      <PartageSms ouvert={partageOuvert} lignes={cochees} onFermer={() => setPartageOuvert(false)} surEnvoye={() => setCoches({})} />
+      <HistoriquePartagesSms ouvert={historiqueOuvert} onFermer={() => setHistoriqueOuvert(false)} />
       <FenetreContact contact={nouveauContact} onFermer={() => setNouveauContact(null)} carnet={carnet} />
     </details>
   );
