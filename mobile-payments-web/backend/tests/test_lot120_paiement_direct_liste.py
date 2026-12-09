@@ -22,7 +22,9 @@ def donnees():
         await db.marchands_lieux.delete_many({"code": "445566"})
     asyncio.run(poser())
     yield
+    # Nettoyage : le marchand 445566 ne doit pas rester pour les tests suivants (ex. test_parcours_paiement_marchand attend qu'il soit inconnu)
     asyncio.run(db.services.delete_many({"id": SERVICE}))
+    asyncio.run(db.marchands.delete_many({"code": "445566"}))
 
 
 def test_le_code_secret_reste_un_mot_et_jamais_une_valeur(client, utilisateur):
