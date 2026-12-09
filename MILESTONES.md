@@ -204,6 +204,11 @@ concerné.
   (même modèle de données) ; Production : Recette -> Formulation.
   Doublons auto-liluvine : auto_add_new_contact_if_enabled cherchait « +digits »
   exact -> reconnaissance sur 8 derniers chiffres. 107 tests autonomes, E2E navigateur OK. Ensuite : découpage de server.py par lots. Lot 26 : 395/395 sondes OK sur 15 min.
+- **Sawali lot 516 — fichiers absents mémorisés + état des postes Loois** — **publié** le 2026-12-09
+  (PR #669, commit f321af7, version 1.706). /api/files lents = 404 de fichiers absents de R2 (4-6 lectures R2,
+  2 à la fois, jusqu'à 13 s) → marque files.absent_stockage_le (24 h, jamais sur panne R2, effacée si retour),
+  module fichiers_absents.py + storage.rehydrater_statut. Mesuré : 2,6 s puis 0,2 s. support-loois/etat :
+  2 index + asyncio.gather. 7 tests. Repéré : POST /api/errors/ingest 403 en rafale (Loois), antérieur.
 - **Sawali lot 515 — interrogations des postes Loois allégées** — **publié** le
   2026-12-09 (ShuyahBF/Emergent PR #668 fusionnée dans render-production, commit
   9827351, version 1.705, déploiement Render live 20:08 UTC, journaux sans erreur).
