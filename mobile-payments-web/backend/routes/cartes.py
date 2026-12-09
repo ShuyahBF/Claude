@@ -151,6 +151,17 @@ async def poster_a_liluvine(corps: Dict[str, Any]) -> Dict[str, Any]:
             motif = ""
         logger.warning("Envoi refusé par Liluvine (HTTP 422)")
         raise HTTPException(422, motif[:200] if motif and not motif.startswith("[") else "Liluvine a refusé ce destinataire")
+    if r.status_code == 502:
+        # Version 186 : SAWALI explique le refus de WhatsApp (« Échec envoi WhatsApp : … ») → motif relayé, traduit s'il est connu
+        try:
+            motif = str((r.json() or {}).get("detail") or "")
+        except ValueError:
+            motif = ""
+        if motif.startswith("Échec envoi WhatsApp"):
+            from routes.sms_partages import motif_en_francais      # import ici : sms_partages importe déjà ce module
+            logger.warning("Envoi refusé par WhatsApp (HTTP 502)")
+            traduit = motif_en_francais(motif)
+            raise HTTPException(502, (traduit if traduit != motif else motif)[:200])
     if r.status_code >= 400:
         logger.warning("Carte refusée par Liluvine (HTTP %s)", r.status_code)
         raise HTTPException(502, "La carte n'a pas pu être envoyée : réessayez dans un instant")

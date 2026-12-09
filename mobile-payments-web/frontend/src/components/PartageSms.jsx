@@ -3,7 +3,7 @@ import ChampTelephone from "@/components/ChampTelephone";
 import Modal from "@/components/Modal";
 import { useToast } from "@/components/Toast";
 import { messageErreur } from "@/lib/api";
-import { biffer, envoyerPartage, imageSms, retrouverCorps } from "@/lib/partageSms";
+import { AIDE_NUMERO, biffer, envoyerPartage, imageSms, retrouverCorps } from "@/lib/partageSms";
 import { decouperEnLots, libelleEnvoi, nombrePartages, SMS_PAR_PARTAGE } from "@/lib/lotsPartage";   // web 184 : plus de 8 SMS → plusieurs partages
 
 const dateHeure = (ms) => new Date(ms).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
@@ -94,7 +94,8 @@ export default function PartageSms({ lignes, ouvert, onFermer, surEnvoye }) {
             </ul>
           )}
           <div><label className="label" htmlFor="partage-tel">Numéro WhatsApp du destinataire</label>
-            <ChampTelephone id="partage-tel" valeur={telephone} onChange={setTelephone} ariaLabel="Numéro WhatsApp du destinataire" /></div>
+            <ChampTelephone id="partage-tel" valeur={telephone} onChange={setTelephone} ariaLabel="Numéro WhatsApp du destinataire" />
+            <p className="mt-1 text-xs text-gray-600">{AIDE_NUMERO}</p></div>
           <label className="flex items-start gap-2 text-xs text-gray-700"><input type="checkbox" className="mt-0.5" checked={accord} onChange={(e) => setAccord(e.target.checked)} data-testid="accord-partage" />
             Je confirme que le destinataire est d'accord pour recevoir ces SMS.</label>
           <div className="flex flex-wrap gap-2">

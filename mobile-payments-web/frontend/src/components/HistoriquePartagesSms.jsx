@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useState } from "react";
+import ChampTelephone from "@/components/ChampTelephone";
 import Modal from "@/components/Modal";
 import { useToast } from "@/components/Toast";
 import { messageErreur } from "@/lib/api";
-import { imageSms, lirePartages, reessayerPartage } from "@/lib/partageSms";
+import { AIDE_NUMERO, imageSms, lirePartages, reessayerPartage } from "@/lib/partageSms";
 import { detailReception, statutPartage } from "@/lib/receptionPartage";
 
 const dateHeure = (iso) => new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
@@ -92,9 +93,10 @@ export default function HistoriquePartagesSms({ ouvert, onFermer }) {
             {detail.reessayable && (
               <div className="space-y-2 rounded-lg border border-amber-400 bg-amber-50 p-2" data-testid="bloc-reessayer">
                 <p className="text-xs font-semibold">🔁 Réessayer l'envoi (vous pouvez changer le destinataire)</p>
-                <label className="block text-xs">Numéro WhatsApp du destinataire
-                  <input className="input mt-1 w-full" type="tel" inputMode="tel" value={nouveauNumero} onChange={(e) => setNouveauNumero(e.target.value)}
-                    placeholder="70 00 00 00" aria-label="Numéro WhatsApp du destinataire" /></label>
+                <div className="text-xs"><label htmlFor="reessai-tel">Numéro WhatsApp du destinataire</label>
+                  {/* Version 186 : même champ que pour un partage (pays et indicatif visibles, +226 par défaut) */}
+                  <ChampTelephone key={detail.id} id="reessai-tel" valeur={nouveauNumero} onChange={setNouveauNumero} ariaLabel="Numéro WhatsApp du destinataire" />
+                  <p className="mt-1 text-gray-600">{AIDE_NUMERO}</p></div>
                 <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={accord} onChange={(e) => setAccord(e.target.checked)} />
                   <span>Le destinataire est d'accord pour recevoir ces SMS</span></label>
                 <button type="button" className="btn-primary btn-sm" disabled={!accord || !nouveauNumero.trim() || envoiEssai} onClick={reessayer}>
