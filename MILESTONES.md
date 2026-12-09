@@ -414,3 +414,6 @@ concerné.
 - auRor version 186 / lot 244 (PR #244, 45b1d97, en ligne à 23:42 UTC) : refus WhatsApp (Meta) traduits en français avec
   conseil (`motif_en_francais`) ; champ pays + aide « 8 chiffres suffisent » sous le numéro. Échecs de 23:30 :
   131049 « healthy ecosystem engagement » (limite des modèles Marketing) et limite SAWALI de 20 messages/h/destinataire.
+- auRor version 187 / lot 245 (PR #245, 046992f, en ligne à 23:58 UTC) : SMS partagés en texte par défaut, « Réessayer »
+  compris (`garder_images=False`) ; texte découpé en messages de 850 caractères au plus (`messages_texte`, ids txt/txt2…,
+  `nb_textes`) ; avertissement quand un SMS est coché en image.
