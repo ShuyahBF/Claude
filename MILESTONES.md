@@ -360,3 +360,12 @@ concerné.
   !reactions) copiées dans le fil ; journal `liluvine_wa_autoreply_log` +
   écran « Pourquoi Liluvine n'a pas répondu ? » ; fenêtres modales hautes
   défilantes (règle CSS globale + DialogContent max-h-90vh).
+
+## ALBARKA — suspension Render et page de maintenance (2026-12-09)
+- albarka-frontend (srv-db13kom0tbcc739bnv70) et albarka-backend (srv-db13kom0tbcc739bnv6g) suspendus par l'utilisateur.
+- Site statique `albarka-maintenance` (srv-dccmcpu8bjmc7383jfpg) créé : dépôt ShuyahBF/Claude, branche
+  claude/serene-hawking-86aesu, publication du dossier `albarka-maintenance/` (index.html + 404.html,
+  toutes les adresses affichent le message), auto-deploy désactivé. https://albarka-maintenance.onrender.com
+- Reste à faire par l'utilisateur : déplacer les domaines albarka-bf.com et www.albarka-bf.com
+  d'albarka-frontend vers albarka-maintenance (Settings → Custom Domains).
+- Réouverture : domaines remis sur albarka-frontend, Resume frontend + backend, suspendre/supprimer albarka-maintenance.
