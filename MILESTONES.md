@@ -400,3 +400,14 @@ concerné.
   adresses affichent la page de maintenance (www redirige vers le domaine principal).
 - Réouverture (je peux la faire via l'API) : retirer les domaines d'albarka-maintenance, les remettre sur
   albarka-frontend, Resume frontend + backend, puis suspendre ou supprimer albarka-maintenance.
+
+## SAWALI lot 519 et auRor web 185 — partage de SMS par WhatsApp (2026-12-09)
+- Constat : partages auRor SMP-2026-000002 à 000006 (22:57 UTC) envoyés vers +226 25 65 81 65, le numéro WhatsApp
+  de Liluvine lui-même. Meta répond « (#100) Invalid parameter » (un numéro WhatsApp Business ne peut pas s'écrire).
+  Ce n'est pas la fenêtre de 24 h. Le modèle média `document_cabinet` attend un DOCUMENT, pas une IMAGE (erreur 132012).
+- SAWALI lot 519 (ShuyahBF/Emergent PR #673, 1a1661f) : destinataire égal à une ligne WhatsApp de la plateforme →
+  422 en français ; refus Meta #100 expliqué en français ; modèle média à en-tête incompatible écarté jusqu'au
+  redémarrage. La reconnaissance du numéro principal demande que `wa_principal_telephone` soit renseigné.
+- auRor web 185 / lot 243 (ShuyahBF/Claude PR #243, f6e5303) : bouton « 🔁 Réessayer » dans le détail d'un partage
+  en échec, avec changement de destinataire (POST /api/sms-partages/{id}/reessayer, 5 essais au plus, essais
+  précédents affichés, identifiants Liluvine `smspart-<id>-r<n>-…`). Refus 422 de SAWALI relayé en français.
