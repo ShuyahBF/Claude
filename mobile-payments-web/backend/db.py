@@ -49,6 +49,8 @@ async def ensure_indexes() -> None:
     await db.users.create_index("email", unique=True, partialFilterExpression={"email": {"$type": "string"}})
     # Synchronisation en temps réel (lot 223) : un changement chiffré par compte et par numéro de séquence
     await db.flux.create_index([("user_id", 1), ("seq", 1)], unique=True)
+    # Numéros d'enregistrement des pièces : un compteur par compte, préfixe et année
+    await db.compteurs_pieces.create_index([("user_id", 1), ("cle", 1)], unique=True)
     # Connexion par Google (lot 222) : une identité Google ne peut être liée qu'à UN compte
     await db.users.create_index("google.sub", unique=True, partialFilterExpression={"google.sub": {"$type": "string"}})
     # Catalogue : un service par opérateur, pays et nom
