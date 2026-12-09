@@ -59,7 +59,7 @@ def test_motif_et_pieces_prives(client, utilisateur):
     client.post(f"/api/paiements/{p['id']}/pieces", headers=h, json={"image": IMAGE})
     piece_id = client.get("/api/paiements", headers=h).json()[0]["pieces"][0]["id"]
     from conftest import _entetes  # noqa: F401  (même fabrique de jetons que les autres tests)
-    r2 = client.post("/api/auth/inscription", json={"nom": "Autre", "prenom": "Moussa", "telephone": "70 55 55 55",
+    r2 = client.post("/api/auth/inscription", json={"nom": "Autre", "prenom": "Moussa", "telephone": "71 85 85 85",
                      "email": "moussa85@test.bf", "mot_de_passe": "motdepasse-123"})
     h2 = {"Authorization": f"Bearer {r2.json()['access_token']}"}
     client.cookies.clear()
