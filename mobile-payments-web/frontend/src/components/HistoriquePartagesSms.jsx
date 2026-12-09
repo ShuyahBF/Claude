@@ -2,12 +2,12 @@ import { useCallback, useMemo, useState } from "react";
 import Modal from "@/components/Modal";
 import { useToast } from "@/components/Toast";
 import { messageErreur } from "@/lib/api";
-import { lirePartages } from "@/lib/partageSms";
+import { imageSms, lirePartages } from "@/lib/partageSms";
+import { detailReception, statutPartage } from "@/lib/receptionPartage";
 
 const dateHeure = (iso) => new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
-const STATUT = { en_cours: ["⏳ En cours", "bg-amber-100 text-amber-900"], envoye: ["✅ Envoyé", "bg-green-100 text-green-800"], echec: ["❌ Échec", "bg-red-100 text-red-700"] };
 const COLONNES = [["numero", "N°"], ["cree_le", "Date / heure"], ["numero_destinataire", "Destinataire"], ["origine", "Origine"], ["nb", "SMS"], ["statut", "Statut"]];
-const valeur = (p, cle) => (cle === "nb" ? p.sms.length : cle === "origine" ? (p.intitule_origine || p.numero_origine || "") : p[cle] ?? "");
+const valeur = (p, cle) => (cle === "nb" ? p.sms.length : cle === "origine" ? (p.intitule_origine || p.numero_origine || "") : cle === "statut" ? statutPartage(p).texte : p[cle] ?? "");
 
 // Table « SMSPartagés » : mes partages (numéro automatique, date et heure, numéro destinataire, origine, SMS partagés), colonnes triables, détail en fenêtre.
 export default function HistoriquePartagesSms({ ouvert, onFermer }) {
@@ -15,6 +15,13 @@ export default function HistoriquePartagesSms({ ouvert, onFermer }) {
   const [partages, setPartages] = useState(null);
   const [tri, setTri] = useState({ cle: "cree_le", sens: -1 });
   const [detail, setDetail] = useState(null);
+  const [image, setImage] = useState(null);       // image d'un SMS partagé, refabriquée à la demande (les images ne sont jamais gardées)
+
+  // Refabrique l'image du SMS à partir du texte gardé (solde déjà biffé) : c'est le même dessin que celui envoyé au destinataire.
+  const voirImage = (s) => {
+    try { setImage({ src: imageSms({ adresse: s.adresse, quand: s.quand, texte: s.texte }), titre: `${s.adresse} · ${dateHeure(s.quand)}`, nom: `sms-${detail?.numero || "partage"}.png` }); }
+    catch { toast.erreur("Image impossible à fabriquer sur cet appareil"); }
+  };
 
   const charger = useCallback(async (annonce = false) => {
     if (annonce) toast.info("Relecture des partages en cours…");
@@ -46,7 +53,7 @@ export default function HistoriquePartagesSms({ ouvert, onFermer }) {
               <tr key={p.id} className="cursor-pointer border-t hover:bg-sky-50" onClick={() => setDetail(p)}>
                 <td className="py-1 pr-2 font-mono text-primary">{p.numero}</td><td className="pr-2">{dateHeure(p.cree_le)}</td><td className="pr-2">+{p.numero_destinataire}</td>
                 <td className="pr-2">{p.intitule_origine || p.numero_origine}</td><td className="pr-2 text-right tabular-nums">{p.sms.length}</td>
-                <td><span className={`rounded-full px-2 py-0.5 font-semibold ${STATUT[p.statut]?.[1] || ""}`}>{STATUT[p.statut]?.[0] || p.statut}</span></td></tr>))}</tbody>
+                <td><span className={`rounded-full px-2 py-0.5 font-semibold ${statutPartage(p).classe}`}>{statutPartage(p).texte}</span></td></tr>))}</tbody>
             <tfoot><tr className="border-t-2 font-semibold"><td colSpan={4} className="py-1">{triees.length} partage(s)</td><td className="pr-2 text-right tabular-nums">{totalSms}</td><td /></tr></tfoot>
           </table></div>
         )}
@@ -55,11 +62,24 @@ export default function HistoriquePartagesSms({ ouvert, onFermer }) {
         {detail && (
           <div className="space-y-2 text-sm">
             <p>Le {dateHeure(detail.cree_le)} · de <b>{detail.intitule_origine || detail.numero_origine}</b>{detail.intitule_origine && detail.intitule_origine !== detail.numero_origine ? ` (${detail.numero_origine})` : ""} vers <b>+{detail.numero_destinataire}</b></p>
-            <p><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUT[detail.statut]?.[1] || ""}`}>{STATUT[detail.statut]?.[0]}</span>{detail.erreur && <span className="ml-2 text-xs text-red-700">{detail.erreur}</span>}</p>
+            <p><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${statutPartage(detail).classe}`}>{statutPartage(detail).texte}</span>{detail.erreur && <span className="ml-2 text-xs text-red-700">{detail.erreur}</span>}</p>
+            {detailReception(detail) && <p className="text-xs text-gray-600" data-testid="detail-reception">{detailReception(detail)}</p>}
             <ul className="space-y-1.5">{detail.sms.map((s, i) => (
               <li key={i} className="rounded-lg border border-primary/70 p-2"><div className="text-xs text-gray-500"><b>{s.adresse}</b> · {dateHeure(s.quand)}{s.en_image ? " · 🖼️ image" : ""}</div>
-                <p className="whitespace-pre-line break-words font-mono text-xs">{s.texte}</p></li>))}</ul>
+                <p className="whitespace-pre-line break-words font-mono text-xs">{s.texte}</p>
+                <button type="button" className="btn-outline btn-sm mt-1" onClick={() => voirImage(s)} title="Voir l'image de ce SMS" aria-label="Voir l'image de ce SMS">🖼️ Voir l'image</button></li>))}</ul>
             <button type="button" className="btn-outline" onClick={() => setDetail(null)}>✖ Fermer</button>
+          </div>)}
+      </Modal>
+      <Modal ouvert={!!image} titre="Image du SMS" onFermer={() => setImage(null)}>
+        {image && (
+          <div className="space-y-2 text-sm">
+            <p className="text-xs text-gray-600">{image.titre} · solde masqué</p>
+            <img src={image.src} alt="Image du SMS partagé" className="w-full rounded-lg border" data-testid="image-sms" />
+            <div className="flex flex-wrap gap-2">
+              <a className="btn-primary" href={image.src} download={image.nom} aria-label="Enregistrer l'image">💾 Enregistrer l'image</a>
+              <button type="button" className="btn-outline" onClick={() => setImage(null)}>✖ Fermer</button>
+            </div>
           </div>)}
       </Modal>
     </>
