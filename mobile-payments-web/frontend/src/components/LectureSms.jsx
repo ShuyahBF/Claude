@@ -173,7 +173,11 @@ export default function LectureSms() {
                             title={l.genre === "RECETTE" ? "Définir le motif de ce paiement reçu" : "Motif, détail des achats, photos de ticket ou de facture"} aria-label="Détails du paiement">
                       {aDesDetails(l) ? "📝 Modifier les détails" : l.genre === "RECETTE" ? "📝 Motif" : "📝 Détails"}</button>
                     {l.motif && <span className="rounded-full bg-blue-50 px-2 py-0.5 font-semibold text-blue-800">{l.motif}</span>}
-                    {l.pieces?.length > 0 && <span className="text-gray-600">📷 {l.pieces.length} photo{l.pieces.length > 1 ? "s" : ""}</span>}
+                    {l.pieces?.length > 0 && (
+                      <span className="inline-flex flex-wrap items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 font-semibold text-amber-900" data-testid="sms-pieces" title="Pièce attachée à ce paiement : le numéro est à reporter sur la pièce" aria-label={`${l.pieces.length} pièce${l.pieces.length > 1 ? "s" : ""} attachée${l.pieces.length > 1 ? "s" : ""}`}>
+                        📎 {l.pieces.map((x) => <span key={x.id} className="font-mono">{x.numero || x.nom}</span>)}
+                      </span>
+                    )}
                     {l.details && <span className="text-gray-700">{l.details.length > 80 ? `${l.details.slice(0, 80)}…` : l.details}</span>}
                   </div>
                 )}

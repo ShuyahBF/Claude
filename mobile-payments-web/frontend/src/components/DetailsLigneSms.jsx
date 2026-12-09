@@ -23,7 +23,8 @@ function Vignette({ piece, onRetirer }) {
     <li className="relative">
       {url ? <a href={url} target="_blank" rel="noreferrer" title="Ouvrir la photo en grand"><img src={url} alt={piece.nom} className="h-20 w-20 rounded-lg border border-gray-200 object-cover" /></a>
            : <div className="flex h-20 w-20 items-center justify-center rounded-lg bg-gray-100 text-xs text-gray-500">Photo absente</div>}
-      <span className="block max-w-[5rem] truncate text-center text-[11px] text-gray-600">{piece.nom}</span>
+      <span className="block max-w-[6rem] truncate text-center text-[11px] text-gray-600">{piece.nom}</span>
+      {piece.numero && <span className="block max-w-[6rem] select-all break-all text-center font-mono text-[10px] font-semibold text-primary" data-testid="numero-piece" title="Numéro d'enregistrement : reportez-le sur la pièce">{piece.numero}</span>}
       <button type="button" onClick={onRetirer} className="absolute -right-1 -top-1 rounded-full bg-red-600 px-1.5 text-xs font-bold text-white" title="Retirer cette photo" aria-label={`Retirer la photo ${piece.nom}`}>✕</button>
     </li>
   );
@@ -52,7 +53,7 @@ export default function DetailsLigneSms({ ligne, onFermer, onEnregistrer }) {
     if (!f) return;
     if (pieces.length >= PIECES_MAX) { toast.erreur(`${PIECES_MAX} photos au plus par paiement.`); return; }
     setOccupe(true);
-    try { const p = await ajouterPiece(f, type); setPieces((l) => [...l, p]); toast.succes("Photo ajoutée : cliquez sur « Enregistrer » pour la garder avec ce paiement."); }
+    try { const p = await ajouterPiece(f, type); setPieces((l) => [...l, p]); toast.succes(`Photo ajoutée sous le numéro ${p.numero} : reportez-le sur la pièce, puis cliquez sur « Enregistrer ».`); }
     catch { toast.erreur("Photo impossible à garder sur ce téléphone."); } finally { setOccupe(false); }
   };
   const retirer = (p) => setPieces((l) => l.filter((x) => x.id !== p.id));

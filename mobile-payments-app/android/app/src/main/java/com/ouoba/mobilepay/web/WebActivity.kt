@@ -74,6 +74,33 @@ class WebActivity : FragmentActivity() {
         choixFichier?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data)); choixFichier = null
     }
 
+    // ---- PHOTO D'UNE PIÈCE (2.46.0) : le bouton « Photographier » du site (champ fichier avec capture="environment") ouvre l'APPAREIL PHOTO.
+    // Avant, `params.createIntent()` ignorait « capture » : on tombait sur la galerie. Ici : autorisation de la caméra, photo écrite dans le dossier temporaire, puis adresse rendue au site.
+    private var photoPiece: java.io.File? = null
+    private val selecteurPhoto = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val fichier = photoPiece; photoPiece = null
+        val image = if (r.resultCode == RESULT_OK) fichier?.takeIf { it.length() > 0 }?.let { androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fichiers", it) } else null
+        choixFichier?.onReceiveValue(image?.let { arrayOf(it) }); choixFichier = null
+    }
+
+    /** Ouvre l'appareil photo pour le champ fichier du site ; sans autorisation ou sans appareil, on retombe sur le choix de fichier habituel. */
+    private fun ouvrirAppareilPhoto(params: WebChromeClient.FileChooserParams) {
+        demanderAutorisations(arrayOf(Manifest.permission.CAMERA)) { ok ->
+            try {
+                if (!ok) throw ActivityNotFoundException("caméra refusée")
+                val dossier = java.io.File(cacheDir, "montants").apply { mkdirs() }
+                val fichier = java.io.File(dossier, "piece-" + System.currentTimeMillis() + ".jpg")
+                val camera = Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).putExtra(android.provider.MediaStore.EXTRA_OUTPUT,
+                    androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fichiers", fichier)).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                photoPiece = fichier
+                selecteurPhoto.launch(camera)
+            } catch (e: Exception) {
+                // Repli : le sélecteur de fichiers classique (galerie)
+                try { selecteurFichier.launch(params.createIntent()) } catch (_: ActivityNotFoundException) { choixFichier?.onReceiveValue(null); choixFichier = null }
+            }
+        }
+    }
+
     // ---- ENREGISTREMENT D'ÉCRAN DE DÉBOGAGE (version « direct » seulement) : accord d'Android, puis démarrage du service d'enregistrement
     private val demandeEnregistrement = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val donnees = r.data
@@ -266,6 +293,7 @@ class WebActivity : FragmentActivity() {
             // Choix d'un fichier ou d'une photo
             override fun onShowFileChooser(vue: WebView, rappel: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                 choixFichier?.onReceiveValue(null); choixFichier = rappel
+                if (params.isCaptureEnabled) { ouvrirAppareilPhoto(params); return true }       // 2.46.0 : « Photographier » ouvre vraiment l'appareil photo
                 return try { selecteurFichier.launch(params.createIntent()); true } catch (e: ActivityNotFoundException) { choixFichier = null; false }
             }
         }
