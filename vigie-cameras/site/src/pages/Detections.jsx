@@ -5,7 +5,7 @@ import EnTete from "@/components/EnTete";
 import Picto from "@/components/Picto";
 import ThTri from "@/components/ThTri";
 import { useToast } from "@/components/Toast";
-import { api } from "@/lib/api";
+import { adresseImage, api } from "@/lib/api";
 import { useBillet } from "@/lib/billet";
 import { dateLisible } from "@/lib/formulaire";
 
@@ -115,7 +115,7 @@ export default function Detections() {
               <tr key={d.id} aria-selected={selection === d.id} onClick={() => setSelection(d.id)}>
                 <td>
                   {d.vignette && billet
-                    ? <button type="button" onClick={(e) => { e.stopPropagation(); setAgrandie(d); }} title="Agrandir l'image"><img src={`/api/detections/${d.id}/vignette.jpg?billet=${billet}`} alt="" loading="lazy" className="h-10 w-16 rounded object-cover" /></button>
+                    ? <button type="button" onClick={(e) => { e.stopPropagation(); setAgrandie(d); }} title="Agrandir l'image"><img src={adresseImage(`/detections/${d.id}/vignette.jpg`, billet)} alt="" loading="lazy" className="h-10 w-16 rounded object-cover" /></button>
                     : <span className="text-slate-300">—</span>}
                 </td>
                 <td className="whitespace-nowrap tabular-nums">{dateLisible(d.date)}</td>
@@ -149,7 +149,7 @@ export default function Detections() {
 
       {agrandie && (
         <div className="fixed inset-0 z-[120] flex flex-col items-center justify-center gap-3 bg-nuit-950/85 p-4" onClick={() => setAgrandie(null)} role="dialog" aria-modal="true" aria-label="Image de la détection">
-          <img src={`/api/detections/${agrandie.id}/vignette.jpg?billet=${billet}`} alt="" className="max-h-[80vh] max-w-full rounded-xl" />
+          <img src={adresseImage(`/detections/${agrandie.id}/vignette.jpg`, billet)} alt="" className="max-h-[80vh] max-w-full rounded-xl" />
           <p className="text-sm text-white">{agrandie.camera_nom} · {dateLisible(agrandie.date)}{agrandie.texte ? ` · ${agrandie.texte}` : ""}</p>
         </div>
       )}

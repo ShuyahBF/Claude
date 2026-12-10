@@ -9,8 +9,12 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import path from 'node:path'
 
-export default defineConfig({
+// Mode « demo » (npm run construire-demo) : site de DÉCOUVERTE embarqué dans l'application Android, sans passerelle.
+// Adresses relatives (base « ./ ») car il est servi depuis le dossier assets de l'application, dans dist-demo/.
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
+  base: mode === 'demo' ? './' : '/',
+  build: { outDir: mode === 'demo' ? 'dist-demo' : 'dist' },
   resolve: {
     // Alias "@" = dossier src (imports plus lisibles : "@/lib/api")
     alias: { '@': path.resolve(import.meta.dirname, './src') },
@@ -20,4 +24,4 @@ export default defineConfig({
     port: 5173,
     proxy: { '/api': 'http://127.0.0.1:8000' },
   },
-})
+}))

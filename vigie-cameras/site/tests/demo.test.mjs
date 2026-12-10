@@ -1,0 +1,48 @@
+// Test du « mode découverte » (src/lib/demo.js) : la passerelle simulée répond comme la vraie, sans réseau.
+import assert from "node:assert/strict";
+import { appelDemo, listerDetections } from "../src/lib/demo.js";
+
+// Session et listes
+assert.deepEqual(await appelDemo("/etat"), { initialise: true });
+const reference = await appelDemo("/reference");
+assert.ok(reference.protocoles.some((p) => p.code === "telephone") && reference.fabricants.length >= 16);
+
+// Caméras : fiche publique SANS mot de passe, ajout / modification / suppression en mémoire
+const cameras = await appelDemo("/cameras");
+assert.equal(cameras.length, 3);
+assert.ok(cameras.every((c) => !("mot_de_passe" in c)) && cameras[0].adresse.includes("••••"));
+const nouvelle = await appelDemo("/cameras", { methode: "POST", corps: { nom: "Garage", protocole: "mjpeg", hote: "192.168.1.80", port: 80, chemin: "/video" } });
+assert.equal((await appelDemo("/cameras")).length, 4);
+await appelDemo(`/cameras/${nouvelle.id}`, { methode: "PUT", corps: { ...nouvelle, nom: "Garage Nord", mot_de_passe: null } });
+assert.equal((await appelDemo("/cameras")).find((c) => c.id === nouvelle.id).nom, "Garage Nord");
+await assert.rejects(appelDemo("/cameras", { methode: "POST", corps: { nom: "Sans hote", protocole: "rtsp" } }), /Indiquez l'adresse/);
+await appelDemo(`/cameras/${nouvelle.id}`, { methode: "DELETE" });
+assert.equal((await appelDemo("/cameras")).length, 3);
+
+// Téléphone : un code de liaison de démonstration, qui change au renouvellement
+const tel = cameras.find((c) => c.protocole === "telephone");
+const code = (await appelDemo(`/cameras/${tel.id}/liaison`)).code;
+assert.notEqual((await appelDemo(`/cameras/${tel.id}/liaison/renouveler`, { methode: "POST" })).code, code);
+await assert.rejects(appelDemo("/cameras/1/liaison"), /n'est pas un téléphone/);
+
+// Journal : tri côté « serveur », valeurs vides toujours en dernier, pagination
+const tout = listerDetections(new URLSearchParams("taille=200"));
+assert.equal(tout.total, 28);
+const parRegion = listerDetections(new URLSearchParams("taille=200&tri=region&sens=asc")).lignes;
+const premierVide = parRegion.findIndex((d) => d.region === "");
+assert.ok(premierVide > 0 && parRegion.slice(premierVide).every((d) => d.region === ""), "vides en dernier");
+const parRegionDesc = listerDetections(new URLSearchParams("taille=200&tri=region&sens=desc")).lignes;
+assert.ok(parRegionDesc[parRegionDesc.length - 1].region === "", "vides en dernier aussi en décroissant");
+assert.equal(listerDetections(new URLSearchParams("taille=10&page=3")).lignes.length, 8);
+assert.ok(listerDetections(new URLSearchParams("type=plaque")).lignes.every((d) => d.type === "plaque"));
+assert.equal(listerDetections(new URLSearchParams("recherche=2 VISAGES")).lignes.every((d) => d.texte === "2 visages"), true);
+
+// Suppression d'une ligne, puis de tout
+const id = tout.lignes[0].id;
+await appelDemo(`/detections/${id}`, { methode: "DELETE" });
+assert.equal(listerDetections(new URLSearchParams("taille=200")).total, 27);
+assert.equal((await appelDemo("/detections", { methode: "DELETE" })).effacees, 27);
+
+// Une fonction inconnue répond par une phrase française, pas par une erreur technique
+await assert.rejects(appelDemo("/inconnu"), /mode découverte/);
+console.log("demo : OK");

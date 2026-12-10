@@ -80,3 +80,10 @@ def test_decomposer_un_flux_onvif():
     assert decomposer_flux("rtsp://192.168.1.70/live")["port"] == 554
     with pytest.raises(ErreurCamera):
         decomposer_flux("http://192.168.1.64/video")
+
+
+def test_reference_du_mode_decouverte_a_jour():
+    """Le site en « mode découverte » embarque une copie des protocoles : elle doit être identique à la réalité."""
+    import exporter_reference
+    with open(exporter_reference.CHEMIN, encoding="utf-8") as f:
+        assert f.read() == exporter_reference.contenu(), "Relancez : python exporter_reference.py"

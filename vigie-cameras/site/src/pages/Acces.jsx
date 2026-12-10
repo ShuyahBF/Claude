@@ -33,7 +33,7 @@ export default function Acces({ premierLancement, onConnecte }) {
     <div className="flex min-h-screen items-center justify-center bg-nuit-900 p-4">
       <form onSubmit={valider} className="w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl">
         <div className="flex items-center gap-3 bg-nuit-800 px-5 py-4 text-white">
-          <img src="/icone.svg" alt="" className="h-11 w-11" />
+          <img src={`${import.meta.env.BASE_URL}icone.svg`} alt="" className="h-11 w-11" />
           <div>
             <div className="text-lg font-bold leading-tight">Vigie</div>
             <div className="text-xs text-white/70">{premierLancement ? "Premier lancement de la passerelle" : "Caméras et détections"}</div>
