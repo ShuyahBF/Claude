@@ -3,7 +3,7 @@ import ChampTelephone from "@/components/ChampTelephone";
 import Modal from "@/components/Modal";
 import { useToast } from "@/components/Toast";
 import { messageErreur } from "@/lib/api";
-import { AIDE_NUMERO, AVERTISSEMENT_IMAGES, imageSms, lirePartages, reessayerPartage } from "@/lib/partageSms";
+import { AIDE_NUMERO, AVERTISSEMENT_IMAGES, codeLisible, imageSms, lirePartages, reessayerPartage } from "@/lib/partageSms";
 import { detailReception, statutPartage } from "@/lib/receptionPartage";
 
 const dateHeure = (iso) => new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
@@ -43,7 +43,7 @@ export default function HistoriquePartagesSms({ ouvert, onFermer }) {
 
   // Refabrique l'image du SMS à partir du texte gardé (solde déjà biffé) : c'est le même dessin que celui envoyé au destinataire.
   const voirImage = (s) => {
-    try { setImage({ src: imageSms({ adresse: s.adresse, quand: s.quand, texte: s.texte }), titre: `${s.adresse} · ${dateHeure(s.quand)}`, nom: `sms-${detail?.numero || "partage"}.png` }); }
+    try { setImage({ src: imageSms({ adresse: s.adresse, quand: s.quand, texte: s.texte, verif: s.verif }), titre: `${s.adresse} · ${dateHeure(s.quand)}`, nom: `sms-${detail?.numero || "partage"}.png` }); }
     catch { toast.erreur("Image impossible à fabriquer sur cet appareil"); }
   };
 
@@ -110,6 +110,8 @@ export default function HistoriquePartagesSms({ ouvert, onFermer }) {
             <ul className="space-y-1.5">{detail.sms.map((s, i) => (
               <li key={i} className="rounded-lg border border-primary/70 p-2"><div className="text-xs text-gray-500"><b>{s.adresse}</b> · {dateHeure(s.quand)}{s.en_image ? " · 🖼️ image" : ""}</div>
                 <p className="whitespace-pre-line break-words font-mono text-xs">{s.texte}</p>
+                {/* Version 188 : code de vérification de ce SMS (page publique /v/<code>) */}
+                {s.verif && (<p className="text-xs text-gray-500">🔐 Code de vérification : <a className="font-mono underline" href={`/v/${s.verif}`} target="_blank" rel="noreferrer">{codeLisible(s.verif)}</a></p>)}
                 <button type="button" className="btn-outline btn-sm mt-1" onClick={() => voirImage(s)} title="Voir l'image de ce SMS" aria-label="Voir l'image de ce SMS">🖼️ Voir l'image</button></li>))}</ul>
             <button type="button" className="btn-outline" onClick={() => setDetail(null)}>✖ Fermer</button>
           </div>)}

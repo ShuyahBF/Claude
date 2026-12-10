@@ -13,6 +13,12 @@ Routes (utilisateur connecté) :
     POST /api/sms-partages   {telephone, accord, elements:[{adresse, quand, texte, image?}]}  →  le partage (statut « en_cours »)
     GET  /api/sms-partages                                                                    →  mes partages, du plus récent au plus ancien
     POST /api/sms-partages/{id}/reessayer   {telephone, accord, images?}                      →  renvoie un partage en échec, au même ou à un autre numéro (web 185)
+    GET  /api/preuves/{code}   (PUBLIC, sans compte)                                          →  vérification d'une preuve (version 188)
+
+PREUVE INFALSIFIABLE (version 188, propriétaire 10/12/2026) : chaque SMS partagé reçoit un CODE DE VÉRIFICATION de 12 caractères
+(≈ 59 bits, impossible à deviner), imprimé en petit sous l'image avec un QR code discret, et ajouté en lien sous le SMS en texte.
+Le destinataire ouvre auror.space/v/<code> : le serveur montre le SMS tel qu'il a été partagé (solde masqué). Une image retouchée
+(montant, date, n° de transaction…) ne correspond plus à l'original affiché : la fraude se voit.
     GET  /api/sms-partages/intitule                                                           →  l'intitulé de la source (Profil) et sa valeur par défaut
     PUT  /api/sms-partages/intitule   {intitule}                                              →  change l'intitulé ; vide = revenir au numéro du compte
 
@@ -23,6 +29,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
+import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Set
@@ -50,19 +58,31 @@ ELEMENTS_MAX = 8
 TEXTE_MAX = 480
 INTITULE_MAX = 40
 IMAGE_MAX = 1_500_000                       # caractères de l'image (data URL) : environ 1 Mo
-# Version 187 : hors fenêtre de 24 h, Liluvine envoie le texte dans un MODÈLE WhatsApp limité à 900 caractères :
-# les SMS en texte sont regroupés en messages de 850 caractères au plus (marge), dans l'ordre.
-TEXTE_MESSAGE_MAX = 850
+# Version 188 : le DÉCOUPAGE est fait par SAWALI (lot 520) selon le cas — un bloc en texte libre si la fenêtre de 24 h est ouverte,
+# sinon des modèles de 900 caractères. auRor ne coupe plus qu'au-delà de la limite d'un message WhatsApp (4 096, marge comprise).
+TEXTE_MESSAGE_MAX = 4000
 ESSAIS_MAX = 5                              # web 185 : nouveaux essais d'un même partage, au plus
 _taches: Set[asyncio.Task] = set()          # références gardées : Python n'efface pas une tâche d'arrière-plan en cours
 
 
 # Modèles au NIVEAU DU MODULE : FastAPI ne retrouve pas ceux déclarés dans une fonction
+# Alphabet des codes de vérification : sans 0/O, 1/I/L (pas de confusion à la lecture)
+ALPHABET_VERIF = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+RE_VERIF = re.compile(rf"^[{ALPHABET_VERIF}]{{12}}$")
+
+
+def nouveau_code_verif() -> str:
+    """Code de vérification tiré au hasard par le serveur (module `secrets` : hasard cryptographique)."""
+    return "".join(secrets.choice(ALPHABET_VERIF) for _ in range(12))
+
+
 class Element(BaseModel):
     adresse: str = Field(min_length=1, max_length=40)
     quand: int = Field(ge=0)                                  # date du SMS, en millisecondes
     texte: str = Field(min_length=1, max_length=2000)
     image: Optional[str] = Field(default=None, max_length=IMAGE_MAX)   # data URL PNG ou JPEG si ce SMS part en image
+    # Version 188 : code de vérification tiré par le site (il est imprimé dans l'image AVANT l'envoi) ; absent → tiré par le serveur
+    verif: Optional[str] = Field(default=None, max_length=12)
 
 
 class Demande(BaseModel):
@@ -168,21 +188,27 @@ def reessayable(p: dict) -> bool:
     return echoue and len(p.get("essais") or []) < ESSAIS_MAX
 
 
+def adresse_verification() -> str:
+    """Adresse publique du site pour les liens de vérification (« https://auror.space »)."""
+    return (signal_connexion.url_site() or "https://auror.space").rstrip("/")
+
+
 def messages_texte(partage: dict, en_texte: List[dict], origine: str) -> List[str]:
     """Version 187 — les SMS en texte, regroupés en messages de TEXTE_MESSAGE_MAX caractères au plus (un SMS n'est jamais coupé).
     Un seul message suffit le plus souvent ; sinon chaque message porte « (k/n) » et la suite de la numérotation."""
     quand = datetime.fromisoformat(partage["cree_le"])
+    av = adresse_verification()
     groupes: List[List[dict]] = []
     for e in en_texte:
-        if groupes and len(message_texte(partage["numero"], origine, quand, groupes[-1] + [e], partie="9/9")) <= TEXTE_MESSAGE_MAX:
+        if groupes and len(message_texte(partage["numero"], origine, quand, groupes[-1] + [e], partie="9/9", adresse_verif=av)) <= TEXTE_MESSAGE_MAX:
             groupes[-1].append(e)
         else:
             groupes.append([e])
     if len(groupes) == 1:
-        return [message_texte(partage["numero"], origine, quand, groupes[0])]
+        return [message_texte(partage["numero"], origine, quand, groupes[0], adresse_verif=av)]
     messages, debut = [], 1
     for k, g in enumerate(groupes, 1):
-        messages.append(message_texte(partage["numero"], origine, quand, g, debut=debut, partie=f"{k}/{len(groupes)}"))
+        messages.append(message_texte(partage["numero"], origine, quand, g, debut=debut, partie=f"{k}/{len(groupes)}", adresse_verif=av))
         debut += len(g)
     return messages
 
@@ -224,7 +250,8 @@ async def expedier(partage: dict, images: Dict[int, str]) -> None:
             await poster_a_liluvine({"id": ident_message(partage, f"img{i}"), "to": partage["numero_destinataire"], "source": source,
                                      "message": f"🧾 Preuve de paiement n° {partage['numero']}",
                                      "media": {"type": "image", "contenu_base64": b64, "mime": mime, "nom_fichier": f"sms-{i + 1}.png",
-                                               "legende": f"🧾 {partage['numero']} · {e['adresse']} · {date_heure_fr(e['quand'])}"}})
+                                               "legende": f"🧾 {partage['numero']} · {e['adresse']} · {date_heure_fr(e['quand'])}"
+                                                          + (f" · 🔐 {adresse_verification()}/v/{e['verif']}" if e.get("verif") else "")}})
         await db.sms_partages.update_one({"id": partage["id"]}, {"$set": {"statut": "envoye", "envoye_le": maintenant().isoformat(), "erreur": None}})
     except HTTPException as exc:
         await db.sms_partages.update_one({"id": partage["id"]}, {"$set": {"statut": "echec", "erreur": str(exc.detail)[:200]}})
@@ -264,8 +291,15 @@ async def partager(data: Demande, user: dict = Depends(get_current_user)):
         if e.image is not None and not e.image.startswith(("data:image/png;base64,", "data:image/jpeg;base64,")):
             raise HTTPException(422, "Image invalide (PNG ou JPEG attendu)")
     ts = maintenant()
+    # Version 188 : codes de vérification — format contrôlé, jamais deux fois le même (dans la demande ni dans la table)
+    codes = [e.verif or nouveau_code_verif() for e in data.elements]
+    if any(not RE_VERIF.match(c) for c in codes) or len(set(codes)) != len(codes):
+        raise HTTPException(422, "Code de vérification invalide : rechargez la page puis recommencez")
+    if await db.sms_partages.find_one({"sms.verif": {"$in": codes}}, {"_id": 1}):
+        raise HTTPException(409, "Code de vérification déjà utilisé : recommencez le partage")
     # Le SOLDE est biffé ICI aussi, quoi qu'ait fait le site
-    sms = [{"adresse": e.adresse.strip(), "quand": e.quand, "texte": biffer_solde(e.texte.strip())[:TEXTE_MAX], "en_image": e.image is not None} for e in data.elements]
+    sms = [{"adresse": e.adresse.strip(), "quand": e.quand, "texte": biffer_solde(e.texte.strip())[:TEXTE_MAX], "en_image": e.image is not None,
+            "verif": codes[i]} for i, e in enumerate(data.elements)]
     partage = {"id": str(uuid.uuid4()), "user_id": user["id"], "numero": await prochain_numero(user["id"], ts.year), "cree_le": ts.isoformat(),
                "numero_destinataire": destinataire, "numero_origine": numero_du_compte(user), "intitule_origine": await intitule_du_compte(user["id"], numero_du_compte(user)),
                "sms": sms, "statut": "en_cours", "erreur": None, "envoye_le": None}
@@ -336,3 +370,25 @@ async def changer_intitule(data: Intitule, user: dict = Depends(get_current_user
         await db.users.update_one({"id": user["id"]}, {"$unset": {"intitule_partage": ""}})
     defaut = numero_du_compte(user)
     return {"intitule": propre or defaut, "par_defaut": defaut, "personnalise": bool(propre), "maximum": INTITULE_MAX}
+
+
+# ------------------------------------------------------------------------------------------------------------------------------
+# Version 188 — VÉRIFICATION PUBLIQUE d'une preuve (sans compte) : la personne qui a reçu une preuve compare avec l'original.
+# Ne montre QUE ce que le destinataire a déjà reçu (SMS au solde masqué, n° SMP, date, intitulé de la source) : jamais le numéro
+# du destinataire, ni l'identifiant du compte. Limiteur d'appels par adresse IP contre les essais de codes au hasard.
+# ------------------------------------------------------------------------------------------------------------------------------
+routeur_preuves = APIRouter(prefix="/preuves", tags=["Vérification des preuves"])
+
+
+@routeur_preuves.get("/{code}", dependencies=[Depends(limiter_appels_publics)])
+async def verifier_preuve(code: str):
+    propre = re.sub(r"[\s-]", "", str(code or "")).upper()[:20]
+    if not RE_VERIF.match(propre):
+        raise HTTPException(404, "Preuve introuvable : vérifiez le code (12 caractères)")
+    p = await db.sms_partages.find_one({"sms.verif": propre}, SANS_ID)
+    if not p:
+        raise HTTPException(404, "Preuve introuvable : ce code n'a pas été délivré par auRor")
+    e = next(x for x in p["sms"] if x.get("verif") == propre)
+    return {"authentique": True, "code": propre, "partage": p["numero"], "partage_le": p["cree_le"],
+            "origine": p.get("intitule_origine") or p.get("numero_origine"),
+            "sms": {"adresse": e["adresse"], "quand": e["quand"], "texte": e["texte"]}}
