@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Règles de sécurité du réseau.
+  La passerelle Vigie est un PC du réseau local, joint en « http:// » (sans chiffrement) : on autorise donc le trafic en clair.
+  L'adresse est saisie par l'utilisateur : on ne peut pas la limiter à un nom de domaine précis.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

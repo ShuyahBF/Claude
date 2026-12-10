@@ -1,0 +1,102 @@
+// Fabrication de l'application Android « Vigie » (coquille qui affiche le site de la passerelle Vigie).
+// Pour un développeur WinDev : c'est la « configuration de projet » : identifiant, version, signature et bibliothèques.
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    // Nom du paquet du code Kotlin (dossier java/com/ouoba/vigie)
+    namespace = "com.ouoba.vigie"
+    // Version d'Android utilisée pour compiler : Android 15 (API 35)
+    compileSdk = 35
+
+    defaultConfig {
+        // Identifiant unique de l'application sur le téléphone et dans ShuyahStore
+        applicationId = "com.ouoba.vigie"
+        // Fonctionne à partir d'Android 7.0 (API 24) ; prévue pour Android 15 (API 35)
+        minSdk = 24
+        targetSdk = 35
+        // versionCode : nombre entier qui DOIT augmenter de 1 à chaque APK livré ;
+        // versionName : numéro affiché à l'utilisateur (et rendu au site par window.VigieAndroid.versionApplication())
+        versionCode = 1
+        versionName = "1.0.0"
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Signature de la version de publication.
+    // AUCUNE clé ni mot de passe dans le dépôt : les 4 valeurs sont lues dans des variables
+    // d'environnement (ou des propriétés Gradle -P…) :
+    //   ANDROID_KEYSTORE_FILE     : chemin du fichier de clés (clé PERMANENTE de ShuyahStore, .p12 ou .jks)
+    //   ANDROID_KEYSTORE_PASSWORD : mot de passe du fichier de clés
+    //   ANDROID_KEY_ALIAS         : nom de la clé dans le fichier
+    //   ANDROID_KEY_PASSWORD      : mot de passe de la clé
+    // Si l'une d'elles manque (ou si le fichier est introuvable), l'APK de release est produit NON signé :
+    // il sert alors seulement à vérifier que la compilation passe ; il ne s'installe pas et ne se livre pas.
+    // Il n'existe volontairement AUCUNE option pour signer avec une clé de test.
+    // ------------------------------------------------------------------------------------------
+    // Lit une valeur : propriété Gradle d'abord, sinon variable d'environnement ; null si vide.
+    fun valeurSignature(nom: String): String? =
+        ((project.findProperty(nom) as String?) ?: System.getenv(nom))?.takeIf { it.isNotBlank() }
+
+    val cheminCle = valeurSignature("ANDROID_KEYSTORE_FILE")
+    val motDePasseFichier = valeurSignature("ANDROID_KEYSTORE_PASSWORD")
+    val aliasCle = valeurSignature("ANDROID_KEY_ALIAS")
+    val motDePasseCle = valeurSignature("ANDROID_KEY_PASSWORD")
+    // Signature possible seulement si les 4 valeurs existent ET que le fichier est bien présent
+    val signatureDisponible = cheminCle != null && file(cheminCle).exists() &&
+        motDePasseFichier != null && aliasCle != null && motDePasseCle != null
+
+    signingConfigs {
+        if (signatureDisponible) {
+            create("release") {
+                storeFile = file(cheminCle!!)
+                storePassword = motDePasseFichier
+                keyAlias = aliasCle
+                keyPassword = motDePasseCle
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // R8 : réduit le code (application plus légère) ; proguard-rules.pro protège le pont JavaScript
+            isMinifyEnabled = true
+            // Supprime aussi les ressources inutilisées
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Signature appliquée uniquement si les 4 valeurs ont été fournies
+            if (signatureDisponible) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
+        debug {
+            isMinifyEnabled = false
+        }
+    }
+
+    buildFeatures {
+        // Fabrique la classe BuildConfig (elle contient VERSION_NAME, lue par le pont JavaScript)
+        buildConfig = true
+    }
+
+    // Java 17 pour le code Java et Kotlin
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+}
+
+// Bibliothèques utilisées (peu nombreuses : l'application est une simple coquille, sans Compose)
+dependencies {
+    // Raccourcis Kotlin pour Android
+    implementation("androidx.core:core-ktx:1.13.1")
+    // Écrans classiques (AppCompatActivity) compatibles avec les anciens Android
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    // Composants Material : champ de saisie avec pictogramme et aide, boutons avec pictogramme
+    implementation("com.google.android.material:material:1.12.0")
+}

@@ -1,0 +1,211 @@
+# =============================================================================
+# Vigie — protocoles de caméras et fabricants connus (logique PURE, sans réseau)
+# =============================================================================
+# Pour un développeur WinDev : ce module est un « référentiel » + une procédure
+# globale. Il sait transformer la fiche d'une caméra (protocole, hôte, port,
+# chemin, identifiants) en l'ADRESSE que le lecteur vidéo doit ouvrir.
+# Rien ici ne touche au réseau : tout est testable hors connexion
+# (tests/test_protocoles.py).
+# =============================================================================
+from urllib.parse import quote, urlsplit, urlunsplit
+
+# -----------------------------------------------------------------------------
+# Liste FINIE des protocoles proposés dans la liste déroulante du formulaire.
+#   code        : valeur enregistrée dans la fiche de la caméra
+#   nom         : libellé affiché
+#   port        : port proposé par défaut (None = sans objet)
+#   champs      : champs du formulaire utiles pour ce protocole
+#   aide        : phrase d'aide affichée sous la liste
+# -----------------------------------------------------------------------------
+PROTOCOLES = [
+    {"code": "rtsp", "nom": "RTSP — caméras IP et enregistreurs (le plus courant)", "port": 554,
+     "champs": ["hote", "port", "chemin", "identifiants"],
+     "aide": "Protocole de presque toutes les caméras IP. Choisissez le fabricant pour pré-remplir le chemin."},
+    {"code": "onvif", "nom": "ONVIF — la caméra indique elle-même son flux", "port": 80,
+     "champs": ["hote", "port", "identifiants"],
+     "aide": "La passerelle interroge la caméra (norme ONVIF) et retrouve seule l'adresse du flux vidéo."},
+    {"code": "rtsps", "nom": "RTSPS — RTSP chiffré", "port": 322,
+     "champs": ["hote", "port", "chemin", "identifiants"],
+     "aide": "Comme RTSP, mais chiffré (caméras récentes)."},
+    {"code": "mjpeg", "nom": "HTTP MJPEG — suite d'images par le web", "port": 80,
+     "champs": ["hote", "port", "chemin", "identifiants", "securise"],
+     "aide": "Anciennes caméras et webcams réseau : la vidéo est une suite d'images JPEG."},
+    {"code": "instantane", "nom": "HTTP image fixe — photo JPEG relue en boucle", "port": 80,
+     "champs": ["hote", "port", "chemin", "identifiants", "securise"],
+     "aide": "La caméra ne donne qu'une photo : la passerelle la relit deux fois par seconde."},
+    {"code": "hls", "nom": "HLS — flux web (.m3u8)", "port": 443,
+     "champs": ["hote", "port", "chemin", "identifiants", "securise"],
+     "aide": "Flux diffusé par un serveur vidéo ou un service en ligne (adresse en .m3u8)."},
+    {"code": "rtmp", "nom": "RTMP — flux poussé vers un serveur", "port": 1935,
+     "champs": ["hote", "port", "chemin", "identifiants"],
+     "aide": "Flux relayé par un serveur RTMP (encodeurs, caméras de diffusion)."},
+    {"code": "usb", "nom": "Webcam / caméra USB branchée sur la passerelle", "port": None,
+     "champs": ["numero"],
+     "aide": "Caméra branchée sur le PC de la passerelle : 0 = première caméra, 1 = deuxième…"},
+    {"code": "fichier", "nom": "Fichier vidéo (essai sans caméra)", "port": None,
+     "champs": ["fichier"],
+     "aide": "Vidéo déposée dans le dossier « videos » des données de la passerelle : pratique pour essayer les détections."},
+    {"code": "url", "nom": "Adresse complète (autre protocole : SRT, UDP, RTP…)", "port": None,
+     "champs": ["url", "identifiants"],
+     "aide": "Collez l'adresse complète du flux telle que la donne le fabricant."},
+]
+
+CODES_PROTOCOLES = {p["code"] for p in PROTOCOLES}
+
+# Schémas acceptés pour une « adresse complète ». « file: » est volontairement
+# absent : la passerelle ne doit pas pouvoir lire un fichier quelconque du disque.
+SCHEMAS_ACCEPTES = {"rtsp", "rtsps", "rtmp", "rtmps", "http", "https", "udp", "rtp", "srt", "mms", "mmsh"}
+
+# -----------------------------------------------------------------------------
+# Fabricants connus : SUGGESTIONS de saisie (le champ reste libre).
+# Choisir un fabricant pré-remplit le port et le chemin du flux principal ;
+# « secondaire » est le flux allégé (plus fluide sur un petit PC).
+# -----------------------------------------------------------------------------
+FABRICANTS = [
+    {"nom": "Hikvision", "port": 554, "principal": "/Streaming/Channels/101", "secondaire": "/Streaming/Channels/102"},
+    {"nom": "Dahua", "port": 554, "principal": "/cam/realmonitor?channel=1&subtype=0", "secondaire": "/cam/realmonitor?channel=1&subtype=1"},
+    {"nom": "Amcrest", "port": 554, "principal": "/cam/realmonitor?channel=1&subtype=0", "secondaire": "/cam/realmonitor?channel=1&subtype=1"},
+    {"nom": "Imou", "port": 554, "principal": "/cam/realmonitor?channel=1&subtype=0", "secondaire": "/cam/realmonitor?channel=1&subtype=1"},
+    {"nom": "Axis", "port": 554, "principal": "/axis-media/media.amp", "secondaire": "/axis-media/media.amp?resolution=640x360"},
+    {"nom": "Reolink", "port": 554, "principal": "/h264Preview_01_main", "secondaire": "/h264Preview_01_sub"},
+    {"nom": "TP-Link Tapo", "port": 554, "principal": "/stream1", "secondaire": "/stream2"},
+    {"nom": "TP-Link VIGI", "port": 554, "principal": "/stream1", "secondaire": "/stream2"},
+    {"nom": "Foscam", "port": 88, "principal": "/videoMain", "secondaire": "/videoSub"},
+    {"nom": "Uniview", "port": 554, "principal": "/media/video1", "secondaire": "/media/video2"},
+    {"nom": "Ezviz", "port": 554, "principal": "/h264/ch1/main/av_stream", "secondaire": "/h264/ch1/sub/av_stream"},
+    {"nom": "Hanwha (Samsung Wisenet)", "port": 554, "principal": "/profile1/media.smp", "secondaire": "/profile2/media.smp"},
+    {"nom": "Bosch", "port": 554, "principal": "/rtsp_tunnel", "secondaire": "/rtsp_tunnel?inst=2"},
+    {"nom": "Vivotek", "port": 554, "principal": "/live.sdp", "secondaire": "/live2.sdp"},
+    {"nom": "D-Link", "port": 554, "principal": "/live1.sdp", "secondaire": "/live2.sdp"},
+    {"nom": "Mobotix", "port": 554, "principal": "/mobotix.h264", "secondaire": "/mobotix.mjpeg"},
+]
+
+
+class ErreurCamera(ValueError):
+    """Fiche de caméra incomplète ou incorrecte : le message est en français, affichable tel quel."""
+
+
+def hote_propre(hote: str) -> str:
+    """Nettoie l'hôte saisi : espaces, schéma collé par erreur (« rtsp://192.168.1.10 »), barre finale."""
+    h = (hote or "").strip()
+    if "://" in h:
+        h = h.split("://", 1)[1]
+    h = h.split("/", 1)[0]
+    # Une adresse IPv6 nue (2001:db8::1) doit être entourée de crochets dans une URL
+    if h.count(":") > 1 and not h.startswith("["):
+        h = f"[{h}]"
+    return h
+
+
+def _identifiants(utilisateur: str, mot_de_passe: str) -> str:
+    """Partie « utilisateur:motdepasse@ » d'une adresse, avec les caractères spéciaux encodés
+    (un mot de passe contenant « @ » ou « / » casserait l'adresse sinon). Vide si aucun utilisateur."""
+    if not utilisateur:
+        return ""
+    u = quote(utilisateur, safe="")
+    if mot_de_passe:
+        return f"{u}:{quote(mot_de_passe, safe='')}@"
+    return f"{u}@"
+
+
+def _chemin_propre(chemin: str) -> str:
+    """Le chemin commence toujours par « / »."""
+    c = (chemin or "").strip()
+    return c if c.startswith("/") else f"/{c}"
+
+
+def construire_adresse(camera: dict, avec_identifiants: bool = True):
+    """Rend ce que le lecteur vidéo doit ouvrir pour cette caméra :
+       - un ENTIER pour une webcam USB (numéro du périphérique) ;
+       - sinon une adresse (texte).
+    `avec_identifiants=False` : adresse sans utilisateur ni mot de passe (affichage, image fixe HTTP).
+    Lève ErreurCamera (message en français) si la fiche est incomplète."""
+    protocole = camera.get("protocole") or ""
+    if protocole not in CODES_PROTOCOLES:
+        raise ErreurCamera("Protocole inconnu : choisissez-en un dans la liste.")
+
+    # --- Webcam USB : un simple numéro ---
+    if protocole == "usb":
+        try:
+            numero = int(str(camera.get("chemin") or "0").strip() or "0")
+        except ValueError:
+            raise ErreurCamera("Le numéro de la webcam doit être un nombre entier (0, 1, 2…).") from None
+        if not 0 <= numero <= 63:
+            raise ErreurCamera("Le numéro de la webcam doit être compris entre 0 et 63.")
+        return numero
+
+    # --- Fichier vidéo : seulement un NOM de fichier (le dossier est imposé par la passerelle) ---
+    if protocole == "fichier":
+        nom = (camera.get("chemin") or "").strip()
+        if not nom:
+            raise ErreurCamera("Indiquez le nom du fichier vidéo (déposé dans le dossier « videos »).")
+        if "/" in nom or "\\" in nom or nom.startswith("."):
+            raise ErreurCamera("Indiquez seulement le NOM du fichier, sans dossier.")
+        return nom
+
+    ident = _identifiants(camera.get("utilisateur") or "", camera.get("mot_de_passe") or "") if avec_identifiants else ""
+
+    # --- Adresse complète collée par l'utilisateur ---
+    if protocole == "url":
+        url = (camera.get("url") or "").strip()
+        morceaux = urlsplit(url)
+        if morceaux.scheme.lower() not in SCHEMAS_ACCEPTES or not morceaux.netloc:
+            raise ErreurCamera("Adresse incorrecte : elle doit commencer par rtsp://, http://, https://, rtmp://, srt://, udp:// ou rtp://.")
+        hote_port = morceaux.netloc.rsplit("@", 1)[-1]          # l'adresse sans identifiants collés
+        deja = morceaux.netloc.rsplit("@", 1)[0] + "@" if "@" in morceaux.netloc else ""
+        if not avec_identifiants:
+            prefixe = ""
+        else:
+            prefixe = ident or deja                              # les champs du formulaire priment sur ceux collés dans l'adresse
+        return urlunsplit((morceaux.scheme, prefixe + hote_port, morceaux.path, morceaux.query, ""))
+
+    # --- Protocoles « hôte + port + chemin » ---
+    hote = hote_propre(camera.get("hote") or "")
+    if not hote:
+        raise ErreurCamera("Indiquez l'adresse de la caméra (ex. 192.168.1.64).")
+    port = camera.get("port")
+    try:
+        port = int(port) if port not in (None, "") else None
+    except (TypeError, ValueError):
+        raise ErreurCamera("Le port doit être un nombre (ex. 554).") from None
+    if port is not None and not 1 <= port <= 65535:
+        raise ErreurCamera("Le port doit être compris entre 1 et 65535.")
+
+    if protocole == "onvif":
+        # ONVIF n'est pas un flux : c'est le service qui DONNE l'adresse du flux (voir onvif.py)
+        return f"http://{hote}:{port or 80}/onvif/device_service"
+
+    if protocole in ("mjpeg", "instantane", "hls"):
+        schema = "https" if camera.get("securise") else "http"
+    else:
+        schema = protocole                                       # rtsp, rtsps, rtmp
+    partie_port = f":{port}" if port else ""
+    return f"{schema}://{ident}{hote}{partie_port}{_chemin_propre(camera.get('chemin') or '')}"
+
+
+def masquer(adresse) -> str:
+    """Adresse AFFICHABLE : le mot de passe est remplacé par « •••• ». Ne jamais afficher ni journaliser l'adresse réelle."""
+    if not isinstance(adresse, str):
+        return f"Webcam n° {adresse}"
+    if "://" not in adresse:
+        return adresse
+    schema, reste = adresse.split("://", 1)
+    autorite, barre, suite = reste.partition("/")
+    if "@" in autorite:
+        ident, hote = autorite.rsplit("@", 1)
+        utilisateur = ident.split(":", 1)[0]
+        autorite = f"{utilisateur}:••••@{hote}" if ":" in ident else f"{utilisateur}@{hote}"
+    return f"{schema}://{autorite}{barre}{suite}"
+
+
+def decomposer_flux(uri: str) -> dict:
+    """Découpe l'adresse de flux rendue par une caméra ONVIF (« rtsp://192.168.1.64:554/Streaming/Channels/101?… »)
+    en champs de fiche : protocole, hôte, port, chemin. Les identifiants éventuels sont retirés."""
+    m = urlsplit(uri.strip())
+    schema = m.scheme.lower()
+    if schema not in ("rtsp", "rtsps") or not m.hostname:
+        raise ErreurCamera("La caméra a rendu une adresse de flux inattendue.")
+    chemin = m.path or "/"
+    if m.query:
+        chemin += f"?{m.query}"
+    return {"protocole": schema, "hote": m.hostname, "port": m.port or (554 if schema == "rtsp" else 322), "chemin": chemin}

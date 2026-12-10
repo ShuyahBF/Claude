@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Dessin de l'icône de Vigie : un œil / objectif de caméra stylisé.
+  La zone est de 108 x 108 ; seul le centre (66 x 66) est toujours visible, le reste peut être rogné selon la forme d'icône du téléphone.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- L'amande de l'œil, en sarcelle -->
+    <path
+        android:fillColor="#0E7C86"
+        android:pathData="M24,54 Q54,25 84,54 Q54,83 24,54 Z" />
+    <!-- L'objectif : un disque nuit pétrole -->
+    <path
+        android:fillColor="#0B1F24"
+        android:pathData="M54,54m-14,0a14,14 0,1 1,28 0a14,14 0,1 1,-28 0" />
+    <!-- La lentille : un disque ambre -->
+    <path
+        android:fillColor="#F2B705"
+        android:pathData="M54,54m-8.5,0a8.5,8.5 0,1 1,17 0a8.5,8.5 0,1 1,-17 0" />
+    <!-- Le centre de la lentille, nuit pétrole -->
+    <path
+        android:fillColor="#0B1F24"
+        android:pathData="M54,54m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0" />
+    <!-- Un reflet clair -->
+    <path
+        android:fillColor="#F2F7F7"
+        android:pathData="M59,48.5m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0" />
+</vector>

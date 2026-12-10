@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Charte graphique de Vigie. UNE seule source pour les couleurs : on ne recopie jamais un code couleur ailleurs. -->
+<resources>
+    <!-- Sarcelle : couleur primaire (boutons, liens, focus des champs) -->
+    <color name="vigie_sarcelle">#0E7C86</color>
+    <!-- Sarcelle très claire : fond de la pastille de pictogramme dans les blocs clairs -->
+    <color name="vigie_sarcelle_clair">#D8EEF0</color>
+    <!-- Nuit pétrole : bandeaux d'en-tête, barre d'état, fond de l'icône -->
+    <color name="vigie_petrole">#0B1F24</color>
+    <!-- Ambre : accent RARE (un détail, jamais un grand aplat) -->
+    <color name="vigie_ambre">#F2B705</color>
+    <!-- Fond clair des écrans -->
+    <color name="vigie_fond">#F2F7F7</color>
+    <!-- Encre : couleur du texte -->
+    <color name="vigie_encre">#10262B</color>
+    <!-- Encre adoucie : textes d'aide -->
+    <color name="vigie_encre_douce">#5A6F73</color>
+    <!-- Filet des blocs -->
+    <color name="vigie_filet">#C9DBDD</color>
+    <color name="vigie_blanc">#FFFFFF</color>
+    <!-- Rouge des messages d'erreur -->
+    <color name="vigie_erreur">#B3261E</color>
+</resources>

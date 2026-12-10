@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  TOUS les textes de l'application, en français. Aucun texte n'est écrit en dur dans le code ni dans les écrans.
+  « %1$s » est un emplacement remplacé par une valeur au moment de l'affichage (ex. le numéro de version).
+  Une apostrophe s'écrit « \' ».
+-->
+<resources>
+    <string name="nom_application">Vigie</string>
+
+    <!-- ===== Écran « Adresse De La Passerelle » ===== -->
+    <string name="titre_adresse">Adresse De La Passerelle</string>
+    <string name="sous_titre_adresse">Vigie · caméras du réseau local</string>
+    <string name="libelle_adresse">Adresse de la passerelle *</string>
+    <string name="exemple_adresse">http://192.168.1.20:8000</string>
+    <string name="aide_adresse">L\'adresse du PC où la passerelle Vigie est installée, sur le même réseau Wi-Fi</string>
+    <string name="bouton_verifier">Vérifier Et Enregistrer</string>
+    <string name="description_pictogramme_passerelle">Pictogramme de la passerelle</string>
+
+    <!-- Messages d'état et toasts de la vérification -->
+    <string name="verification_en_cours">Vérification en cours…</string>
+    <string name="passerelle_trouvee">Passerelle Vigie trouvée (version %1$s)</string>
+    <string name="version_inconnue">inconnue</string>
+    <string name="erreur_adresse_vide">Saisissez l\'adresse de la passerelle.</string>
+    <string name="erreur_adresse_invalide">Cette adresse n\'est pas valable. Exemple : http://192.168.1.20:8000</string>
+    <string name="erreur_injoignable">Adresse injoignable. Vérifiez que le PC de la passerelle est allumé, que la passerelle est démarrée et que le téléphone est sur le même réseau Wi-Fi.</string>
+    <string name="erreur_delai">La passerelle ne répond pas (délai de 6 secondes dépassé). Vérifiez l\'adresse et le réseau Wi-Fi.</string>
+    <string name="erreur_pas_vigie">Un serveur répond à cette adresse, mais ce n\'est pas une passerelle Vigie. Vérifiez l\'adresse et le numéro de port (8000).</string>
+    <string name="erreur_pas_vigie_code">Un serveur répond à cette adresse (code %1$d), mais ce n\'est pas une passerelle Vigie. Vérifiez l\'adresse et le numéro de port (8000).</string>
+
+    <!-- ===== Écran principal (site de la passerelle) ===== -->
+    <string name="titre_injoignable">Passerelle injoignable</string>
+    <string name="detail_injoignable">Impossible d\'afficher la passerelle Vigie à l\'adresse %1$s. Vérifiez que le PC est allumé et que le téléphone est sur le même réseau Wi-Fi.</string>
+    <string name="bouton_reessayer">Réessayer</string>
+    <string name="bouton_changer_adresse">Changer L\'adresse</string>
+    <string name="nouvelle_tentative">Nouvelle tentative en cours…</string>
+    <string name="passerelle_retrouvee">Passerelle Vigie retrouvée : page affichée</string>
+    <string name="toujours_injoignable">Passerelle toujours injoignable</string>
+    <string name="description_pictogramme_alerte">Pictogramme d\'alerte</string>
+    <string name="aucune_application_lien">Aucune application ne peut ouvrir ce lien.</string>
+</resources>

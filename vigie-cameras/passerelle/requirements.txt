@@ -1,0 +1,9 @@
+# Passerelle Vigie — bibliothèques Python (pip install -r requirements.txt)
+fastapi>=0.115
+uvicorn[standard]>=0.30
+httpx>=0.27
+# Lecture des flux vidéo (FFmpeg intégré) et détection des visages (YuNet)
+opencv-python-headless>=4.10
+numpy>=1.26
+# Repérage et lecture des plaques d'immatriculation (modèles ONNX téléchargés au premier usage)
+fast-alpr[onnx]>=0.3

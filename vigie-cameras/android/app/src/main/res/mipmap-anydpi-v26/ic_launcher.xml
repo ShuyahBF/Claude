@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icône ADAPTATIVE (Android 8 et plus) : un fond nuit pétrole + le dessin de l'œil ; le téléphone choisit la forme (rond, carré arrondi…). -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/vigie_petrole" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>
