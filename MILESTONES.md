@@ -438,3 +438,16 @@ concerné.
 - ÉCHEC du seul e-mail « [SAWALI] Sauvegarde quotidienne » : `email_service - Email send failed: SMTP : délai dépassé (6 s)`
   à 03:08:39. Même erreur le 09/12 à 08:15 et 22:58 : TOUS les envois SMTP de SAWALI expirent. Correctif proposé : choisir
   dans le super-admin (lot 52) un service d'envoi HTTPS (Brevo, Resend ou ZeptoMail) avec sa clé, saisie par le propriétaire.
+
+## SAWALI — alerte mémoire 87 % et lot 521 (2026-12-10)
+- Alerte SAWALI reçue le matin : 445,8 Mo / 512 Mo (87 %). Analyse Render : ~280 Mo au démarrage ; la sauvegarde de 03:00 laisse
+  ~120 Mo occupés (330 → 454 Mo) malgré gc.collect + malloc_trim + MALLOC_ARENA_MAX ; montée de ~80 Mo/jour par paliers (09/12 : 420 Mo
+  à 07:00 → 502 Mo à 19:00). 467 Mo à 05:20 → limite prévue vers 11–13 h.
+- 05:31 UTC : redémarrage de sawali-backend (accord du propriétaire) → 272 Mo.
+- Lot 521 (ShuyahBF/Emergent PR #675, 664480a, version 1.712, en ligne 05:39:53) : sauvegarde de 03:00 (export chiffré + envoi R2)
+  dans un processus séparé `sauvegarde_processus.py` (pymongo, sans FastAPI/Motor, ~75 Mo au repos, pic mesuré ~116 Mo avec données
+  simulées en mémoire) qui rend sa mémoire en s'arrêtant ; paramètres par l'entrée standard ; repli SAUVEGARDE_PROCESSUS_SEPARE=0.
+  Relevé « [memoire] » : appel ou tâche planifiée qui fait monter la mémoire de ≥ 5 Mo (journal + `hausses_memoire` de GET performance/appels).
+- À vérifier le 11/12 après 03:00 : « sauvegarde automatique RÉUSSIE … (processus séparé) », mémoire revenue à son niveau d'avant 03:00,
+  et lecture des lignes « [memoire] » de la journée pour trouver la source de la montée.
+- Constat annexe : /api/errors/ingest renvoie 503 à Loois en rafale (registre des erreurs en pause, voulu par le propriétaire).
