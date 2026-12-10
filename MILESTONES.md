@@ -499,3 +499,8 @@ concerné.
 - Lot 73 : entête sur une seule ligne.
 - Lot 74 : webhook limité à la Page ShuyahStore (aucune interférence avec les autres Pages SAWALI / clients).
 - Politiques RGPD Alphasofti réécrites (confidentialité + suppression) et envoyées pour publication sur alphasoft-i.com.
+
+## 10/12/2026 (soir) — ShuyahStore lots 75 et 76 (version 60)
+- Lot 75 : assistant Facebook en onglets (À Traiter, Envoyés, Ignorés, Échecs, Masqués, Tous) avec pastilles ; liste et textes longs dans des blocs à défilement.
+- Lot 76 : liens Page Facebook (facebook.com/shuyahstore) et Messenger (m.me/shuyahstore) : pied de page, « Je suis intéressé », Confidentialité.
+- Politiques Alphasofti : contact corrigé en contact@sawalismartsystems.com (3 PDF renvoyés). Rappel du renouvellement du domaine programmé le 04/01/2027.
