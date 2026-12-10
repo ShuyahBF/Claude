@@ -406,6 +406,8 @@ concerné.
   nouveaux identifiants cdm-dcd0mp68bjmc73dt8g4g / cdm-dcd0mp68bjmc73dt8g50), vérifiés à 02:16:33.
   Contrôles : https://albarka-bf.com et https://www.albarka-bf.com → 200, vrai portail « ALBARKA Consulting BF »
   (aucune mention de maintenance) ; /api/health du backend → {"status":"ok"}. albarka-maintenance SUSPENDU (pas supprimé).
+- 10/12/2026 : échéance du contrat ALBARKA fixée au 30/12/2026 par le propriétaire (SAWALI → plateformes temps réel → Contrats) ;
+  bandeau rouge disparu chez ALBARKA (confirmé par le propriétaire). Orange prévu du 25 au 30/12 si rien n'est repoussé.
 
 ## SAWALI lot 519 et auRor web 185 — partage de SMS par WhatsApp (2026-12-09)
 - Constat : partages auRor SMP-2026-000002 à 000006 (22:57 UTC) envoyés vers +226 25 65 81 65, le numéro WhatsApp
