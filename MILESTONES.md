@@ -491,3 +491,11 @@ concerné.
   Commentaires Facebook validés (un commentaire écrit AU NOM de la Page est ignoré exprès). Dossier App Review publié :
   https://claude.ai/artifact/RmWKdw2CngK1bnYmKXvkwD. Constat lenteur : API Render en Oregon, base Atlas Cluster0 à Paris (EU_WEST_3),
   ~140 ms par aller-retour → déplacement de l'API à Francfort proposé (accord du propriétaire requis).
+
+## 10/12/2026 — ShuyahStore lots 70 à 74 (version 58)
+- Lot 70 : messages Facebook actualisés automatiquement (15 s).
+- Lot 71 : bip d'alerte de l'administrateur sur toutes les pages.
+- Lot 72 : notification Windows (onglet caché) et « (n) ShuyahStore » dans le titre de l'onglet.
+- Lot 73 : entête sur une seule ligne.
+- Lot 74 : webhook limité à la Page ShuyahStore (aucune interférence avec les autres Pages SAWALI / clients).
+- Politiques RGPD Alphasofti réécrites (confidentialité + suppression) et envoyées pour publication sur alphasoft-i.com.
