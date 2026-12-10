@@ -185,3 +185,72 @@ def test_site_et_adresses_inconnues(client):
     # Aucune sortie du dossier du site
     assert "Vigie" in client.get("/..%2F..%2Fdonnees%2Fvigie.db").text
     assert client.get("/api/version").headers["cache-control"] == "no-store"
+
+
+def test_telephone_comme_camera(connecte):
+    """Un téléphone envoie ses images : liaison par code secret, refus des faux codes, redressement, détection au journal."""
+    import threading
+    import time
+
+    import cv2
+
+    fiche = {"nom": "Téléphone du portail", "protocole": "telephone", "detecter_visages": True, "detecter_plaques": False, "cadence": 10}
+    camera = connecte.post("/api/cameras", json=fiche).json()
+    assert camera["adresse"] == "Téléphone (application Vigie)"
+    assert "mot_de_passe" not in camera and "cle" not in str(camera)             # la clé ne sort JAMAIS de la fiche
+    identifiant = camera["id"]
+    code = connecte.get(f"/api/cameras/{identifiant}/liaison").json()["code"]
+    numero, cle = code.split(".", 1)
+    assert numero == str(identifiant) and len(cle) >= 16
+
+    # Le code de liaison est réservé à la personne connectée
+    anonyme = TestClient(connecte.app)
+    assert anonyme.get(f"/api/cameras/{identifiant}/liaison").status_code == 401
+
+    # Refus : mauvaise clé (401), caméra inconnue (404), corps qui n'est pas un JPEG (422)
+    jpeg = open(os.path.join(os.path.dirname(__file__), "images", "visage.jpg"), "rb").read()
+    envoi = lambda i, c, corps, rot="0": anonyme.put(f"/api/telephone/{i}/image", content=corps, headers={"X-Cle-Vigie": c, "X-Rotation": rot})
+    assert envoi(identifiant, "mauvaise", jpeg).status_code == 401
+    assert envoi(9999, cle, jpeg).status_code == 404
+    assert envoi(identifiant, cle, b"pas une image").status_code == 422
+    assert envoi(identifiant, cle, b"\xff\xd8" + b"0" * 3_100_000).status_code == 413
+
+    # Le téléphone tient l'image « couchée » : il demande une rotation de 90° ; la passerelle la redresse avant la détection
+    couchee = cv2.imencode(".jpg", cv2.rotate(cv2.imdecode(__import__("numpy").frombuffer(jpeg, "uint8"), 1), cv2.ROTATE_90_COUNTERCLOCKWISE))[1].tobytes()
+    arret = threading.Event()
+
+    def telephone():
+        while not arret.is_set():
+            envoi(identifiant, cle, couchee, "90")
+            time.sleep(0.1)
+
+    fil = threading.Thread(target=telephone, daemon=True)
+    fil.start()
+    try:
+        fin, lignes = time.monotonic() + 60, []
+        while time.monotonic() < fin and not lignes:
+            connecte.get(f"/api/cameras/{identifiant}/etat?regarder=true")
+            time.sleep(0.3)
+            lignes = connecte.get("/api/detections").json()["lignes"]
+        assert lignes and lignes[0]["type"] == "visage"
+        etat = connecte.get(f"/api/cameras/{identifiant}/etat").json()
+        assert etat["etat"] == "en_direct" and (etat["largeur"], etat["hauteur"]) == tuple(cv2.imdecode(__import__("numpy").frombuffer(jpeg, "uint8"), 1).shape[1::-1])
+        # « Tester la connexion » montre la dernière image reçue
+        essai = connecte.post("/api/cameras/tester", json={**fiche, "id": identifiant}).json()
+        assert essai["image"].startswith("data:image/jpeg;base64,")
+    finally:
+        arret.set()
+        fil.join(5)
+
+    # Nouveau code : l'ancien est refusé tout de suite
+    nouveau = connecte.post(f"/api/cameras/{identifiant}/liaison/renouveler").json()["code"]
+    assert nouveau != code
+    assert envoi(identifiant, cle, jpeg).status_code == 401
+    assert envoi(identifiant, nouveau.split(".", 1)[1], jpeg).status_code == 200
+    # Modifier la fiche ne change pas la clé (le téléphone déjà lié reste accepté)
+    connecte.put(f"/api/cameras/{identifiant}", json={**fiche, "nom": "Portail"})
+    assert connecte.get(f"/api/cameras/{identifiant}/liaison").json()["code"] == nouveau
+    # Une caméra qui n'est pas un téléphone n'a pas de code de liaison
+    autre = connecte.post("/api/cameras", json={"nom": "Autre", "protocole": "usb", "chemin": "0"}).json()
+    assert connecte.get(f"/api/cameras/{autre['id']}/liaison").status_code == 404
+    assert connecte.delete(f"/api/cameras/{identifiant}").status_code == 200

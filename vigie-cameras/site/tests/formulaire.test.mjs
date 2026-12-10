@@ -38,6 +38,10 @@ assert.equal(fichePourEnvoi({ ...saisie, mot_de_passe: "secret" }, true).mot_de_
 assert.deepEqual([fichePourEnvoi(saisie).nom, fichePourEnvoi(saisie).port, fichePourEnvoi(saisie).cadence], ["Portail", 554, 5]);
 assert.equal(fichePourEnvoi({ ...saisie, port: "" }).port, null);
 
+// Téléphone : rien d'une adresse n'est envoyé, et le code de liaison n'est jamais envoyé par le formulaire
+const tel = fichePourEnvoi({ ...ficheVide(), protocole: "telephone", nom: "Tel", hote: "1.2.3.4", chemin: "/x", utilisateur: "admin", mot_de_passe: "secret", port: 554, fabricant: "Hikvision" }, true);
+assert.deepEqual([tel.hote, tel.chemin, tel.utilisateur, tel.port, tel.mot_de_passe, tel.fabricant], ["", "", "", null, null, ""]);
+
 // Tri : croissant, décroissant, puis ordre d'origine
 let tri = triSuivant({ colonne: "", sens: "" }, "date");
 assert.deepEqual(tri, { colonne: "date", sens: "asc" });

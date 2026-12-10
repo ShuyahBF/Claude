@@ -48,12 +48,17 @@ export default function Cameras() {
     }
   };
 
+  // Dans l'application Android seulement : le pont ouvre l'écran « Ce téléphone comme caméra » (envoi des images à la passerelle)
+  const pontAndroid = typeof window !== "undefined" ? window.VigieAndroid : null;
+  const peutFilmer = !!(pontAndroid && typeof pontAndroid.ouvrirModeCamera === "function");
+
   const nomProtocole = (code) => (reference ? (reference.protocoles.find((p) => p.code === code) || {}).nom || code : code).split(" — ")[0];
 
   return (
     <>
       <EnTete titre="Caméras" sousTitre="Paramétrez vos caméras, puis ouvrez le direct pour voir les détections.">
         <button type="button" className="btn-secondaire" onClick={() => charger(true)}><Picto nom="actualiser" />Actualiser</button>
+        {peutFilmer && <button type="button" className="btn-secondaire" onClick={() => pontAndroid.ouvrirModeCamera()}><Picto nom="camera" />Ce Téléphone Comme Caméra</button>}
         <button type="button" className="btn-secondaire" onClick={() => setFenetre({ type: "onvif" })}><Picto nom="radar" />Chercher Sur Le Réseau</button>
         <button type="button" className="btn-primaire" onClick={() => setFenetre({ type: "camera", camera: null })} disabled={!reference}><Picto nom="plus" />Nouvelle Caméra</button>
       </EnTete>

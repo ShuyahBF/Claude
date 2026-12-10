@@ -17,7 +17,7 @@ Pourquoi une passerelle : un navigateur ou un téléphone ne sait pas lire le RT
 
 ## Protocoles pris en charge
 
-RTSP et RTSPS, ONVIF (découverte des caméras du réseau et lecture automatique de leur flux), HTTP MJPEG, HTTP image fixe (JPEG), HLS, RTMP, webcam USB de la passerelle, fichier vidéo (essai sans caméra), et toute adresse complète (SRT, UDP, RTP…). Seize fabricants sont proposés en suggestion (Hikvision, Dahua, Axis, Reolink, TP-Link Tapo…) pour pré-remplir le port et le chemin du flux.
+RTSP et RTSPS, ONVIF (découverte des caméras du réseau et lecture automatique de leur flux), HTTP MJPEG, HTTP image fixe (JPEG), HLS, RTMP, webcam USB de la passerelle, **téléphone utilisé comme caméra** (voir ci-dessous), fichier vidéo (essai sans caméra), et toute adresse complète (SRT, UDP, RTP…). Seize fabricants sont proposés en suggestion (Hikvision, Dahua, Axis, Reolink, TP-Link Tapo…) pour pré-remplir le port et le chemin du flux.
 
 ## Installer et lancer la passerelle (Windows ou Linux, Python 3.11 ou plus)
 
@@ -52,3 +52,11 @@ Les tests de la passerelle font tourner la chaîne complète sur une vidéo fabr
 - Les détections sont effacées après 30 jours par défaut (réglable).
 - La passerelle parle en HTTP sur le réseau local : ne pas l'exposer telle quelle sur Internet (prévoir un VPN ou un accès HTTPS).
 - La vidéosurveillance et la lecture de plaques sont encadrées par la loi sur les données personnelles (déclaration, affichage d'information) : à vérifier avant une mise en service réelle.
+
+## Utiliser un téléphone comme caméra (version 1.1.0)
+
+1. Dans le site : « Nouvelle Caméra » → protocole **Téléphone** → Enregistrer. Rouvrez la caméra (crayon) : le **code de liaison** s'affiche (masqué, œil pour le voir ; « Nouveau Code » annule l'ancien).
+2. Sur le téléphone (Android, même Wi-Fi que la passerelle) : application Vigie → « Ce Téléphone Comme Caméra » → coller le code → « Démarrer L'envoi ». L'écran reste allumé : gardez l'application ouverte et le téléphone branché.
+3. La passerelle reçoit les images (`PUT /api/telephone/{id}/image`, clé du code dans l'en-tête `X-Cle-Vigie`) et branche les détections comme pour n'importe quelle caméra. « Surveillance continue » : les détections tournent dès que le téléphone envoie.
+
+Limite : l'envoi s'arrête si l'application quitte l'avant-plan (pas de service d'arrière-plan).

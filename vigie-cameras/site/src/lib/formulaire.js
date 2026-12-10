@@ -47,15 +47,17 @@ export function appliquerProtocole(fiche, protocoles, code) {
 /** Ce qui part à la passerelle : nombres convertis, et mot de passe « null » (= ne pas y toucher) quand, en modification,
  *  le champ est laissé vide alors qu'un mot de passe est déjà enregistré. */
 export function fichePourEnvoi(fiche, motDePasseDejaEnregistre = false) {
+  // Téléphone : aucune adresse, aucun chemin, aucun identifiant (le code de liaison est créé par la passerelle)
+  const telephone = fiche.protocole === "telephone";
   const port = fiche.port === "" || fiche.port === null || fiche.port === undefined ? null : Number(fiche.port);
   return {
     nom: fiche.nom.trim(), emplacement: (fiche.emplacement || "").trim(), protocole: fiche.protocole,
     // Le fabricant ne sert qu'aux flux RTSP : il n'est pas gardé pour une webcam, un fichier…
     fabricant: ["rtsp", "rtsps"].includes(fiche.protocole) ? (fiche.fabricant || "").trim() : "",
-    hote: (fiche.hote || "").trim(), port, chemin: (fiche.chemin || "").trim(), securise: !!fiche.securise,
-    utilisateur: (fiche.utilisateur || "").trim(),
-    mot_de_passe: fiche.mot_de_passe ? fiche.mot_de_passe : (motDePasseDejaEnregistre ? null : ""),
-    url: (fiche.url || "").trim(), detecter_visages: !!fiche.detecter_visages, detecter_plaques: !!fiche.detecter_plaques,
+    hote: telephone ? "" : (fiche.hote || "").trim(), port: telephone ? null : port, chemin: telephone ? "" : (fiche.chemin || "").trim(), securise: !!fiche.securise && !telephone,
+    utilisateur: telephone ? "" : (fiche.utilisateur || "").trim(),
+    mot_de_passe: telephone ? null : (fiche.mot_de_passe ? fiche.mot_de_passe : (motDePasseDejaEnregistre ? null : "")),
+    url: telephone ? "" : (fiche.url || "").trim(), detecter_visages: !!fiche.detecter_visages, detecter_plaques: !!fiche.detecter_plaques,
     surveillance: !!fiche.surveillance, cadence: Number(fiche.cadence) || 2,
   };
 }
