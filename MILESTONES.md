@@ -453,3 +453,11 @@ concerné.
 - À vérifier le 11/12 après 03:00 : « sauvegarde automatique RÉUSSIE … (processus séparé) », mémoire revenue à son niveau d'avant 03:00,
   et lecture des lignes « [memoire] » de la journée pour trouver la source de la montée.
 - Constat annexe : /api/errors/ingest renvoie 503 à Loois en rafale (registre des erreurs en pause, voulu par le propriétaire).
+
+## 2026-12-10 — Kit d'annonce ShuyahStore
+- Carrousel de 6 visuels 1080×1350 (marketing/shuyahstore/shuyahstore-1..6.png) : lancement, appli reçue par WhatsApp,
+  transparence (signature, autorisations), 10 applis, léger/sans compte, appel à installer.
+- Page d'annonce publiée (artifact privé) : https://claude.ai/artifact/GjvWhWXKSc9njFZrTnexmU — source marketing/shuyahstore/index.html.
+  Liens : APK via https://shuyahstore.store/app/com.shuyah.store (pas d'adresse « dernière version » stable pour l'APK direct),
+  site https://shuyahstore.store, Liluvine https://wa.me/22625658165. Aucun formulaire de prospect.
+- Textes prêts à copier : message WhatsApp, publication Facebook/LinkedIn, statut court.

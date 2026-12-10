@@ -1,0 +1,178 @@
+<title>Lancement ShuyahStore</title>
+<meta name="claude:search" content="Kit d'annonce du lancement de ShuyahStore, le magasin d'applications Android africain. Un carrousel de six visuels à parcourir, les liens vers le site, l'APK et Liluvine sur WhatsApp, et des textes prêts à copier pour WhatsApp, Facebook et les statuts. Page aux couleurs de la marque : bleu nuit, orange et crème.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Sora:wght@700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE  occasion : lancement d'un produit, ton moderne et confiant
+   IDEA   la vitrine du magasin : on feuillette les visuels comme une affiche, puis on prend les liens et les textes
+   PICTURE le carrousel des 6 visuels au format 4:5, grand, avec flèches
+   COLOUR bleu nuit #0a1e3d (sol du haut), crème #f7f4ee, orange #f6a35b / brique #c2410c, vert WhatsApp pour Liluvine
+   TYPE   Sora 800 (titres, comme le site) + Open Sans (texte)
+   LAYOUT ordinateur : titre et liens à gauche, carrousel à droite ; téléphone : titre, carrousel, liens, textes */
+:root{color-scheme:light dark;--nuit:#0a1e3d;--nuit2:#12305c;--orange:#f6a35b;--brique:#c2410c;--wa:#128c4a;
+ --bg:light-dark(#f7f4ee,#0b1424);--ink:light-dark(#0a1e3d,#eef2f8);--doux:light-dark(#4a5870,#a9b6cc);--carte:light-dark(#ffffff,#13213a);--trait:light-dark(#e8e1d4,#24365a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Open Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.haut{background:var(--nuit);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + clamp(28px,4vw,56px));position:relative}
+.haut::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:linear-gradient(90deg,#c2410c,#f6a35b,#2fbf8f,#2f7ff6,#8b5cf6)}
+.grille{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:center}
+.marque{display:flex;align-items:center;gap:12px;font:700 22px Sora,sans-serif}.marque b{color:var(--orange)}
+.marque svg{width:40px;height:40px}
+h1{font:800 clamp(38px,5.2vw,60px)/1.04 Sora,sans-serif;letter-spacing:-.025em;margin-top:28px}
+h1 em{font-style:normal;color:var(--orange)}
+.chapo{font-size:18px;color:#c9d4e6;margin-top:18px;max-width:34em}
+.liens{display:grid;gap:12px;margin-top:28px}
+.lien{display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:16px;text-decoration:none;color:#fff;min-height:64px}
+.lien b{display:block;font:700 18px Sora,sans-serif}.lien small{display:block;font-size:14px;opacity:.85;overflow-wrap:anywhere}
+.lien:focus-visible,.btn:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
+.l1{background:var(--brique)}.l1:hover{background:#a8370a}
+.l2{background:var(--nuit2)}.l2:hover{background:#1a3d72}
+.l3{background:var(--wa)}.l3:hover{background:#0e7a40}
+.ico{flex:none;width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.16);display:grid;place-items:center;font-size:20px}
+.car{position:relative}
+.piste{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:16px;border-radius:22px;scrollbar-width:none}
+.piste::-webkit-scrollbar{display:none}
+.piste figure{flex:0 0 100%;scroll-snap-align:center}
+.piste img{display:block;width:100%;aspect-ratio:4/5;border-radius:22px;box-shadow:0 18px 40px rgba(0,0,0,.35)}
+.nav{display:flex;align-items:center;justify-content:space-between;margin-top:14px;gap:12px}
+.btn{font:700 15px "Open Sans",sans-serif;border:0;border-radius:999px;cursor:pointer;min-height:44px;padding:0 18px}
+.fl{background:rgba(255,255,255,.12);color:#fff;width:44px;padding:0;font-size:20px}.fl:hover{background:rgba(255,255,255,.22)}
+.points{display:flex;gap:8px}.points button{width:10px;height:10px;border-radius:50%;border:0;background:rgba(255,255,255,.3);padding:0;cursor:pointer}
+.points button[aria-current=true]{background:var(--orange);width:26px;border-radius:6px}
+.bloc{max-width:1240px;margin:0 auto}
+h2{font:800 clamp(28px,3.4vw,38px)/1.1 Sora,sans-serif;letter-spacing:-.02em}
+.sous{color:var(--doux);margin-top:8px;max-width:46em}
+.textes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:28px;align-items:start}
+.texte{background:var(--carte);border:1px solid var(--trait);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.texte h3{font:700 18px Sora,sans-serif;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.texte h3 span{font:600 13px "Open Sans",sans-serif;color:var(--doux);white-space:nowrap}
+.texte pre{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.55 "Open Sans",sans-serif;margin:0}
+.copier{background:var(--nuit);color:#fff;align-self:flex-start}.copier:hover{background:var(--nuit2)}
+:root[data-theme=dark] .copier{background:var(--orange);color:var(--nuit)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .copier{background:var(--orange);color:var(--nuit)}}
+.conseils{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:20px}
+.conseil{border-top:3px solid var(--orange);padding-top:12px}.conseil b{font:700 16px Sora,sans-serif;display:block;margin-bottom:4px}
+.pied{border-top:1px solid var(--trait);color:var(--doux);font-size:14px}
+@media(max-width:860px){.grille{grid-template-columns:minmax(0,1fr)}.car{order:2}.texte-haut{display:contents}.titre-haut{order:1}.liens{order:3}.textes,.conseils{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.piste{scroll-behavior:auto}}
+</style>
+
+<header class="band haut">
+ <div class="grille">
+  <div class="texte-haut">
+   <div class="titre-haut">
+    <div class="marque"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#12305c"/><path d="M14 16v-3a6 6 0 0 1 12 0v3" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M9 16h22l-2 15H11z" fill="#f6a35b"/><path d="m15 23 4 4 7-7" fill="none" stroke="#0a1e3d" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Shuyah<b>Store</b></span></div>
+    <h1>Des applis faites ici. <em>Vérifiées</em> pour vous.</h1>
+    <p class="chapo">ShuyahStore, le magasin d'applications Android africain, est disponible. Voici tout ce qu'il faut pour l'annoncer : six visuels, trois liens et des textes prêts à publier.</p>
+   </div>
+   <nav class="liens" aria-label="Liens de l'annonce">
+    <a class="lien l1" href="https://shuyahstore.store/app/com.shuyah.store"><span class="ico">⬇</span><span><b>Télécharger l'APK</b><small>shuyahstore.store/app/com.shuyah.store · toujours la dernière version</small></span></a>
+    <a class="lien l2" href="https://shuyahstore.store"><span class="ico">🌐</span><span><b>Ouvrir ShuyahStore</b><small>shuyahstore.store · le catalogue, sans compte</small></span></a>
+    <a class="lien l3" href="https://wa.me/22625658165?text=Bonjour%20Liluvine%2C%20je%20voudrais%20en%20savoir%20plus%20sur%20ShuyahStore."><span class="ico">💬</span><span><b>Une question ? Liluvine</b><small>WhatsApp +226 25 65 81 65</small></span></a>
+   </nav>
+  </div>
+  <section class="car" aria-label="Carrousel des visuels">
+   <div class="piste" id="piste" tabindex="0"></div>
+   <div class="nav">
+    <button class="btn fl" id="prec" aria-label="Visuel précédent">←</button>
+    <div class="points" id="points"></div>
+    <button class="btn fl" id="suiv" aria-label="Visuel suivant">→</button>
+   </div>
+  </section>
+ </div>
+</header>
+
+<main class="band">
+ <div class="bloc">
+  <h2>Les textes, prêts à publier</h2>
+  <p class="sous">Chaque texte reprend les trois liens. Publiez-le avec les six visuels dans l'ordre, ou avec le premier seul pour un statut.</p>
+  <div class="textes" id="textes"></div>
+  <div class="conseils">
+   <div class="conseil"><b>Facebook, Instagram, LinkedIn</b>Publiez les six visuels en un seul message (format 4:5). Le texte long va en description, les liens à la fin.</div>
+   <div class="conseil"><b>Groupes WhatsApp</b>Envoyez d'abord le visuel 1, puis le message WhatsApp juste après : l'aperçu du lien s'affiche sous le texte.</div>
+   <div class="conseil"><b>Statut WhatsApp</b>Six statuts, un par visuel, le dernier avec le texte court et le lien de téléchargement.</div>
+  </div>
+ </div>
+</main>
+<footer class="band pied"><div class="bloc">ShuyahStore · shuyahstore.store · Android 7.0 ou plus · application de moins d'1 Mo.</div></footer>
+
+<script>
+{
+const visuels = [
+ ["shuyahstore-1.png","Des applis faites ici, vérifiées pour vous : ShuyahStore est disponible"],
+ ["shuyahstore-2.png","Une appli reçue par WhatsApp ? ShuyahStore la vérifie avant installation"],
+ ["shuyahstore-3.png","Signature et autorisations affichées avant de télécharger"],
+ ["shuyahstore-4.png","Déjà dix applications prêtes à installer"],
+ ["shuyahstore-5.png","Léger, simple, sans compte"],
+ ["shuyahstore-6.png","Installez-le aujourd'hui : APK, site et Liluvine"]
+];
+const piste = document.getElementById("piste"), points = document.getElementById("points");
+piste.innerHTML = visuels.map(([src, alt], i) => `<figure><img src="${src}" alt="${alt}" loading="${i ? "lazy" : "eager"}"></figure>`).join("");
+points.innerHTML = visuels.map((_, i) => `<button aria-label="Visuel ${i + 1}"></button>`).join("");
+const cases = [...piste.children], boutons = [...points.children];
+let actuel = 0;
+const aller = (i) => { actuel = Math.max(0, Math.min(cases.length - 1, i)); piste.scrollTo({ left: cases[actuel].offsetLeft - piste.offsetLeft, behavior: "smooth" }); };
+const marquer = () => { const i = Math.round(piste.scrollLeft / Math.max(1, piste.clientWidth + 16)); actuel = i; boutons.forEach((b, k) => b.setAttribute("aria-current", k === i)); };
+piste.addEventListener("scroll", () => requestAnimationFrame(marquer), { passive: true });
+document.getElementById("prec").onclick = () => aller(actuel - 1);
+document.getElementById("suiv").onclick = () => aller(actuel + 1);
+boutons.forEach((b, i) => b.onclick = () => aller(i));
+piste.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") { e.preventDefault(); aller(actuel + 1); } if (e.key === "ArrowLeft") { e.preventDefault(); aller(actuel - 1); } });
+marquer();
+
+const APK = "https://shuyahstore.store/app/com.shuyah.store", SITE = "https://shuyahstore.store", LILU = "https://wa.me/22625658165";
+const textes = [
+ ["WhatsApp", "message de groupe",
+`🚀 *ShuyahStore est disponible !*
+
+Le magasin d'applications Android africain : des applis faites ici, *vérifiées pour vous*.
+
+✅ Chaque appli est signée par son développeur et contrôlée avant publication
+🔍 Ses autorisations sont expliquées en clair, avant le téléchargement
+🛡️ Une appli reçue par WhatsApp ? Vérifiez-la avant de l'installer
+⚡ Moins d'1 Mo · sans compte · mises à jour signalées
+
+📲 Télécharger l'APK : ${APK}
+🌐 Le catalogue : ${SITE}
+
+💬 Une question ? Écrivez à Liluvine : ${LILU}`],
+ ["Facebook · LinkedIn", "publication avec les 6 visuels",
+`Des applis faites ici. Vérifiées pour vous. 🛡️
+
+ShuyahStore, le magasin d'applications Android africain, est ouvert.
+
+Combien de fois avez-vous installé une application reçue dans un groupe WhatsApp, sans savoir d'où elle venait ni si quelqu'un l'avait modifiée en route ? Avec ShuyahStore, c'est fini :
+
+✅ Chaque application est signée par son développeur et contrôlée avant publication.
+🔍 Avant de télécharger, vous voyez sa signature, ses autorisations expliquées en clair et sa taille.
+🛡️ Un fichier reçu ailleurs ? « Vérifier un fichier » vous dit s'il est authentique.
+🔔 Les mises à jour de vos applications vous sont signalées.
+⚡ Moins d'1 Mo, sans créer de compte, verrouillable par empreinte.
+
+Déjà 10 applications à découvrir : paiements, santé, hôtellerie, caisse, réseau, sécurité.
+
+📲 Télécharger l'APK : ${APK}
+🌐 Le catalogue : ${SITE}
+💬 Une question ? Liluvine vous répond sur WhatsApp : ${LILU}
+
+#ShuyahStore #Android #ApplicationsAfricaines #BurkinaFaso #Tech`],
+ ["Statut", "texte court",
+`ShuyahStore est en ligne 🎉
+Des applis faites ici, vérifiées pour vous.
+📲 ${APK}
+💬 Liluvine : ${LILU}`]
+];
+const esc = (t) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+document.getElementById("textes").innerHTML = textes.map(([t, s, corps], i) =>
+ `<article class="texte"><h3>${t}<span>${s}</span></h3><pre id="t${i}">${esc(corps)}</pre><button class="btn copier" data-i="${i}">Copier le texte</button></article>`).join("");
+document.querySelectorAll(".copier").forEach((b) => b.onclick = async () => {
+ const t = textes[b.dataset.i][2];
+ try { await navigator.clipboard.writeText(t); b.textContent = "Copié ✓"; }
+ catch { const r = document.createRange(); r.selectNodeContents(document.getElementById("t" + b.dataset.i)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = "Texte sélectionné : copiez-le"; }
+ setTimeout(() => b.textContent = "Copier le texte", 2500);
+});
+}
+</script>
