@@ -481,3 +481,8 @@ concerné.
 - Vérification « Render fait » (10/12, 08:47) : META_APP_SECRET, META_VERIFY_TOKEN, META_SYSTEM_TOKEN et ANTHROPIC_API_KEY présentes ; webhook ouvert
   (mauvais jeton de vérification → 403, envoi non signé → 401). Jeton système SANS expiration (choix du propriétaire).
   Lot 66 (version 50, PR ShuyahBF/ShuyahStore#66, fe24445) : boutons « Tester La Connexion À Meta » et « Abonner La Page » dans l'administration.
+- Assistant Messenger ShuyahStore OPÉRATIONNEL (10/12, 15:20) : webhook Page de l'app « n8n tuto » repointé vers
+  https://api.shuyahstore.store/api/meta/webhook (champs messages + feed) ; WhatsApp SAWALI inchangé (objet distinct, vérifié).
+  Jeton système regénéré avec pages_manage_engagement → diagnostic 4/4 vert. Clé ANTHROPIC_API_KEY remplacée (l'ancienne → 401).
+  Essai réel : message reçu, brouillon rédigé par l'IA (Haiku 5.5), réponse envoyée depuis l'admin et reçue dans Messenger.
+  Mode : Brouillon. Restent : commentaire d'essai, nom d'utilisateur de Page (m.me), App Review pages_messaging (accès avancé).
