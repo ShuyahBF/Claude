@@ -469,3 +469,6 @@ concerné.
   https://shuyahstore.store/interesse et /en/interested (source par ?src=), bienvenue WhatsApp par Liluvine dans la langue de la personne,
   alerte équipe via INTERESSES_ALERTE_WHATSAPP (à saisir dans Render), section « Personnes intéressées » + pastille dans l'administration, export CSV.
   Page d'annonce et textes : 4e lien « Je suis intéressé(e) » avec ?src=whatsapp / facebook / statut / annonce.
+- Page Facebook ShuyahStore (10/12) : photo de profil 720×720 et couvertures FR/EN 1640×624 (marketing/shuyahstore/facebook/),
+  texte dans la zone visible sur téléphone (≈ 1108 px centraux), rien sous la photo de profil. Variable INTERESSES_ALERTE_WHATSAPP saisie par le propriétaire (2 numéros), déployée 07:29.
+  Facebook : compte publicitaire « Sawali Portfolio » attribué à l'utilisateur système (Gérer les campagnes seulement) ; Page ShuyahStore à créer ; jeton à générer.

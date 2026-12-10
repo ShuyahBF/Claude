@@ -1,0 +1,51 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Sora:wght@700;800&display=swap" rel="stylesheet">
+<style>
+/* Visuels de la Page Facebook ShuyahStore : mêmes couleurs et polices que le carrousel
+   bleu nuit #0a1e3d, orange #f6a35b, brique #c2410c, crème #f7f4ee ; Sora (titres) + Open Sans */
+*{box-sizing:border-box;margin:0}
+body{background:#555;font-family:"Open Sans",sans-serif;padding:20px;display:grid;gap:20px;justify-content:start}
+.nuit{background:radial-gradient(120% 120% at 50% 0%,#163a6e 0%,#0a1e3d 60%);color:#fff;position:relative;overflow:hidden}
+.arc::before{content:"";position:absolute;left:0;right:0;top:0;height:10px;background:linear-gradient(90deg,#c2410c,#f6a35b,#2fbf8f,#2f7ff6,#8b5cf6)}
+
+/* --- PHOTO DE PROFIL 720×720 : affichée en ROND par Facebook → tout tient dans le cercle central --- */
+#profil{width:720px;height:720px;display:grid;place-items:center}
+#profil svg{width:430px;height:430px;filter:drop-shadow(0 24px 40px rgba(0,0,0,.45))}
+
+/* --- COUVERTURE 1640×624 : sur téléphone, Facebook coupe les côtés (≈ 1100 px centraux visibles) ;
+       sur ordinateur, la photo de profil recouvre le coin en bas à gauche → texte au centre, décor sur les bords --- */
+#couverture{width:1640px;height:624px}
+.centre{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:1000px;text-align:center}
+.centre h1{font:800 84px/1.02 Sora,sans-serif;letter-spacing:-.025em}
+.centre h1 span{color:#f6a35b}
+.centre p{font-size:30px;color:#c9d4e6;margin-top:22px}
+.puces{display:flex;justify-content:center;gap:14px;margin-top:30px;flex-wrap:wrap}
+.puces span{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:10px 22px;font:600 24px "Open Sans"}
+.marque{display:inline-flex;align-items:center;gap:14px;font:700 34px Sora;margin-bottom:26px}
+.marque b{color:#f6a35b}.marque img{width:56px;height:56px}
+/* Icônes des applications du catalogue, en colonnes inclinées sur les deux bords */
+.bord{position:absolute;top:-40px;display:grid;grid-template-columns:repeat(2,110px);gap:26px;transform:rotate(-12deg);opacity:.9}
+.bord img{width:110px;height:110px;border-radius:26px;box-shadow:0 12px 26px rgba(0,0,0,.4)}
+.gauche{left:-40px}.droite{right:-30px}
+</style></head><body>
+
+<div id="profil" class="nuit">
+ <!-- Le sac ShuyahStore (orange) avec sa coche : la même icône que l'application -->
+ <svg viewBox="30 30 48 50" aria-label="ShuyahStore">
+  <path d="M34,46h40l-4,32h-32z" fill="#f6a35b"/>
+  <path d="M44,46v-5a10,10 0,0 1,20 0v5" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M45,62l6.5,6.5l12,-12" fill="none" stroke="#0a1e3d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+ </svg>
+</div>
+
+<div id="couverture" class="nuit arc">
+ <div class="bord gauche"><img src="ico2.png"><img src="ico1.svg"><img src="ico4.png"><img src="ico5.png"><img src="ico6.png"><img src="ico9.svg"></div>
+ <div class="bord droite"><img src="ico7.png"><img src="ico8.png"><img src="ico10.svg"><img src="ico2.png"><img src="ico9.svg"><img src="ico5.png"></div>
+ <div class="centre">
+  <div class="marque"><img src="ico3.svg" alt=""><span>Shuyah<b>Store</b></span></div>
+  <h1>Des applis faites ici.<br><span>Vérifiées</span> pour vous.</h1>
+  <p>Le magasin d'applications Android africain · shuyahstore.store</p>
+  <div class="puces"><span>🛡️ Signature vérifiée</span><span>⚡ Moins d'1 Mo</span><span>🔓 Sans compte</span></div>
+ </div>
+</div>
+</body></html>
