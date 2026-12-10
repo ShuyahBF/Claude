@@ -478,3 +478,6 @@ concerné.
   Constat : ANTHROPIC_API_KEY ABSENTE de shuyahstore-api (réponses de repli fixes tant qu'elle manque ; la lecture des CNIB passe aussi en revue humaine).
   Facebook : Page ShuyahStore 1583559888164092 créée (Alphasofti), utilisateur système avec Contenu/Communauté/Messages/Publicités/Statistiques ;
   jeton bloqué « Aucune autorisation disponible » → donner à l'utilisateur système un rôle sur l'application Meta + produits Messenger/Webhooks/API Marketing.
+- Vérification « Render fait » (10/12, 08:47) : META_APP_SECRET, META_VERIFY_TOKEN, META_SYSTEM_TOKEN et ANTHROPIC_API_KEY présentes ; webhook ouvert
+  (mauvais jeton de vérification → 403, envoi non signé → 401). Jeton système SANS expiration (choix du propriétaire).
+  Lot 66 (version 50, PR ShuyahBF/ShuyahStore#66, fe24445) : boutons « Tester La Connexion À Meta » et « Abonner La Page » dans l'administration.
