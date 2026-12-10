@@ -19,6 +19,10 @@ body{background:var(--bg);color:var(--ink);font:16px/1.55 "Open Sans",system-ui,
 .haut{background:var(--nuit);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + clamp(28px,4vw,56px));position:relative}
 .haut::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:linear-gradient(90deg,#c2410c,#f6a35b,#2fbf8f,#2f7ff6,#8b5cf6)}
 .grille{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:center}
+.entete{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.langues{display:flex;background:rgba(255,255,255,.1);border-radius:999px;padding:4px}
+.langues button{border:0;background:none;color:#c9d4e6;font:700 14px "Open Sans",sans-serif;min-height:36px;padding:0 14px;border-radius:999px;cursor:pointer}
+.langues button[aria-pressed=true]{background:var(--orange);color:var(--nuit)}
 .marque{display:flex;align-items:center;gap:12px;font:700 22px Sora,sans-serif}.marque b{color:var(--orange)}
 .marque svg{width:40px;height:40px}
 h1{font:800 clamp(38px,5.2vw,60px)/1.04 Sora,sans-serif;letter-spacing:-.025em;margin-top:28px}
@@ -64,14 +68,14 @@ h2{font:800 clamp(28px,3.4vw,38px)/1.1 Sora,sans-serif;letter-spacing:-.02em}
  <div class="grille">
   <div class="texte-haut">
    <div class="titre-haut">
-    <div class="marque"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#12305c"/><path d="M14 16v-3a6 6 0 0 1 12 0v3" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M9 16h22l-2 15H11z" fill="#f6a35b"/><path d="m15 23 4 4 7-7" fill="none" stroke="#0a1e3d" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Shuyah<b>Store</b></span></div>
-    <h1>Des applis faites ici. <em>Vérifiées</em> pour vous.</h1>
-    <p class="chapo">ShuyahStore, le magasin d'applications Android africain, est disponible. Voici tout ce qu'il faut pour l'annoncer : six visuels, trois liens et des textes prêts à publier.</p>
+    <div class="entete"><div class="marque"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#12305c"/><path d="M14 16v-3a6 6 0 0 1 12 0v3" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M9 16h22l-2 15H11z" fill="#f6a35b"/><path d="m15 23 4 4 7-7" fill="none" stroke="#0a1e3d" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Shuyah<b>Store</b></span></div><div class="langues" role="group" aria-label="Langue / Language"><button data-l="fr">FR</button><button data-l="en">EN</button></div></div>
+    <h1 data-t="h1">Des applis faites ici. <em>Vérifiées</em> pour vous.</h1>
+    <p class="chapo" data-t="chapo">ShuyahStore, le magasin d'applications Android africain, est disponible. Voici tout ce qu'il faut pour l'annoncer : six visuels, trois liens et des textes prêts à publier.</p>
    </div>
    <nav class="liens" aria-label="Liens de l'annonce">
-    <a class="lien l1" href="https://shuyahstore.store/app/com.shuyah.store"><span class="ico">⬇</span><span><b>Télécharger l'APK</b><small>shuyahstore.store/app/com.shuyah.store · toujours la dernière version</small></span></a>
-    <a class="lien l2" href="https://shuyahstore.store"><span class="ico">🌐</span><span><b>Ouvrir ShuyahStore</b><small>shuyahstore.store · le catalogue, sans compte</small></span></a>
-    <a class="lien l3" href="https://wa.me/22625658165?text=Bonjour%20Liluvine%2C%20je%20voudrais%20en%20savoir%20plus%20sur%20ShuyahStore."><span class="ico">💬</span><span><b>Une question ? Liluvine</b><small>WhatsApp +226 25 65 81 65</small></span></a>
+    <a class="lien l1" href="https://shuyahstore.store/app/com.shuyah.store"><span class="ico">⬇</span><span><b data-t="apk">Télécharger l'APK</b><small data-t="apk2">shuyahstore.store/app/com.shuyah.store · toujours la dernière version</small></span></a>
+    <a class="lien l2" href="https://shuyahstore.store"><span class="ico">🌐</span><span><b data-t="site">Ouvrir ShuyahStore</b><small data-t="site2">shuyahstore.store · le catalogue, sans compte</small></span></a>
+    <a class="lien l3" id="lienLilu" href="https://wa.me/22625658165?text=Bonjour%20Liluvine%2C%20je%20voudrais%20en%20savoir%20plus%20sur%20ShuyahStore."><span class="ico">💬</span><span><b data-t="lilu">Une question ? Liluvine</b><small>WhatsApp +226 25 65 81 65</small></span></a>
    </nav>
   </div>
   <section class="car" aria-label="Carrousel des visuels">
@@ -87,45 +91,49 @@ h2{font:800 clamp(28px,3.4vw,38px)/1.1 Sora,sans-serif;letter-spacing:-.02em}
 
 <main class="band">
  <div class="bloc">
-  <h2>Les textes, prêts à publier</h2>
-  <p class="sous">Chaque texte reprend les trois liens. Publiez-le avec les six visuels dans l'ordre, ou avec le premier seul pour un statut.</p>
+  <h2 data-t="h2">Les textes, prêts à publier</h2>
+  <p class="sous" data-t="sous">Chaque texte reprend les trois liens. Publiez-le avec les six visuels dans l'ordre, ou avec le premier seul pour un statut.</p>
   <div class="textes" id="textes"></div>
   <div class="conseils">
-   <div class="conseil"><b>Facebook, Instagram, LinkedIn</b>Publiez les six visuels en un seul message (format 4:5). Le texte long va en description, les liens à la fin.</div>
-   <div class="conseil"><b>Groupes WhatsApp</b>Envoyez d'abord le visuel 1, puis le message WhatsApp juste après : l'aperçu du lien s'affiche sous le texte.</div>
-   <div class="conseil"><b>Statut WhatsApp</b>Six statuts, un par visuel, le dernier avec le texte court et le lien de téléchargement.</div>
+   <div class="conseil" data-t="c1"><b>Facebook, Instagram, LinkedIn</b>Publiez les six visuels en un seul message (format 4:5). Le texte long va en description, les liens à la fin.</div>
+   <div class="conseil" data-t="c2"><b>Groupes WhatsApp</b>Envoyez d'abord le visuel 1, puis le message WhatsApp juste après : l'aperçu du lien s'affiche sous le texte.</div>
+   <div class="conseil" data-t="c3"><b>Statut WhatsApp</b>Six statuts, un par visuel, le dernier avec le texte court et le lien de téléchargement.</div>
   </div>
  </div>
 </main>
-<footer class="band pied"><div class="bloc">ShuyahStore · shuyahstore.store · Android 7.0 ou plus · application de moins d'1 Mo.</div></footer>
+<footer class="band pied"><div class="bloc" data-t="pied">ShuyahStore · shuyahstore.store · Android 7.0 ou plus · application de moins d'1 Mo.</div></footer>
 
 <script>
 {
-const visuels = [
- ["shuyahstore-1.png","Des applis faites ici, vérifiées pour vous : ShuyahStore est disponible"],
- ["shuyahstore-2.png","Une appli reçue par WhatsApp ? ShuyahStore la vérifie avant installation"],
- ["shuyahstore-3.png","Signature et autorisations affichées avant de télécharger"],
- ["shuyahstore-4.png","Déjà dix applications prêtes à installer"],
- ["shuyahstore-5.png","Léger, simple, sans compte"],
- ["shuyahstore-6.png","Installez-le aujourd'hui : APK, site et Liluvine"]
-];
-const piste = document.getElementById("piste"), points = document.getElementById("points");
-piste.innerHTML = visuels.map(([src, alt], i) => `<figure><img src="${src}" alt="${alt}" loading="${i ? "lazy" : "eager"}"></figure>`).join("");
-points.innerHTML = visuels.map((_, i) => `<button aria-label="Visuel ${i + 1}"></button>`).join("");
-const cases = [...piste.children], boutons = [...points.children];
-let actuel = 0;
-const aller = (i) => { actuel = Math.max(0, Math.min(cases.length - 1, i)); piste.scrollTo({ left: cases[actuel].offsetLeft - piste.offsetLeft, behavior: "smooth" }); };
-const marquer = () => { const i = Math.round(piste.scrollLeft / Math.max(1, piste.clientWidth + 16)); actuel = i; boutons.forEach((b, k) => b.setAttribute("aria-current", k === i)); };
-piste.addEventListener("scroll", () => requestAnimationFrame(marquer), { passive: true });
-document.getElementById("prec").onclick = () => aller(actuel - 1);
-document.getElementById("suiv").onclick = () => aller(actuel + 1);
-boutons.forEach((b, i) => b.onclick = () => aller(i));
-piste.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") { e.preventDefault(); aller(actuel + 1); } if (e.key === "ArrowLeft") { e.preventDefault(); aller(actuel - 1); } });
-marquer();
-
+// ===== Liens communs aux deux langues =====
 const APK = "https://shuyahstore.store/app/com.shuyah.store", SITE = "https://shuyahstore.store", LILU = "https://wa.me/22625658165";
-const textes = [
- ["WhatsApp", "message de groupe",
+
+// ===== Tous les textes de la page, en français et en anglais =====
+const L = {
+ fr: {
+  h1: "Des applis faites ici. <em>Vérifiées</em> pour vous.",
+  chapo: "ShuyahStore, le magasin d'applications Android africain, est disponible. Voici tout ce qu'il faut pour l'annoncer : six visuels, trois liens et des textes prêts à publier.",
+  apk: "Télécharger l'APK", apk2: "shuyahstore.store/app/com.shuyah.store · toujours la dernière version",
+  site: "Ouvrir ShuyahStore", site2: "shuyahstore.store · le catalogue, sans compte",
+  lilu: "Une question ? Liluvine",
+  liluMsg: "Bonjour Liluvine, je voudrais en savoir plus sur ShuyahStore.",
+  h2: "Les textes, prêts à publier",
+  sous: "Chaque texte reprend les trois liens. Publiez-le avec les six visuels dans l'ordre, ou avec le premier seul pour un statut.",
+  c1: "<b>Facebook, Instagram, LinkedIn</b>Publiez les six visuels en un seul message (format 4:5). Le texte long va en description, les liens à la fin.",
+  c2: "<b>Groupes WhatsApp</b>Envoyez d'abord le visuel 1, puis le message WhatsApp juste après : l'aperçu du lien s'affiche sous le texte.",
+  c3: "<b>Statut WhatsApp</b>Six statuts, un par visuel, le dernier avec le texte court et le lien de téléchargement.",
+  pied: "ShuyahStore · shuyahstore.store · Android 7.0 ou plus · application de moins d'1 Mo.",
+  copier: "Copier le texte", copie: "Copié ✓", selection: "Texte sélectionné : copiez-le",
+  prec: "Visuel précédent", suiv: "Visuel suivant", visuel: "Visuel",
+  img: "shuyahstore-", alts: [
+   "Des applis faites ici, vérifiées pour vous : ShuyahStore est disponible",
+   "Une appli reçue par WhatsApp ? ShuyahStore la vérifie avant installation",
+   "Signature et autorisations affichées avant de télécharger",
+   "Déjà dix applications prêtes à installer",
+   "Léger, simple, sans compte",
+   "Installez-le aujourd'hui : APK, site et Liluvine"],
+  textes: [
+   ["WhatsApp", "message de groupe",
 `🚀 *ShuyahStore est disponible !*
 
 Le magasin d'applications Android africain : des applis faites ici, *vérifiées pour vous*.
@@ -139,7 +147,7 @@ Le magasin d'applications Android africain : des applis faites ici, *vérifiées
 🌐 Le catalogue : ${SITE}
 
 💬 Une question ? Écrivez à Liluvine : ${LILU}`],
- ["Facebook · LinkedIn", "publication avec les 6 visuels",
+   ["Facebook · LinkedIn", "publication avec les 6 visuels",
 `Des applis faites ici. Vérifiées pour vous. 🛡️
 
 ShuyahStore, le magasin d'applications Android africain, est ouvert.
@@ -159,20 +167,121 @@ Déjà 10 applications à découvrir : paiements, santé, hôtellerie, caisse, r
 💬 Une question ? Liluvine vous répond sur WhatsApp : ${LILU}
 
 #ShuyahStore #Android #ApplicationsAfricaines #BurkinaFaso #Tech`],
- ["Statut", "texte court",
+   ["Statut", "texte court",
 `ShuyahStore est en ligne 🎉
 Des applis faites ici, vérifiées pour vous.
 📲 ${APK}
-💬 Liluvine : ${LILU}`]
-];
+💬 Liluvine : ${LILU}`]]
+ },
+ en: {
+  h1: "Apps made here. <em>Verified</em> for you.",
+  chapo: "ShuyahStore, the African Android app store, is now available. Everything you need to announce it: six visuals, three links and ready-to-post copy.",
+  apk: "Download the APK", apk2: "shuyahstore.store/app/com.shuyah.store · always the latest version",
+  site: "Open ShuyahStore", site2: "shuyahstore.store · the catalogue, no account needed",
+  lilu: "Questions? Liluvine",
+  liluMsg: "Hello Liluvine, I would like to know more about ShuyahStore.",
+  h2: "Ready-to-post copy",
+  sous: "Every text includes the three links. Post it with the six visuals in order, or with the first one alone for a status.",
+  c1: "<b>Facebook, Instagram, LinkedIn</b>Post all six visuals in a single post (4:5 format). The long text goes in the caption, links at the end.",
+  c2: "<b>WhatsApp groups</b>Send visual 1 first, then the WhatsApp message right after: the link preview shows under the text.",
+  c3: "<b>WhatsApp status</b>Six statuses, one per visual, the last one with the short text and the download link.",
+  pied: "ShuyahStore · shuyahstore.store · Android 7.0 or later · app under 1 MB.",
+  copier: "Copy text", copie: "Copied ✓", selection: "Text selected: copy it",
+  prec: "Previous visual", suiv: "Next visual", visuel: "Visual",
+  img: "en/shuyahstore-en-", alts: [
+   "Apps made here, verified for you: ShuyahStore is available",
+   "Got an app on WhatsApp? ShuyahStore checks it before you install",
+   "Signature and permissions shown before you download",
+   "Already ten apps ready to install",
+   "Light, simple, no account",
+   "Install it today: APK, website and Liluvine"],
+  textes: [
+   ["WhatsApp", "group message",
+`🚀 *ShuyahStore is live!*
+
+The African Android app store: apps made here, *verified for you*.
+
+✅ Every app is signed by its developer and checked before it goes live
+🔍 Its permissions are explained in plain words, before you download
+🛡️ Got an app on WhatsApp? Verify it before installing
+⚡ Under 1 MB · no account · update alerts
+
+📲 Download the APK: ${APK}
+🌐 Browse the catalogue: ${SITE}
+
+💬 Questions? Message Liluvine: ${LILU}`],
+   ["Facebook · LinkedIn", "post with the 6 visuals",
+`Apps made here. Verified for you. 🛡️
+
+ShuyahStore, the African Android app store, is open.
+
+How many times have you installed an app shared in a WhatsApp group, with no idea where it came from or whether someone tampered with it along the way? With ShuyahStore, that's over:
+
+✅ Every app is signed by its developer and checked before it goes live.
+🔍 Before downloading, you see its signature, its permissions in plain words and its size.
+🛡️ Got a file from somewhere else? “Verify a file” tells you if it's genuine.
+🔔 You're told when your apps have updates.
+⚡ Under 1 MB, no account needed, lockable with your fingerprint.
+
+10 apps to discover already: payments, health, hospitality, point of sale, network, security.
+
+📲 Download the APK: ${APK}
+🌐 Browse the catalogue: ${SITE}
+💬 Questions? Liluvine answers on WhatsApp: ${LILU}
+
+#ShuyahStore #Android #AfricanApps #BurkinaFaso #Tech`],
+   ["Status", "short text",
+`ShuyahStore is live 🎉
+Apps made here, verified for you.
+📲 ${APK}
+💬 Liluvine: ${LILU}`]]
+ }
+};
+
+const piste = document.getElementById("piste"), points = document.getElementById("points");
+let actuel = 0, langue = "fr";
+
+// ===== Carrousel : aller à un visuel, et marquer le point actif pendant le défilement =====
+const aller = (i) => { const c = piste.children; actuel = Math.max(0, Math.min(c.length - 1, i)); piste.scrollTo({ left: c[actuel].offsetLeft - piste.offsetLeft, behavior: "smooth" }); };
+const marquer = () => { const i = Math.round(piste.scrollLeft / Math.max(1, piste.clientWidth + 16)); actuel = i; [...points.children].forEach((b, k) => b.setAttribute("aria-current", k === i)); };
+piste.addEventListener("scroll", () => requestAnimationFrame(marquer), { passive: true });
+document.getElementById("prec").onclick = () => aller(actuel - 1);
+document.getElementById("suiv").onclick = () => aller(actuel + 1);
+piste.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") { e.preventDefault(); aller(actuel + 1); } if (e.key === "ArrowLeft") { e.preventDefault(); aller(actuel - 1); } });
+
 const esc = (t) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-document.getElementById("textes").innerHTML = textes.map(([t, s, corps], i) =>
- `<article class="texte"><h3>${t}<span>${s}</span></h3><pre id="t${i}">${esc(corps)}</pre><button class="btn copier" data-i="${i}">Copier le texte</button></article>`).join("");
-document.querySelectorAll(".copier").forEach((b) => b.onclick = async () => {
- const t = textes[b.dataset.i][2];
- try { await navigator.clipboard.writeText(t); b.textContent = "Copié ✓"; }
- catch { const r = document.createRange(); r.selectNodeContents(document.getElementById("t" + b.dataset.i)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = "Texte sélectionné : copiez-le"; }
- setTimeout(() => b.textContent = "Copier le texte", 2500);
-});
+
+// ===== Affiche toute la page dans la langue choisie =====
+function appliquer(l) {
+ langue = l; const T = L[l];
+ document.documentElement.lang = l;
+ document.querySelectorAll("[data-t]").forEach((el) => { el.innerHTML = T[el.dataset.t]; });
+ document.querySelectorAll(".langues button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.l === l));
+ document.getElementById("lienLilu").href = LILU + "?text=" + encodeURIComponent(T.liluMsg);
+ document.getElementById("prec").setAttribute("aria-label", T.prec);
+ document.getElementById("suiv").setAttribute("aria-label", T.suiv);
+ // Visuels du carrousel dans la bonne langue (on garde la position actuelle)
+ const garde = actuel;
+ piste.innerHTML = T.alts.map((alt, i) => `<figure><img src="${T.img}${i + 1}.png" alt="${esc(alt)}" loading="${i ? "lazy" : "eager"}"></figure>`).join("");
+ points.innerHTML = T.alts.map((_, i) => `<button aria-label="${T.visuel} ${i + 1}"></button>`).join("");
+ [...points.children].forEach((b, i) => b.onclick = () => aller(i));
+ piste.scrollLeft = garde * (piste.clientWidth + 16); marquer();
+ // Textes à copier
+ document.getElementById("textes").innerHTML = T.textes.map(([t, s, corps], i) =>
+  `<article class="texte"><h3>${t}<span>${s}</span></h3><pre id="t${i}">${esc(corps)}</pre><button class="btn copier" data-i="${i}">${T.copier}</button></article>`).join("");
+ document.querySelectorAll(".copier").forEach((b) => b.onclick = async () => {
+  const txt = L[langue].textes[b.dataset.i][2];
+  try { await navigator.clipboard.writeText(txt); b.textContent = L[langue].copie; }
+  catch { const r = document.createRange(); r.selectNodeContents(document.getElementById("t" + b.dataset.i)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = L[langue].selection; }
+  setTimeout(() => b.textContent = L[langue].copier, 2500);
+ });
+ try { localStorage.setItem("langue", l); } catch {}
+}
+
+document.querySelectorAll(".langues button").forEach((b) => b.onclick = () => appliquer(b.dataset.l));
+// Langue de départ : celle choisie la dernière fois, sinon celle du navigateur
+let depart = "fr";
+try { depart = localStorage.getItem("langue") || ((navigator.language || "fr").startsWith("fr") ? "fr" : "en"); } catch {}
+appliquer(depart === "en" ? "en" : "fr");
 }
 </script>

@@ -461,3 +461,7 @@ concerné.
   Liens : APK via https://shuyahstore.store/app/com.shuyah.store (pas d'adresse « dernière version » stable pour l'APK direct),
   site https://shuyahstore.store, Liluvine https://wa.me/22625658165. Aucun formulaire de prospect.
 - Textes prêts à copier : message WhatsApp, publication Facebook/LinkedIn, statut court.
+- Version anglaise (10/12) : carrousel marketing/shuyahstore/en/shuyahstore-en-1..6.png ; page devenue bilingue (sélecteur FR/EN :
+  visuels, libellés, textes à copier, message pré-rempli pour Liluvine). Les captures d'écran du téléphone restent en français (l'appli l'est).
+- En attente de décision : formulaire « personnes intéressées » hors Facebook (sur shuyahstore.store, dépôt ShuyahBF/ShuyahStore)
+  et gestion du compte publicitaire Facebook (connecteur ou jeton d'utilisateur système Meta).
