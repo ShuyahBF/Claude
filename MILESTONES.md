@@ -472,3 +472,9 @@ concerné.
 - Page Facebook ShuyahStore (10/12) : photo de profil 720×720 et couvertures FR/EN 1640×624 (marketing/shuyahstore/facebook/),
   texte dans la zone visible sur téléphone (≈ 1108 px centraux), rien sous la photo de profil. Variable INTERESSES_ALERTE_WHATSAPP saisie par le propriétaire (2 numéros), déployée 07:29.
   Facebook : compte publicitaire « Sawali Portfolio » attribué à l'utilisateur système (Gérer les campagnes seulement) ; Page ShuyahStore à créer ; jeton à générer.
+- Assistant de la Page Facebook LIVRÉ (10/12, ShuyahStore version 49, lot 65, PR ShuyahBF/ShuyahStore#65, commit 5ac3deb) : webhook signé
+  /api/meta/webhook (fermé, 503, tant que META_APP_SECRET / META_VERIFY_TOKEN ne sont pas saisis), IA sur fiche fixe, modes Arrêt/Brouillon/Auto
+  (défaut Brouillon), spam masqué, alerte WhatsApp si un humain doit répondre, section d'administration + pastille.
+  Constat : ANTHROPIC_API_KEY ABSENTE de shuyahstore-api (réponses de repli fixes tant qu'elle manque ; la lecture des CNIB passe aussi en revue humaine).
+  Facebook : Page ShuyahStore 1583559888164092 créée (Alphasofti), utilisateur système avec Contenu/Communauté/Messages/Publicités/Statistiques ;
+  jeton bloqué « Aucune autorisation disponible » → donner à l'utilisateur système un rôle sur l'application Meta + produits Messenger/Webhooks/API Marketing.
