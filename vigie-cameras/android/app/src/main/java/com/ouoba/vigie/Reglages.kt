@@ -16,6 +16,19 @@ object Reglages {
     // Nom du fichier de réglages et nom de la valeur gardée
     private const val FICHIER = "vigie_reglages"
     private const val CLE_ADRESSE = "adresse_passerelle"
+    private const val CLE_CODE_LIAISON = "code_liaison"
+
+    /** Rend le CODE DE LIAISON du mode caméra enregistré (secret, gardé dans les préférences privées de l'application), ou « » s'il n'y en a pas. */
+    fun codeLiaison(contexte: Context): String =
+        contexte.getSharedPreferences(FICHIER, Context.MODE_PRIVATE).getString(CLE_CODE_LIAISON, null).orEmpty()
+
+    /** Enregistre le code de liaison (déjà contrôlé). */
+    fun enregistrerCodeLiaison(contexte: Context, code: String) {
+        contexte.getSharedPreferences(FICHIER, Context.MODE_PRIVATE)
+            .edit()
+            .putString(CLE_CODE_LIAISON, code)
+            .apply()
+    }
 
     /** Rend l'adresse enregistrée (ex. « http://192.168.1.20:8000 »), ou null si aucune adresse n'a encore été enregistrée. */
     fun adresse(contexte: Context): String? =

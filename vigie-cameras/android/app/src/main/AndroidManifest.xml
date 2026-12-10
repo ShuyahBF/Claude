@@ -5,10 +5,13 @@
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Seules autorisations : accéder au réseau (afficher le site de la passerelle) et savoir si le réseau est disponible.
-         Aucune autorisation sensible (ni caméra, ni position, ni fichiers). -->
+    <!-- Autorisations : accéder au réseau (afficher le site, envoyer les images) et savoir si le réseau est disponible.
+         CAMERA : seulement pour le « mode caméra » ; elle est demandée à l'utilisateur au moment de l'ouvrir (jamais avant). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- required="false" : l'application reste installable sur un appareil sans caméra (le site s'affiche quand même) -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!--
       usesCleartextTraffic + networkSecurityConfig : autorise les adresses « http:// » (sans chiffrement).
@@ -46,6 +49,15 @@
             android:name=".AdresseActivity"
             android:exported="false"
             android:label="@string/titre_adresse"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Écran « mode caméra » : le téléphone filme et envoie les images à la passerelle.
+             configChanges : la rotation du téléphone ne recrée pas l'écran (l'envoi en cours continue sans coupure). -->
+        <activity
+            android:name=".CameraActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+            android:exported="false"
+            android:label="@string/titre_camera"
             android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>
