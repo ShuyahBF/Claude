@@ -34,6 +34,7 @@ h1 em{font-style:normal;color:var(--orange)}
 .lien:focus-visible,.btn:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
 .l1{background:var(--brique)}.l1:hover{background:#a8370a}
 .l2{background:var(--nuit2)}.l2:hover{background:#1a3d72}
+.l4{background:#0f7a55}.l4:hover{background:#0b6646}
 .l3{background:var(--wa)}.l3:hover{background:#0e7a40}
 .ico{flex:none;width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.16);display:grid;place-items:center;font-size:20px}
 .car{position:relative}
@@ -75,7 +76,8 @@ h2{font:800 clamp(28px,3.4vw,38px)/1.1 Sora,sans-serif;letter-spacing:-.02em}
    <nav class="liens" aria-label="Liens de l'annonce">
     <a class="lien l1" href="https://shuyahstore.store/app/com.shuyah.store"><span class="ico">⬇</span><span><b data-t="apk">Télécharger l'APK</b><small data-t="apk2">shuyahstore.store/app/com.shuyah.store · toujours la dernière version</small></span></a>
     <a class="lien l2" href="https://shuyahstore.store"><span class="ico">🌐</span><span><b data-t="site">Ouvrir ShuyahStore</b><small data-t="site2">shuyahstore.store · le catalogue, sans compte</small></span></a>
-    <a class="lien l3" id="lienLilu" href="https://wa.me/22625658165?text=Bonjour%20Liluvine%2C%20je%20voudrais%20en%20savoir%20plus%20sur%20ShuyahStore."><span class="ico">💬</span><span><b data-t="lilu">Une question ? Liluvine</b><small>WhatsApp +226 25 65 81 65</small></span></a>
+    <a class="lien l4" id="lienForm" href="https://shuyahstore.store/interesse?src=annonce"><span class="ico">✍️</span><span><b data-t="form">Je suis intéressé(e)</b><small data-t="form2">Le formulaire du site · Liluvine vous recontacte</small></span></a>
+   <a class="lien l3" id="lienLilu" href="https://wa.me/22625658165?text=Bonjour%20Liluvine%2C%20je%20voudrais%20en%20savoir%20plus%20sur%20ShuyahStore."><span class="ico">💬</span><span><b data-t="lilu">Une question ? Liluvine</b><small>WhatsApp +226 25 65 81 65</small></span></a>
    </nav>
   </div>
   <section class="car" aria-label="Carrousel des visuels">
@@ -92,7 +94,7 @@ h2{font:800 clamp(28px,3.4vw,38px)/1.1 Sora,sans-serif;letter-spacing:-.02em}
 <main class="band">
  <div class="bloc">
   <h2 data-t="h2">Les textes, prêts à publier</h2>
-  <p class="sous" data-t="sous">Chaque texte reprend les trois liens. Publiez-le avec les six visuels dans l'ordre, ou avec le premier seul pour un statut.</p>
+  <p class="sous" data-t="sous">Chaque texte reprend les quatre liens, dont le formulaire (sa source dit d'où vient la personne). Publiez-le avec les six visuels dans l'ordre, ou avec le premier seul pour un statut.</p>
   <div class="textes" id="textes"></div>
   <div class="conseils">
    <div class="conseil" data-t="c1"><b>Facebook, Instagram, LinkedIn</b>Publiez les six visuels en un seul message (format 4:5). Le texte long va en description, les liens à la fin.</div>
@@ -107,6 +109,8 @@ h2{font:800 clamp(28px,3.4vw,38px)/1.1 Sora,sans-serif;letter-spacing:-.02em}
 {
 // ===== Liens communs aux deux langues =====
 const APK = "https://shuyahstore.store/app/com.shuyah.store", SITE = "https://shuyahstore.store", LILU = "https://wa.me/22625658165";
+// Formulaire « personnes intéressées » (sur le site, pas sur Facebook) ; ?src= indique le canal d'où vient la personne
+const FORM_FR = "https://shuyahstore.store/interesse", FORM_EN = "https://shuyahstore.store/en/interested";
 
 // ===== Tous les textes de la page, en français et en anglais =====
 const L = {
@@ -116,9 +120,10 @@ const L = {
   apk: "Télécharger l'APK", apk2: "shuyahstore.store/app/com.shuyah.store · toujours la dernière version",
   site: "Ouvrir ShuyahStore", site2: "shuyahstore.store · le catalogue, sans compte",
   lilu: "Une question ? Liluvine",
+  form: "Je suis intéressé(e)", form2: "Le formulaire du site · Liluvine vous recontacte", formUrl: FORM_FR,
   liluMsg: "Bonjour Liluvine, je voudrais en savoir plus sur ShuyahStore.",
   h2: "Les textes, prêts à publier",
-  sous: "Chaque texte reprend les trois liens. Publiez-le avec les six visuels dans l'ordre, ou avec le premier seul pour un statut.",
+  sous: "Chaque texte reprend les quatre liens, dont le formulaire (sa source dit d'où vient la personne). Publiez-le avec les six visuels dans l'ordre, ou avec le premier seul pour un statut.",
   c1: "<b>Facebook, Instagram, LinkedIn</b>Publiez les six visuels en un seul message (format 4:5). Le texte long va en description, les liens à la fin.",
   c2: "<b>Groupes WhatsApp</b>Envoyez d'abord le visuel 1, puis le message WhatsApp juste après : l'aperçu du lien s'affiche sous le texte.",
   c3: "<b>Statut WhatsApp</b>Six statuts, un par visuel, le dernier avec le texte court et le lien de téléchargement.",
@@ -145,6 +150,7 @@ Le magasin d'applications Android africain : des applis faites ici, *vérifiées
 
 📲 Télécharger l'APK : ${APK}
 🌐 Le catalogue : ${SITE}
+✍️ Je suis intéressé(e) : ${FORM_FR}?src=whatsapp
 
 💬 Une question ? Écrivez à Liluvine : ${LILU}`],
    ["Facebook · LinkedIn", "publication avec les 6 visuels",
@@ -164,6 +170,7 @@ Déjà 10 applications à découvrir : paiements, santé, hôtellerie, caisse, r
 
 📲 Télécharger l'APK : ${APK}
 🌐 Le catalogue : ${SITE}
+✍️ Je suis intéressé(e) : ${FORM_FR}?src=facebook
 💬 Une question ? Liluvine vous répond sur WhatsApp : ${LILU}
 
 #ShuyahStore #Android #ApplicationsAfricaines #BurkinaFaso #Tech`],
@@ -171,6 +178,7 @@ Déjà 10 applications à découvrir : paiements, santé, hôtellerie, caisse, r
 `ShuyahStore est en ligne 🎉
 Des applis faites ici, vérifiées pour vous.
 📲 ${APK}
+✍️ ${FORM_FR}?src=statut
 💬 Liluvine : ${LILU}`]]
  },
  en: {
@@ -179,9 +187,10 @@ Des applis faites ici, vérifiées pour vous.
   apk: "Download the APK", apk2: "shuyahstore.store/app/com.shuyah.store · always the latest version",
   site: "Open ShuyahStore", site2: "shuyahstore.store · the catalogue, no account needed",
   lilu: "Questions? Liluvine",
+  form: "I'm interested", form2: "The website form · Liluvine gets back to you", formUrl: FORM_EN,
   liluMsg: "Hello Liluvine, I would like to know more about ShuyahStore.",
   h2: "Ready-to-post copy",
-  sous: "Every text includes the three links. Post it with the six visuals in order, or with the first one alone for a status.",
+  sous: "Every text includes the four links, including the form (its source tells you where each person came from). Post it with the six visuals in order, or with the first one alone for a status.",
   c1: "<b>Facebook, Instagram, LinkedIn</b>Post all six visuals in a single post (4:5 format). The long text goes in the caption, links at the end.",
   c2: "<b>WhatsApp groups</b>Send visual 1 first, then the WhatsApp message right after: the link preview shows under the text.",
   c3: "<b>WhatsApp status</b>Six statuses, one per visual, the last one with the short text and the download link.",
@@ -208,6 +217,7 @@ The African Android app store: apps made here, *verified for you*.
 
 📲 Download the APK: ${APK}
 🌐 Browse the catalogue: ${SITE}
+✍️ I'm interested: ${FORM_EN}?src=whatsapp
 
 💬 Questions? Message Liluvine: ${LILU}`],
    ["Facebook · LinkedIn", "post with the 6 visuals",
@@ -227,6 +237,7 @@ How many times have you installed an app shared in a WhatsApp group, with no ide
 
 📲 Download the APK: ${APK}
 🌐 Browse the catalogue: ${SITE}
+✍️ I'm interested: ${FORM_EN}?src=facebook
 💬 Questions? Liluvine answers on WhatsApp: ${LILU}
 
 #ShuyahStore #Android #AfricanApps #BurkinaFaso #Tech`],
@@ -234,6 +245,7 @@ How many times have you installed an app shared in a WhatsApp group, with no ide
 `ShuyahStore is live 🎉
 Apps made here, verified for you.
 📲 ${APK}
+✍️ ${FORM_EN}?src=statut
 💬 Liluvine: ${LILU}`]]
  }
 };
@@ -257,6 +269,7 @@ function appliquer(l) {
  document.documentElement.lang = l;
  document.querySelectorAll("[data-t]").forEach((el) => { el.innerHTML = T[el.dataset.t]; });
  document.querySelectorAll(".langues button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.l === l));
+document.getElementById("lienForm").href = T.formUrl + "?src=annonce";
  document.getElementById("lienLilu").href = LILU + "?text=" + encodeURIComponent(T.liluMsg);
  document.getElementById("prec").setAttribute("aria-label", T.prec);
  document.getElementById("suiv").setAttribute("aria-label", T.suiv);

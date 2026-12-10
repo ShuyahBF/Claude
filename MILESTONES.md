@@ -465,3 +465,7 @@ concerné.
   visuels, libellés, textes à copier, message pré-rempli pour Liluvine). Les captures d'écran du téléphone restent en français (l'appli l'est).
 - En attente de décision : formulaire « personnes intéressées » hors Facebook (sur shuyahstore.store, dépôt ShuyahBF/ShuyahStore)
   et gestion du compte publicitaire Facebook (connecteur ou jeton d'utilisateur système Meta).
+- Formulaire « personnes intéressées » LIVRÉ (10/12, ShuyahStore version 48, lot 64, PR ShuyahBF/ShuyahStore#64, commit ade0e0f) :
+  https://shuyahstore.store/interesse et /en/interested (source par ?src=), bienvenue WhatsApp par Liluvine dans la langue de la personne,
+  alerte équipe via INTERESSES_ALERTE_WHATSAPP (à saisir dans Render), section « Personnes intéressées » + pastille dans l'administration, export CSV.
+  Page d'annonce et textes : 4e lien « Je suis intéressé(e) » avec ?src=whatsapp / facebook / statut / annonce.
