@@ -486,3 +486,8 @@ concerné.
   Jeton système regénéré avec pages_manage_engagement → diagnostic 4/4 vert. Clé ANTHROPIC_API_KEY remplacée (l'ancienne → 401).
   Essai réel : message reçu, brouillon rédigé par l'IA (Haiku 5.5), réponse envoyée depuis l'admin et reçue dans Messenger.
   Mode : Brouillon. Restent : commentaire d'essai, nom d'utilisateur de Page (m.me), App Review pages_messaging (accès avancé).
+- Lots 67-69 ShuyahStore (10/12, 15:54, version 53) : bouton « Ignorer » clarifié (67) ; administration qui s'affiche section par section +
+  lectures en parallèle (68) ; politique de confidentialité FR/EN /confidentialite (#suppression) + effacement des données d'une personne (69).
+  Commentaires Facebook validés (un commentaire écrit AU NOM de la Page est ignoré exprès). Dossier App Review publié :
+  https://claude.ai/artifact/RmWKdw2CngK1bnYmKXvkwD. Constat lenteur : API Render en Oregon, base Atlas Cluster0 à Paris (EU_WEST_3),
+  ~140 ms par aller-retour → déplacement de l'API à Francfort proposé (accord du propriétaire requis).
