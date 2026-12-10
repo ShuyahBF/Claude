@@ -4,7 +4,7 @@ import EnTete from "@/components/EnTete";
 import PastilleEtat from "@/components/PastilleEtat";
 import Picto from "@/components/Picto";
 import { useToast } from "@/components/Toast";
-import { api } from "@/lib/api";
+import { adresseImage, api } from "@/lib/api";
 import { useBillet } from "@/lib/billet";
 import { dateLisible } from "@/lib/formulaire";
 
@@ -66,7 +66,7 @@ export default function Direct() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div>
           <div className="relative overflow-hidden rounded-xl bg-nuit-950">
-            {billetVideo && <img ref={image} src={`/api/cameras/${id}/direct.mjpg?billet=${billetVideo}`} alt={`Direct de la caméra ${camera ? camera.nom : ""}`} className="mx-auto block max-h-[72vh] w-full object-contain" />}
+            {billetVideo && <img ref={image} src={adresseImage(`/cameras/${id}/direct.mjpg`, billetVideo)} alt={`Direct de la caméra ${camera ? camera.nom : ""}`} className="mx-auto block max-h-[72vh] w-full object-contain" />}
             {etat.etat !== "en_direct" && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-nuit-950/80 p-6 text-center text-white">
                 <Picto nom={etat.etat === "erreur" ? "alerte" : "horloge"} className="h-9 w-9 text-ambre" />
@@ -104,7 +104,7 @@ export default function Direct() {
             {detections.map((d) => (
               <li key={d.id} className="flex items-center gap-3 px-3 py-2">
                 {d.vignette && billet
-                  ? <button type="button" onClick={() => setAgrandie(d)} title="Agrandir l'image"><img src={`/api/detections/${d.id}/vignette.jpg?billet=${billet}`} alt="" loading="lazy" className="h-12 w-16 rounded object-cover" /></button>
+                  ? <button type="button" onClick={() => setAgrandie(d)} title="Agrandir l'image"><img src={adresseImage(`/detections/${d.id}/vignette.jpg`, billet)} alt="" loading="lazy" className="h-12 w-16 rounded object-cover" /></button>
                   : <span className="flex h-12 w-16 items-center justify-center rounded bg-slate-100 text-slate-400"><Picto nom={d.type === "plaque" ? "plaque" : "visage"} /></span>}
                 <div className="min-w-0 flex-1">
                   <div className={`truncate text-sm font-semibold ${d.type === "plaque" ? "font-mono text-amber-800" : "text-primary-dark"}`}>{d.texte || (d.type === "plaque" ? "Plaque illisible" : "Visage")}</div>
@@ -119,7 +119,7 @@ export default function Direct() {
 
       {agrandie && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center bg-nuit-950/85 p-4" onClick={() => setAgrandie(null)} role="dialog" aria-modal="true" aria-label="Image de la détection">
-          <img src={`/api/detections/${agrandie.id}/vignette.jpg?billet=${billet}`} alt="" className="max-h-[85vh] max-w-full rounded-xl" />
+          <img src={adresseImage(`/detections/${agrandie.id}/vignette.jpg`, billet)} alt="" className="max-h-[85vh] max-w-full rounded-xl" />
         </div>
       )}
     </>

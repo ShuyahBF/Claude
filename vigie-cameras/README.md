@@ -59,4 +59,10 @@ Les tests de la passerelle font tourner la chaîne complète sur une vidéo fabr
 2. Sur le téléphone (Android, même Wi-Fi que la passerelle) : application Vigie → « Ce Téléphone Comme Caméra » → coller le code → « Démarrer L'envoi ». L'écran reste allumé : gardez l'application ouverte et le téléphone branché.
 3. La passerelle reçoit les images (`PUT /api/telephone/{id}/image`, clé du code dans l'en-tête `X-Cle-Vigie`) et branche les détections comme pour n'importe quelle caméra. « Surveillance continue » : les détections tournent dès que le téléphone envoie.
 
-Limite : l'envoi s'arrête si l'application quitte l'avant-plan (pas de service d'arrière-plan).
+L'envoi continue **en arrière-plan et écran éteint** (service de premier plan avec notification « Arrêter »). Si l'envoi s'arrête écran éteint, réglez la batterie de Vigie sur « Sans restriction » (bouton « Régler La Batterie »). Pendant l'envoi, l'aperçu de cadrage est indisponible : arrêtez pour recadrer.
+
+## Mode découverte (version 1.2.0)
+
+L'application Android s'ouvre **sans adresse de passerelle** : elle affiche le site avec des données fictives (3 caméras, un journal), sans aucun accès réseau, pour découvrir toute l'interface. Réglages → « Définir L'adresse De La Passerelle » (ou le bandeau jaune) enregistre l'adresse IP ; « Retirer L'adresse (Mode Découverte) » y revient.
+
+Fabrication : `cd site && npm run construire-android` construit le site de découverte (`VITE_DEMO=1`, routes par « # ») et le copie dans `android/app/src/main/assets/demo/` (dossier généré, non commité) — à lancer **avant** de construire l'APK. Après toute modification de `passerelle/protocoles.py` : `python passerelle/exporter_reference.py` (un test vérifie la copie des protocoles).

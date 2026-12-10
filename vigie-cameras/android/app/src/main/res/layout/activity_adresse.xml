@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Écran « Adresse De La Passerelle » (réglage, et écran d'accueil tant qu'aucune adresse n'est enregistrée).
+  Écran « Adresse De La Passerelle » (réglage ouvert à la demande ; jamais obligatoire).
   Pour un développeur WinDev : c'est la description de la fenêtre (ses champs, de haut en bas) ; le code est dans AdresseActivity.kt.
   Organisation : un bandeau d'en-tête sombre, puis un bloc blanc avec le libellé, le champ, l'aide, le bouton et le message d'état.
 -->
@@ -158,6 +158,20 @@
                     android:text="@string/bouton_mode_camera"
                     android:textSize="16sp"
                     app:icon="@drawable/ic_camera"
+                    app:iconGravity="textStart" />
+
+                <!-- Visible seulement quand une adresse est enregistrée : l'efface et revient au « mode découverte » -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/boutonRetourDecouverte"
+                    style="@style/Widget.Material3.Button.OutlinedButton.Icon"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minHeight="52dp"
+                    android:text="@string/bouton_retour_decouverte"
+                    android:textSize="16sp"
+                    android:visibility="gone"
+                    app:icon="@drawable/ic_passerelle"
                     app:iconGravity="textStart" />
 
                 <!-- Message d'état : « Vérification en cours… » avec un rond qui tourne, puis le résultat -->

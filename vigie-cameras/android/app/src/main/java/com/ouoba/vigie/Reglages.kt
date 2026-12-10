@@ -4,7 +4,7 @@ import android.content.Context
 import android.net.Uri
 
 /**
- * RÉGLAGES de l'application : l'adresse de la passerelle Vigie, gardée sur le téléphone.
+ * RÉGLAGES de l'application : l'adresse de la passerelle Vigie (facultative : sans adresse, c'est le « mode découverte »), gardée sur le téléphone.
  *
  * Pour un développeur WinDev : « SharedPreferences » est l'équivalent d'un petit fichier INI privé de l'application
  * (INIEcrit / INILit) : on y range des valeurs simples par leur nom. Il reste en place quand on ferme l'application
@@ -17,6 +17,12 @@ object Reglages {
     private const val FICHIER = "vigie_reglages"
     private const val CLE_ADRESSE = "adresse_passerelle"
     private const val CLE_CODE_LIAISON = "code_liaison"
+
+    /** Domaine VIRTUEL sous lequel l'application sert le site du « mode découverte » (fichiers embarqués dans l'application, jamais d'Internet). */
+    const val DOMAINE_DECOUVERTE = "appassets.androidplatform.net"
+
+    /** Page d'accueil du « mode découverte » (fichiers du dossier assets/demo de l'application). */
+    const val PAGE_DECOUVERTE = "https://$DOMAINE_DECOUVERTE/assets/demo/index.html"
 
     /** Rend le CODE DE LIAISON du mode caméra enregistré (secret, gardé dans les préférences privées de l'application), ou « » s'il n'y en a pas. */
     fun codeLiaison(contexte: Context): String =
@@ -35,6 +41,14 @@ object Reglages {
         contexte.getSharedPreferences(FICHIER, Context.MODE_PRIVATE)
             .getString(CLE_ADRESSE, null)
             ?.takeIf { it.isNotBlank() }
+
+    /** Efface l'adresse enregistrée : l'application revient au « mode découverte ». Le code de liaison de la caméra est gardé. */
+    fun effacerAdresse(contexte: Context) {
+        contexte.getSharedPreferences(FICHIER, Context.MODE_PRIVATE)
+            .edit()
+            .remove(CLE_ADRESSE)
+            .apply()
+    }
 
     /** Enregistre l'adresse (déjà normalisée et vérifiée) sur le téléphone. */
     fun enregistrer(contexte: Context, adresse: String) {
@@ -91,5 +105,14 @@ object Reglages {
     fun estDeLaPasserelle(contexte: Context, adresse: String?): Boolean {
         val attendue = origine(adresse(contexte)) ?: return false
         return origine(adresse) == attendue
+    }
+
+    /** Vrai si l'adresse donnée appartient au site LOCAL du mode découverte (https, domaine virtuel de l'application, port habituel). */
+    fun estDeLaDecouverte(adresse: String?): Boolean {
+        if (adresse.isNullOrBlank()) return false
+        val uri = Uri.parse(adresse)
+        return uri.scheme.equals("https", ignoreCase = true) &&
+            uri.host.equals(DOMAINE_DECOUVERTE, ignoreCase = true) &&
+            (uri.port == -1 || uri.port == 443)
     }
 }

@@ -11,6 +11,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -24,19 +25,29 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import androidx.webkit.WebViewAssetLoader
+import java.io.ByteArrayInputStream
 
 /**
- * ÉCRAN PRINCIPAL : le site de la passerelle Vigie, affiché en plein écran dans une fenêtre web intégrée (WebView).
+ * ÉCRAN PRINCIPAL : le site de Vigie, affiché en plein écran dans une fenêtre web intégrée (WebView).
  *
- * Pour un développeur WinDev : c'est une fenêtre qui ne contient qu'un champ « navigateur ». Le site reste toujours à jour
- * (il vient de la passerelle) : il n'y a rien à réinstaller sur le téléphone quand le site change.
+ * Pour un développeur WinDev : c'est une fenêtre qui ne contient qu'un champ « navigateur ». Deux modes :
+ *  - MODE PASSERELLE (une adresse est enregistrée) : le site vient de la passerelle ; il reste toujours à jour,
+ *    rien à réinstaller sur le téléphone quand le site change ;
+ *  - MODE DÉCOUVERTE (aucune adresse enregistrée) : on affiche le site LOCAL embarqué dans l'application (dossier assets/demo),
+ *    construit avec des données fictives. On peut ainsi découvrir toute l'interface et régler les paramètres AVANT de
+ *    connaître l'adresse de la passerelle. Ce site est servi sur https://appassets.androidplatform.net (domaine virtuel,
+ *    via WebViewAssetLoader) et ne peut joindre AUCUN réseau : toute requête vers un autre domaine est bloquée.
  *
  * Règles de cet écran :
- *  - aucune adresse enregistrée → on ouvre l'écran « Adresse De La Passerelle » à la place ;
- *  - seules les pages de la passerelle se chargent ici ; tout autre lien s'ouvre dans le navigateur du téléphone ;
+ *  - une adresse est facultative : « Changer L'adresse » (ou le site, via le pont) ouvre l'écran « Adresse De La Passerelle » ;
+ *    une adresse validée recharge le site de la passerelle ; « quitterLaPasserelle » retire l'adresse et revient au mode découverte ;
+ *  - mode passerelle : seules les pages de la passerelle se chargent ici ; tout autre lien s'ouvre dans le navigateur du téléphone ;
+ *  - mode découverte : seul le site local se charge ; un lien vers l'extérieur (touché par l'utilisateur) s'ouvre dans le navigateur, le reste est bloqué ;
  *  - bouton Retour = page précédente du site ; à la première page, il quitte l'application ;
- *  - la page principale ne se charge pas → écran natif « Passerelle injoignable » (« Réessayer » / « Changer L'adresse ») ;
- *  - le site peut appeler window.VigieAndroid (voir PontVigie), seulement depuis l'adresse enregistrée.
+ *  - la page principale ne se charge pas → écran natif (« Passerelle injoignable », ou « Mode découverte indisponible ») ;
+ *  - le site peut appeler window.VigieAndroid (voir PontVigie), seulement depuis une origine autorisée
+ *    (adresse enregistrée en mode passerelle ; site local en mode découverte).
  */
 class MainActivity : AppCompatActivity() {
     // Les éléments de l'écran (reliés dans onCreate)
@@ -45,8 +56,22 @@ class MainActivity : AppCompatActivity() {
     private lateinit var ecranErreur: View
     private lateinit var detailErreur: TextView
 
-    // Adresse enregistrée de la passerelle (ex. « http://192.168.1.20:8000 »)
+    // Adresse enregistrée de la passerelle (ex. « http://192.168.1.20:8000 ») ; texte vide en mode découverte
     private var adresse: String = ""
+
+    // Page d'accueil à charger : le site de la passerelle, ou la page du mode découverte
+    private var pageAccueil: String = ""
+
+    /**
+     * Vrai quand l'application n'a PAS d'adresse et affiche le site LOCAL du mode découverte. Fixé une fois dans onCreate
+     * (tout changement de mode relance l'écran). Lu par le pont et par le filtre réseau depuis d'AUTRES fils : d'où @Volatile.
+     */
+    @Volatile
+    var modeDecouverte = false
+        private set
+
+    // Sert les fichiers embarqués (assets) sous https://appassets.androidplatform.net/assets/… sans jamais utiliser « file:// »
+    private lateinit var chargeurAssets: WebViewAssetLoader
 
     // Vrai si le chargement en cours de la page principale a échoué
     private var erreurPagePrincipale = false
@@ -57,10 +82,11 @@ class MainActivity : AppCompatActivity() {
     // Vrai entre l'appui sur « Réessayer » et la fin du chargement : sert à afficher le toast de résultat
     private var nouvelleTentative = false
 
-    // Vrai si la page affichée vient de la passerelle enregistrée. Lu par le pont JavaScript depuis un AUTRE fil,
+    // Vrai si la page affichée vient d'une origine autorisée à utiliser le pont : la passerelle enregistrée (mode passerelle)
+    // ou le site local (mode découverte). Lu par le pont JavaScript depuis un AUTRE fil,
     // d'où « @Volatile » (la valeur écrite par un fil est vue tout de suite par l'autre).
     @Volatile
-    private var pageDeLaPasserelle = false
+    private var pageAutorisee = false
 
     // Choix d'un fichier demandé par une page du site (bouton « Parcourir… ») : la réponse du sélecteur d'Android est rendue à la page
     private var choixFichier: ValueCallback<Array<Uri>>? = null
@@ -72,14 +98,11 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // 1. Pas encore d'adresse : ouvrir l'écran de réglage À LA PLACE de celui-ci, et s'arrêter là
+        // 1. Mode : avec une adresse enregistrée, le site de la passerelle ; sans adresse, le mode découverte (jamais d'écran bloquant)
         val adresseEnregistree = Reglages.adresse(this)
-        if (adresseEnregistree == null) {
-            startActivity(Intent(this, AdresseActivity::class.java))
-            finish()
-            return
-        }
-        adresse = adresseEnregistree
+        modeDecouverte = adresseEnregistree == null
+        adresse = adresseEnregistree.orEmpty()
+        pageAccueil = adresseEnregistree ?: Reglages.PAGE_DECOUVERTE
 
         // 2. Charger le dessin de l'écran et relier les éléments
         setContentView(R.layout.activity_main)
@@ -88,19 +111,28 @@ class MainActivity : AppCompatActivity() {
         progression = findViewById(R.id.progression)
         ecranErreur = findViewById(R.id.ecranErreur)
         detailErreur = findViewById(R.id.detailErreur)
-        detailErreur.text = getString(R.string.detail_injoignable, adresse)
+        if (modeDecouverte) {
+            // Écran d'erreur du mode découverte : le site local est absent de cette version de l'application
+            findViewById<TextView>(R.id.titreErreur).setText(R.string.titre_decouverte_absente)
+            detailErreur.setText(R.string.detail_decouverte_absente)
+            findViewById<TextView>(R.id.boutonChangerAdresse).setText(R.string.bouton_saisir_adresse)
+        } else {
+            detailErreur.text = getString(R.string.detail_injoignable, adresse)
+        }
 
-        // 3. Les deux boutons de l'écran « Passerelle injoignable »
+        // 3. Les deux boutons de l'écran d'erreur
         findViewById<View>(R.id.boutonReessayer).setOnClickListener { reessayer() }
         findViewById<View>(R.id.boutonChangerAdresse).setOnClickListener { ouvrirEcranAdresse() }
 
         // 4. Régler la fenêtre web, puis charger le site
         preparerFenetreWeb()
         preparerBoutonRetour()
-        // Après un arrêt de l'application par Android (mémoire), on retrouve la page où l'on était ; sinon on charge l'accueil du site.
+        // Après un arrêt de l'application par Android (mémoire), on retrouve la page où l'on était (si le mode n'a pas changé) ;
+        // sinon on charge l'accueil du site.
         // (La rotation du téléphone, elle, ne recrée pas l'écran : voir « configChanges » dans AndroidManifest.xml.)
-        if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) {
-            web.loadUrl(adresse)
+        val memeMode = savedInstanceState?.getBoolean(CLE_MODE_DECOUVERTE) == modeDecouverte
+        if (savedInstanceState == null || !memeMode || web.restoreState(savedInstanceState) == null) {
+            web.loadUrl(pageAccueil)
         }
     }
 
@@ -135,8 +167,9 @@ class MainActivity : AppCompatActivity() {
             javaScriptEnabled = true
             // Stockage du navigateur (localStorage) : le site y garde par exemple la session ouverte
             domStorageEnabled = true
-            // Contenu mixte : mode « compatible » (une page peut afficher des images ou des flux de caméras en http)
-            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            // Contenu mixte : mode « compatible » pour le site de la passerelle (une page peut afficher des images ou des flux de caméras en http) ;
+            // jamais en mode découverte (site local en https, aucun contenu externe)
+            mixedContentMode = if (modeDecouverte) WebSettings.MIXED_CONTENT_NEVER_ALLOW else WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             // Les flux vidéo des caméras peuvent démarrer sans que l'utilisateur ait à toucher l'écran
             mediaPlaybackRequiresUserGesture = false
             // La page s'adapte à la largeur du téléphone
@@ -148,14 +181,30 @@ class MainActivity : AppCompatActivity() {
         }
 
         // Le pont window.VigieAndroid. Il est posé une fois pour toutes, mais chaque fonction vérifie
-        // « pageDeLaPasserelle » : il ne répond QUE si la page affichée vient de l'adresse enregistrée.
-        web.addJavascriptInterface(PontVigie(this) { pageDeLaPasserelle }, "VigieAndroid")
+        // « pageAutorisee » : il ne répond QUE si la page affichée vient de l'adresse enregistrée (ou du site local en mode découverte).
+        web.addJavascriptInterface(PontVigie(this) { pageAutorisee }, "VigieAndroid")
+
+        // Chargeur des fichiers embarqués : « https://appassets.androidplatform.net/assets/demo/index.html » lit le fichier assets/demo/index.html
+        chargeurAssets = WebViewAssetLoader.Builder()
+            .setDomain(Reglages.DOMAINE_DECOUVERTE)
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
 
         // --- Événements de navigation (quelle page charger, erreurs de chargement) ---
         web.webViewClient = object : WebViewClient() {
             /** Appelée avant de suivre un lien. Rendre « true » = « je m'en occupe, ne charge pas cette page ici ». */
             override fun shouldOverrideUrlLoading(vue: WebView, demande: WebResourceRequest): Boolean {
                 val cible = demande.url
+                // MODE DÉCOUVERTE : seul le site local se charge. Un lien vers l'extérieur ne s'ouvre (dans le navigateur) que
+                // si l'utilisateur l'a touché et que c'est un lien web ; tout le reste est bloqué.
+                if (modeDecouverte) {
+                    if (Reglages.estDeLaDecouverte(cible.toString())) return false
+                    val prefixe = cible.scheme?.lowercase()
+                    if (demande.isForMainFrame && demande.hasGesture() && (prefixe == "http" || prefixe == "https")) ouvrirHorsApplication(cible)
+                    return true
+                }
+                // MODE PASSERELLE : le site local (domaine virtuel) n'a rien à faire ici
+                if (Reglages.estDeLaDecouverte(cible.toString())) return true
                 // Page de la passerelle : elle se charge normalement dans la fenêtre
                 if (Reglages.estDeLaPasserelle(this@MainActivity, cible.toString())) return false
                 // Contenu intégré dans une page (cadre) : on laisse faire, il ne remplace pas la page principale
@@ -165,10 +214,29 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
 
+            /**
+             * Filtre RÉSEAU : appelée pour chaque ressource demandée par la page (script, image, appel du site…), sur un fil secondaire.
+             *  - mode découverte : les fichiers du domaine virtuel sont lus dans les assets de l'application ; TOUTE autre requête est
+             *    refusée (403) : le site local ne peut joindre aucun réseau ;
+             *  - mode passerelle : le domaine virtuel est refusé (le site local n'est pas servi) ; le reste suit son cours normal.
+             */
+            override fun shouldInterceptRequest(vue: WebView, demande: WebResourceRequest): WebResourceResponse? {
+                val domaineLocal = demande.url.host.equals(Reglages.DOMAINE_DECOUVERTE, ignoreCase = true)
+                if (modeDecouverte) {
+                    if (domaineLocal && demande.url.scheme.equals("https", ignoreCase = true)) {
+                        // Fichier introuvable dans les assets (mode découverte non construit) : réponse 404
+                        return chargeurAssets.shouldInterceptRequest(demande.url) ?: reponseVide(404, "Not Found")
+                    }
+                    return reponseVide(403, "Forbidden")
+                }
+                if (domaineLocal) return reponseVide(403, "Forbidden")
+                return super.shouldInterceptRequest(vue, demande)
+            }
+
             /** Une page commence à se charger. */
             override fun onPageStarted(vue: WebView, url: String?, icone: Bitmap?) {
-                // Le pont n'est utilisable que si cette page vient de la passerelle enregistrée
-                pageDeLaPasserelle = Reglages.estDeLaPasserelle(this@MainActivity, url)
+                // Le pont n'est utilisable que si cette page vient d'une origine autorisée (passerelle enregistrée, ou site local en mode découverte)
+                pageAutorisee = if (modeDecouverte) Reglages.estDeLaDecouverte(url) else Reglages.estDeLaPasserelle(this@MainActivity, url)
                 erreurPagePrincipale = false
                 progression.progress = 0
                 progression.visibility = View.VISIBLE
@@ -180,6 +248,19 @@ class MainActivity : AppCompatActivity() {
                 erreurPagePrincipale = true
                 adresseEnEchec = demande.url.toString()
                 afficherEcranErreur(true)
+            }
+
+            /**
+             * Réponse d'erreur HTTP (404…). En mode découverte, la page principale vient des assets de l'application :
+             * un 404 signifie que le mode découverte n'a pas été construit dans cette version, d'où l'écran d'erreur.
+             * (En mode passerelle, le comportement habituel est conservé : seules les erreurs réseau comptent.)
+             */
+            override fun onReceivedHttpError(vue: WebView, demande: WebResourceRequest, reponse: WebResourceResponse) {
+                if (modeDecouverte && demande.isForMainFrame && reponse.statusCode >= 400) {
+                    erreurPagePrincipale = true
+                    adresseEnEchec = demande.url.toString()
+                    afficherEcranErreur(true)
+                }
             }
 
             /** Le chargement de la page est terminé (réussi ou non). */
@@ -195,7 +276,10 @@ class MainActivity : AppCompatActivity() {
                     nouvelleTentative = false
                     Toast.makeText(
                         this@MainActivity,
-                        if (erreurPagePrincipale) R.string.toujours_injoignable else R.string.passerelle_retrouvee,
+                        when {
+                            modeDecouverte -> if (erreurPagePrincipale) R.string.decouverte_toujours_absente else R.string.decouverte_chargee
+                            else -> if (erreurPagePrincipale) R.string.toujours_injoignable else R.string.passerelle_retrouvee
+                        },
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -245,17 +329,21 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    /** Affiche (ou cache) l'écran natif « Passerelle injoignable » ; la fenêtre web est cachée pendant ce temps. */
+    /** Fabrique une réponse HTTP sans contenu (code d'erreur donné) : sert à refuser ou à déclarer introuvable une requête. */
+    private fun reponseVide(code: Int, message: String) =
+        WebResourceResponse("text/plain", "utf-8", code, message, emptyMap(), ByteArrayInputStream(ByteArray(0)))
+
+    /** Affiche (ou cache) l'écran natif d'erreur (« Passerelle injoignable » ou « Mode découverte indisponible ») ; la fenêtre web est cachée pendant ce temps. */
     private fun afficherEcranErreur(visible: Boolean) {
         ecranErreur.visibility = if (visible) View.VISIBLE else View.GONE
         web.visibility = if (visible) View.INVISIBLE else View.VISIBLE
     }
 
-    /** Bouton « Réessayer » : toast « … en cours », puis nouveau chargement de la page qui avait échoué (ou de l'accueil du site). */
+    /** Bouton « Réessayer » : toast « … en cours », puis nouveau chargement de la page qui avait échoué (ou de l'accueil). */
     private fun reessayer() {
         Toast.makeText(this, R.string.nouvelle_tentative, Toast.LENGTH_SHORT).show()
         nouvelleTentative = true
-        web.loadUrl(adresseEnEchec ?: adresse)
+        web.loadUrl(adresseEnEchec ?: pageAccueil)
     }
 
     /** Ouvre l'écran « Adresse De La Passerelle » (bouton « Changer L'adresse », ou window.VigieAndroid.changerAdresse() depuis le site). */
@@ -263,10 +351,27 @@ class MainActivity : AppCompatActivity() {
         startActivity(Intent(this, AdresseActivity::class.java))
     }
 
-    /** Ouvre l'écran « mode caméra » (window.VigieAndroid.ouvrirModeCamera() depuis le site). */
+    /** Ouvre l'écran « mode caméra » (window.VigieAndroid.ouvrirModeCamera() depuis le site). Il exige une adresse enregistrée. */
     fun ouvrirModeCamera() {
         if (isFinishing || isDestroyed) return
+        if (Reglages.adresse(this) == null) {
+            Toast.makeText(this, R.string.camera_adresse_manquante, Toast.LENGTH_LONG).show()
+            return
+        }
         startActivity(Intent(this, CameraActivity::class.java))
+    }
+
+    /**
+     * Retire l'adresse de la passerelle et revient au mode découverte (window.VigieAndroid.quitterLaPasserelle() depuis le site).
+     * L'envoi de la caméra en cours (qui visait cette passerelle) est arrêté. L'écran est relancé de zéro : il charge alors le site local.
+     */
+    fun quitterLaPasserelle() {
+        if (isFinishing || isDestroyed || modeDecouverte) return
+        Reglages.effacerAdresse(this)
+        try { stopService(Intent(this, EnvoiCameraService::class.java)) } catch (e: Exception) { /* sans importance */ }
+        Toast.makeText(this, R.string.retour_decouverte, Toast.LENGTH_LONG).show()
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        finish()
     }
 
     /** Ouvre un lien HORS de l'application : navigateur pour un site, composeur pour « tel: », messagerie pour « mailto: »… */
@@ -282,7 +387,8 @@ class MainActivity : AppCompatActivity() {
     /** Android s'apprête à mettre l'application de côté : on note où en est la fenêtre web, pour la retrouver ensuite. */
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        // « ::web.isInitialized » : la fenêtre web n'existe pas si l'on est parti vers l'écran de l'adresse dès onCreate
+        // On note aussi le mode : l'état de la fenêtre web n'est repris que dans le même mode
+        outState.putBoolean(CLE_MODE_DECOUVERTE, modeDecouverte)
         if (::web.isInitialized) web.saveState(outState)
     }
 
@@ -297,5 +403,10 @@ class MainActivity : AppCompatActivity() {
             web.destroy()
         }
         super.onDestroy()
+    }
+
+    private companion object {
+        // Nom sous lequel le mode (passerelle / découverte) est gardé dans l'état sauvegardé de l'écran
+        const val CLE_MODE_DECOUVERTE = "mode_decouverte"
     }
 }

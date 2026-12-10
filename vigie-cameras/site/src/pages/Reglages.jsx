@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import Champ from "@/components/Champ";
 import ChampMotDePasse from "@/components/ChampMotDePasse";
+import Confirmation from "@/components/Confirmation";
 import EnTete from "@/components/EnTete";
 import Picto from "@/components/Picto";
 import { useToast } from "@/components/Toast";
-import { api } from "@/lib/api";
+import { MODE_DEMO, api } from "@/lib/api";
 import { VERSION } from "@/version";
 
 // Réglages de la passerelle : état des deux détections, durée de conservation du journal, mot de passe d'accès,
@@ -15,6 +16,7 @@ export default function Reglages({ onJeton }) {
   const [jours, setJours] = useState("");
   const [mdp, setMdp] = useState({ ancien: "", nouveau: "", confirmation: "" });
   const pontAndroid = typeof window !== "undefined" ? window.VigieAndroid : null;
+  const [retrait, setRetrait] = useState(false);
 
   const charger = useCallback(async (annonce = false) => {
     if (annonce) toast.info("Vérification des détections en cours…");
@@ -103,7 +105,9 @@ export default function Reglages({ onJeton }) {
           </div>
         </section>
 
-        <form className="carte p-4" onSubmit={changerMotDePasse}>
+        {/* Pas de mot de passe en mode découverte : il n'y a pas de passerelle à protéger */}
+        {!MODE_DEMO && (
+          <form className="carte p-4" onSubmit={changerMotDePasse}>
           <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Picto nom="cadenas" className="h-4 w-4 text-primary" />Mot De Passe D'accès</h2>
           <div className="space-y-3">
             <Champ libelle="Mot de passe actuel" picto="cadenas" obligatoire>
@@ -119,14 +123,30 @@ export default function Reglages({ onJeton }) {
           <div className="mt-3 flex justify-end">
             <button type="submit" className="btn-primaire" disabled={!mdp.ancien || !mdp.nouveau || !mdp.confirmation}><Picto nom="valider" />Changer Le Mot De Passe</button>
           </div>
-        </form>
+          </form>
+        )}
 
-        {pontAndroid && (
+        {/* Adresse de la passerelle : définissable AVANT toute connexion (mode découverte), modifiable ou retirable ensuite */}
+        {(pontAndroid || MODE_DEMO) && (
           <section className="carte p-4">
             <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Picto nom="lien" className="h-4 w-4 text-primary" />Application Android</h2>
-            <p className="mb-3 text-sm text-slate-600">Application version {pontAndroid.versionApplication()}. Changez l'adresse si la passerelle a été déplacée.</p>
-            <button type="button" className="btn-secondaire" onClick={() => pontAndroid.changerAdresse()}><Picto nom="crayon" />Changer L'adresse De La Passerelle</button>
+            <p className="mb-3 text-sm text-slate-600">
+              {pontAndroid ? `Application version ${pontAndroid.versionApplication()}. ` : ""}
+              {MODE_DEMO
+                ? "Mode découverte : les données affichées sont fictives. Définissez l'adresse (IP) de la passerelle pour voir vos vraies caméras."
+                : "Changez l'adresse si la passerelle a été déplacée."}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {pontAndroid && <button type="button" className="btn-secondaire" onClick={() => pontAndroid.changerAdresse()}><Picto nom="crayon" />{MODE_DEMO ? "Définir L'adresse De La Passerelle" : "Changer L'adresse De La Passerelle"}</button>}
+              {pontAndroid && !MODE_DEMO && typeof pontAndroid.quitterLaPasserelle === "function" && (
+                <button type="button" className="btn-secondaire" onClick={() => setRetrait(true)}><Picto nom="sortie" />Retirer L'adresse (Mode Découverte)</button>
+              )}
+            </div>
           </section>
+        )}
+        {retrait && (
+          <Confirmation titre="Retirer L'adresse" message="Oublier l'adresse de la passerelle et revenir au mode découverte (données fictives) ? Vos caméras ne sont pas supprimées : elles restent sur la passerelle."
+            onConfirmer={() => { setRetrait(false); toast.info("Retour au mode découverte en cours…"); pontAndroid.quitterLaPasserelle(); }} onFermer={() => setRetrait(false)} />
         )}
       </div>
     </>

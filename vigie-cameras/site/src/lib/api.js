@@ -7,14 +7,25 @@
 // phrase française rendue par la passerelle (affichable telle quelle).
 // Le site est servi PAR la passerelle : les adresses sont donc relatives (/api/…).
 // =============================================================================
+import { imageDemo } from "./demoImages.js";
+
 const CLE_JETON = "vigie_jeton";
 
-export const lireJeton = () => localStorage.getItem(CLE_JETON) || "";
+// Mode découverte : site construit avec VITE_DEMO=1 (npm run construire-android), servi DANS l'application Android quand
+// l'adresse de la passerelle n'est pas encore connue. Aucune passerelle : les appels vont au jeu d'essai de lib/demo.js.
+export const MODE_DEMO = import.meta.env.VITE_DEMO === "1";
+
+export const lireJeton = () => (MODE_DEMO ? "demo" : localStorage.getItem(CLE_JETON) || "");
 export const garderJeton = (jeton) => localStorage.setItem(CLE_JETON, jeton);
 export const oublierJeton = () => localStorage.removeItem(CLE_JETON);
 
 /** Appelle la passerelle. `corps` (objet) est envoyé en JSON. Rend l'objet de la réponse, ou lève une Error en français. */
 export async function api(chemin, { methode = "GET", corps } = {}) {
+  if (MODE_DEMO) {
+    // (import dynamique : le jeu d'essai n'est pas embarqué dans le site réel de la passerelle)
+    const { appelDemo } = await import("./demo.js");
+    return appelDemo(chemin, { methode, corps });
+  }
   const enTetes = {};
   const jeton = lireJeton();
   if (jeton) enTetes.Authorization = `Bearer ${jeton}`;
@@ -37,4 +48,13 @@ export async function api(chemin, { methode = "GET", corps } = {}) {
     throw new Error(detail);
   }
   return donnees;
+}
+
+/** Adresse d'une image servie par la passerelle (vidéo en direct, vignette). `chemin` = « /cameras/1/direct.mjpg », « /detections/5/vignette.jpg »…
+ *  En mode découverte : une image de démonstration intégrée au lieu d'une adresse réseau. */
+export function adresseImage(chemin, billet) {
+  if (MODE_DEMO) {
+    return imageDemo(chemin.includes("vignette") ? (chemin.length % 2 ? "visage" : "plaque") : "scene");
+  }
+  return `/api${chemin}?billet=${billet}`;
 }

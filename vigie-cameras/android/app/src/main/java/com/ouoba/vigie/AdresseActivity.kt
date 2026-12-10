@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import androidx.activity.OnBackPressedCallback
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -21,7 +22,7 @@ import com.google.android.material.textfield.TextInputLayout
 /**
  * ÉCRAN « Adresse De La Passerelle ».
  *
- * C'est l'écran de réglage, et le premier écran tant qu'aucune adresse n'est enregistrée.
+ * C'est l'écran de réglage, ouvert À LA DEMANDE (jamais obligatoire : sans adresse, l'application s'utilise en « mode découverte »).
  * L'utilisateur saisit l'adresse du PC où la passerelle Vigie est installée, puis appuie sur « Vérifier Et Enregistrer » :
  *   1. la saisie est normalisée (« http:// » ajouté si besoin, « / » final retiré) ;
  *   2. l'application interroge la passerelle (dans un fil secondaire, 6 secondes au plus) ;
@@ -35,6 +36,7 @@ class AdresseActivity : AppCompatActivity() {
     private lateinit var cadreAdresse: TextInputLayout
     private lateinit var champAdresse: TextInputEditText
     private lateinit var boutonVerifier: MaterialButton
+    private lateinit var boutonRetourDecouverte: MaterialButton
     private lateinit var attente: ProgressBar
     private lateinit var messageEtat: TextView
 
@@ -47,10 +49,20 @@ class AdresseActivity : AppCompatActivity() {
         setContentView(R.layout.activity_adresse)
         ajusterAuxBarresDuTelephone()
 
+        // Bouton retour du téléphone : on ferme cet écran (on retombe sur l'écran principal). Si cet écran était seul dans la
+        // pile (application relancée par Android), on ouvre l'écran principal, qui affiche le mode découverte s'il n'y a pas d'adresse.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (isTaskRoot) startActivity(Intent(this@AdresseActivity, MainActivity::class.java))
+                finish()
+            }
+        })
+
         // Relier les variables aux éléments de l'écran (par leur identifiant dans le fichier XML)
         cadreAdresse = findViewById(R.id.cadreAdresse)
         champAdresse = findViewById(R.id.champAdresse)
         boutonVerifier = findViewById(R.id.boutonVerifier)
+        boutonRetourDecouverte = findViewById(R.id.boutonRetourDecouverte)
         attente = findViewById(R.id.attente)
         messageEtat = findViewById(R.id.messageEtat)
 
@@ -74,6 +86,10 @@ class AdresseActivity : AppCompatActivity() {
 
         // Appui sur le bouton → vérifier
         boutonVerifier.setOnClickListener { verifierEtEnregistrer() }
+
+        // « Retour Au Mode Découverte » : visible seulement si une adresse est enregistrée ; l'efface et rouvre l'application sans passerelle
+        boutonRetourDecouverte.visibility = if (Reglages.adresse(this) != null) View.VISIBLE else View.GONE
+        boutonRetourDecouverte.setOnClickListener { retourAuModeDecouverte() }
 
         // Touche « Terminé » du clavier → même action que le bouton
         champAdresse.setOnEditorActionListener { _, action, _ ->
@@ -156,8 +172,10 @@ class AdresseActivity : AppCompatActivity() {
                 afficherEtat(message, erreur = false)
                 Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 
-                // Enregistrer l'adresse sur le téléphone
+                // Enregistrer l'adresse sur le téléphone. Si c'est une AUTRE passerelle, l'envoi de caméra en cours (vers l'ancienne) est arrêté.
+                val ancienne = Reglages.adresse(this)
                 Reglages.enregistrer(this, adresse)
+                if (ancienne != null && ancienne != adresse) arreterEnvoiCamera()
 
                 // Ouvrir l'écran du site en repartant de zéro (NEW_TASK + CLEAR_TASK ferme les écrans ouverts,
                 // y compris un ancien écran du site resté sur l'ancienne adresse), puis fermer cet écran
@@ -175,6 +193,23 @@ class AdresseActivity : AppCompatActivity() {
                 else getString(R.string.erreur_pas_vigie)
             )
         }
+    }
+
+    /** Bouton « Retour Au Mode Découverte » : retire l'adresse enregistrée, arrête l'envoi de caméra en cours, et rouvre l'application en mode découverte. */
+    private fun retourAuModeDecouverte() {
+        Reglages.effacerAdresse(this)
+        arreterEnvoiCamera()
+        Toast.makeText(this, R.string.retour_decouverte, Toast.LENGTH_LONG).show()
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        )
+        finish()
+    }
+
+    /** Arrête le service d'envoi de la caméra s'il tourne (il visait l'ancienne passerelle). Sans effet sinon. */
+    private fun arreterEnvoiCamera() {
+        try { stopService(Intent(this, EnvoiCameraService::class.java)) } catch (e: Exception) { /* sans importance */ }
     }
 
     /** Saisie vide ou non valable : message sous le champ (à la place de l'aide) + toast ; rien n'est appelé sur le réseau. */
