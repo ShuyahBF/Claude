@@ -63,6 +63,15 @@ class AdresseActivity : AppCompatActivity() {
         // Dès que l'utilisateur corrige sa saisie, le message d'erreur sous le champ disparaît (l'aide revient)
         champAdresse.doAfterTextChanged { cadreAdresse.error = null }
 
+        // Bouton « Utiliser Ce Téléphone Comme Caméra » : ouvre le mode caméra (il exige une adresse déjà enregistrée)
+        findViewById<View>(R.id.boutonModeCamera).setOnClickListener {
+            if (Reglages.adresse(this) == null) {
+                Toast.makeText(this, R.string.camera_adresse_manquante, Toast.LENGTH_LONG).show()
+            } else {
+                startActivity(Intent(this, CameraActivity::class.java))
+            }
+        }
+
         // Appui sur le bouton → vérifier
         boutonVerifier.setOnClickListener { verifierEtEnregistrer() }
 

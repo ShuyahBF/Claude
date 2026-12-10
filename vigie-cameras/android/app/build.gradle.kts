@@ -20,8 +20,8 @@ android {
         targetSdk = 35
         // versionCode : nombre entier qui DOIT augmenter de 1 à chaque APK livré ;
         // versionName : numéro affiché à l'utilisateur (et rendu au site par window.VigieAndroid.versionApplication())
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     // ------------------------------------------------------------------------------------------
@@ -99,4 +99,10 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     // Composants Material : champ de saisie avec pictogramme et aide, boutons avec pictogramme
     implementation("com.google.android.material:material:1.12.0")
+    // CameraX (mode caméra : le téléphone filme et envoie les images à la passerelle)
+    // core = base ; camera2 = pilote des caméras ; lifecycle = arrêt/reprise automatiques avec l'écran ; view = aperçu (PreviewView)
+    implementation("androidx.camera:camera-core:1.3.4")
+    implementation("androidx.camera:camera-camera2:1.3.4")
+    implementation("androidx.camera:camera-lifecycle:1.3.4")
+    implementation("androidx.camera:camera-view:1.3.4")
 }

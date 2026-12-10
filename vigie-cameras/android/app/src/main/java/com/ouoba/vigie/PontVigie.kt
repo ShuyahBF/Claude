@@ -30,6 +30,16 @@ class PontVigie(
         ecran.runOnUiThread { ecran.ouvrirEcranAdresse() }
     }
 
+    /**
+     * Ouvre l'écran « mode caméra » (le téléphone filme et envoie les images à la passerelle).
+     * Depuis le site : window.VigieAndroid.ouvrirModeCamera()
+     */
+    @JavascriptInterface
+    fun ouvrirModeCamera() {
+        if (!pageAutorisee()) return
+        ecran.runOnUiThread { ecran.ouvrirModeCamera() }
+    }
+
     /** Rend le numéro de version de l'application (ex. « 1.0.0 ») ; texte vide pour une page non autorisée. */
     @JavascriptInterface
     fun versionApplication(): String {

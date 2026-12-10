@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Écran « Mode Caméra » : aperçu de la caméra, code de liaison, bouton Démarrer / Arrêter et zone d'état.
+  Pour un développeur WinDev : c'est la description de la fenêtre ; le code est dans CameraActivity.kt.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/racine"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/vigie_petrole"
+    android:orientation="vertical">
+
+    <!-- ===== Bandeau d'en-tête ===== -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingTop="18dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="18dp">
+
+        <ImageView
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/fond_pastille"
+            android:contentDescription="@string/description_pictogramme_camera"
+            android:padding="11dp"
+            android:src="@drawable/ic_camera"
+            app:tint="@color/vigie_blanc" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="14dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/sous_titre_camera"
+                android:textColor="@color/vigie_sarcelle_clair"
+                android:textSize="13sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/titre_camera"
+                android:textColor="@color/vigie_blanc"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- ===== Corps (fond clair, défile si l'écran est petit ou le clavier ouvert) ===== -->
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="@color/vigie_fond"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <!-- Aperçu de la caméra : fond noir tant qu'elle n'est pas ouverte -->
+            <androidx.camera.view.PreviewView
+                android:id="@+id/apercu"
+                android:layout_width="match_parent"
+                android:layout_height="260dp"
+                android:background="@color/vigie_petrole"
+                android:contentDescription="@string/description_apercu_camera"
+                app:implementationMode="compatible"
+                app:scaleType="fitCenter" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/boutonBasculer"
+                style="@style/Widget.Material3.Button.OutlinedButton.Icon"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:minHeight="52dp"
+                android:text="@string/bouton_basculer_camera"
+                android:textSize="16sp"
+                app:icon="@drawable/ic_actualiser"
+                app:iconGravity="textStart" />
+
+            <!-- Bloc blanc du formulaire -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/fond_bloc"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <View
+                        android:layout_width="4dp"
+                        android:layout_height="18dp"
+                        android:background="@drawable/lisere_section" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:labelFor="@+id/champCode"
+                        android:text="@string/libelle_code_liaison"
+                        android:textColor="@color/vigie_encre"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Code de liaison : SECRET. endIconMode="password_toggle" = pictogramme œil DANS le champ (zone tactile de 48 dp) :
+                     masqué par défaut, un appui l'affiche, un second le masque. -->
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/cadreCode"
+                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    app:boxStrokeColor="@color/vigie_sarcelle"
+                    app:endIconContentDescription="@string/afficher_saisie"
+                    app:endIconMode="password_toggle"
+                    app:endIconTint="@color/vigie_sarcelle"
+                    app:helperText="@string/aide_code_liaison"
+                    app:helperTextEnabled="true"
+                    app:helperTextTextColor="@color/vigie_encre_douce"
+                    app:hintEnabled="false">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/champCode"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="@string/exemple_code_liaison"
+                        android:imeOptions="actionDone"
+                        android:importantForAutofill="no"
+                        android:inputType="textPassword"
+                        android:maxLines="1"
+                        android:textColor="@color/vigie_encre"
+                        android:textColorHint="@color/vigie_encre_douce" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/boutonDemarrer"
+                    style="@style/Widget.Material3.Button.Icon"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:minHeight="52dp"
+                    android:text="@string/bouton_demarrer_envoi"
+                    android:textSize="16sp"
+                    app:icon="@drawable/ic_camera"
+                    app:iconGravity="textStart" />
+
+                <!-- Aide : l'envoi s'arrête si l'application quitte l'écran -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/aide_gardez_ouvert"
+                    android:textColor="@color/vigie_encre_douce"
+                    android:textSize="13sp" />
+
+                <!-- Zone d'état (annoncée aux lecteurs d'écran à chaque changement) -->
+                <TextView
+                    android:id="@+id/messageEtat"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:accessibilityLiveRegion="polite"
+                    android:textColor="@color/vigie_encre"
+                    android:textSize="14sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

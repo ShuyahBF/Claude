@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import Champ from "@/components/Champ";
 import ChampMotDePasse from "@/components/ChampMotDePasse";
 import Fenetre from "@/components/Fenetre";
+import LiaisonTelephone from "@/components/LiaisonTelephone";
 import Picto from "@/components/Picto";
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
@@ -108,6 +109,10 @@ export default function FenetreCamera({ camera, reference, onFermer, onEnregistr
             </Champ>
           )}
 
+          {fiche.protocole === "telephone" && (creation
+            ? <p className="rounded-lg bg-primary-clair/60 px-3 py-2 text-sm text-slate-700 sm:col-span-2">Enregistrez la caméra : son <b>code de liaison</b> apparaîtra ici, à coller dans l'application Vigie du téléphone.</p>
+            : <LiaisonTelephone camera={camera} />)}
+
           {champs.includes("hote") && (
             <Champ libelle="Adresse de la caméra" picto="lien" obligatoire aide="Adresse IP ou nom de la caméra sur le réseau.">
               <input className="input pl-9" value={fiche.hote} onChange={changer("hote")} maxLength={255} placeholder="192.168.1.64" inputMode="url" autoCapitalize="none" />
@@ -160,7 +165,7 @@ export default function FenetreCamera({ camera, reference, onFermer, onEnregistr
 
         {/* Essai de connexion : jamais supposé, toujours vérifiable */}
         <div className="mt-4 flex flex-wrap items-start gap-3">
-          <button type="button" className="btn-secondaire" onClick={tester} disabled={essaiEnCours}>
+          <button type="button" className="btn-secondaire" onClick={tester} disabled={essaiEnCours || (creation && fiche.protocole === "telephone")}>
             <Picto nom="eclair" />{essaiEnCours ? "Essai En Cours…" : "Tester La Connexion"}
           </button>
           {essai && essai.erreur && <p className="flex-1 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{essai.erreur}</p>}

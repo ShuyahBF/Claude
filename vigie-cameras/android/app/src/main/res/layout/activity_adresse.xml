@@ -147,6 +147,19 @@
                     app:icon="@drawable/ic_verifier"
                     app:iconGravity="textStart" />
 
+                <!-- Bouton secondaire : ouvrir le mode caméra (le téléphone devient une caméra de la passerelle) -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/boutonModeCamera"
+                    style="@style/Widget.Material3.Button.OutlinedButton.Icon"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minHeight="52dp"
+                    android:text="@string/bouton_mode_camera"
+                    android:textSize="16sp"
+                    app:icon="@drawable/ic_camera"
+                    app:iconGravity="textStart" />
+
                 <!-- Message d'état : « Vérification en cours… » avec un rond qui tourne, puis le résultat -->
                 <LinearLayout
                     android:layout_width="match_parent"

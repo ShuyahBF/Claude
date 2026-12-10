@@ -37,4 +37,35 @@
     <string name="toujours_injoignable">Passerelle toujours injoignable</string>
     <string name="description_pictogramme_alerte">Pictogramme d\'alerte</string>
     <string name="aucune_application_lien">Aucune application ne peut ouvrir ce lien.</string>
+
+    <!-- ===== Écran « mode caméra » ===== -->
+    <string name="titre_camera">Mode Caméra</string>
+    <string name="sous_titre_camera">Ce téléphone devient une caméra de la passerelle</string>
+    <string name="bouton_mode_camera">Utiliser Ce Téléphone Comme Caméra</string>
+    <string name="camera_adresse_manquante">Enregistrez d\'abord l\'adresse de la passerelle.</string>
+    <string name="description_apercu_camera">Aperçu de la caméra du téléphone</string>
+    <string name="description_pictogramme_camera">Pictogramme de la caméra</string>
+    <string name="bouton_basculer_camera">Changer De Caméra</string>
+    <string name="libelle_code_liaison">Code de liaison *</string>
+    <string name="exemple_code_liaison">12.AbCdEf0123456789_-xyz</string>
+    <string name="aide_code_liaison">Affiché par le site Vigie (caméra de type « téléphone »). Il est secret : ne le partagez pas.</string>
+    <string name="afficher_saisie">Afficher la saisie</string>
+    <string name="masquer_saisie">Masquer la saisie</string>
+    <string name="bouton_demarrer_envoi">Démarrer L\'envoi</string>
+    <string name="bouton_arreter_envoi">Arrêter L\'envoi</string>
+    <string name="aide_gardez_ouvert">Gardez l\'application ouverte et le téléphone branché sur secteur.</string>
+    <string name="etat_pret">Prêt. Cadrez la scène, puis appuyez sur « Démarrer L\'envoi ».</string>
+    <string name="etat_demarrage">Démarrage de l\'envoi…</string>
+    <string name="etat_envoi">Envoi en cours : %1$d images/s · %2$d images envoyées</string>
+    <string name="etat_arrete">Envoi arrêté. %1$d images envoyées.</string>
+    <string name="etat_injoignable">Passerelle injoignable… nouvelle tentative toutes les 2 secondes. %1$d images envoyées.</string>
+    <string name="etat_trop_tentatives">La passerelle demande de ralentir (trop de tentatives)… nouvelle tentative dans 2 secondes.</string>
+    <string name="erreur_code_vide">Saisissez le code de liaison affiché par le site Vigie.</string>
+    <string name="erreur_code_invalide">Ce code de liaison n\'est pas valable. Il ressemble à : 12.AbCdEf0123456789_-xyz (copiez-le en entier depuis le site).</string>
+    <string name="erreur_code_refuse">Code de liaison refusé par la passerelle. Vérifiez le code affiché par le site (il a peut-être été renouvelé). Envoi arrêté.</string>
+    <string name="erreur_camera_supprimee">Cette caméra a été supprimée dans la passerelle. Envoi arrêté.</string>
+    <string name="erreur_image_trop_grande">La passerelle refuse les images (trop grandes). Envoi arrêté.</string>
+    <string name="erreur_permission_camera">L\'autorisation d\'utiliser la caméra a été refusée. Sans elle, le mode caméra ne peut pas fonctionner : appuyez sur « Démarrer L\'envoi » pour la redemander, ou autorisez la caméra dans les réglages Android de l\'application Vigie.</string>
+    <string name="erreur_camera_indisponible">Impossible d\'ouvrir cette caméra. Essayez l\'autre caméra, ou fermez l\'application qui l\'utilise.</string>
+    <string name="erreur_camera_absente">Ce téléphone n\'a pas de caméra utilisable.</string>
 </resources>

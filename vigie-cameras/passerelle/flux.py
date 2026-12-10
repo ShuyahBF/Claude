@@ -132,10 +132,95 @@ class SourceInstantane:
         self._client.close()
 
 
-def ouvrir_source(camera: dict, dossier_videos: str):
+class DepotTelephones:
+    """Boîte aux lettres des téléphones qui servent de caméra (mode « caméra » de l'application Vigie).
+    Le téléphone ENVOIE ses images à la passerelle (PUT /api/telephone/{id}/image) ; ici on ne garde que la
+    DERNIÈRE image de chaque téléphone, avec un numéro qui augmente à chaque image (comme un compteur).
+    Le lecteur de la caméra attend une image plus récente que la dernière qu'il a vue."""
+
+    def __init__(self):
+        self._attente = threading.Condition()
+        self._images = {}                    # id de la caméra → (numéro, octets JPEG, rotation en degrés, heure de réception)
+
+    def deposer(self, camera_id: int, octets: bytes, rotation: int):
+        """Appelé à chaque image reçue du téléphone ; réveille le lecteur qui attend."""
+        with self._attente:
+            numero = self._images.get(camera_id, (0,))[0] + 1
+            self._images[camera_id] = (numero, octets, rotation, time.monotonic())
+            self._attente.notify_all()
+
+    def numero(self, camera_id: int) -> int:
+        with self._attente:
+            return self._images.get(camera_id, (0,))[0]
+
+    def attendre(self, camera_id: int, apres: int, delai: float):
+        """Attend une image de numéro > `apres`, au plus `delai` secondes. Rend (numéro, octets, rotation) ou None."""
+        fin = time.monotonic() + delai
+        with self._attente:
+            while True:
+                actuelle = self._images.get(camera_id)
+                if actuelle and actuelle[0] > apres:
+                    return actuelle[0], actuelle[1], actuelle[2]
+                reste = fin - time.monotonic()
+                if reste <= 0:
+                    return None
+                self._attente.wait(reste)
+
+    def derniere(self, camera_id: int, age_max: float = 10.0):
+        """Dernière image reçue si elle a moins de `age_max` secondes (pour « Tester la connexion »), sinon None."""
+        with self._attente:
+            actuelle = self._images.get(camera_id)
+        if actuelle and time.monotonic() - actuelle[3] <= age_max:
+            return decoder_image_telephone(actuelle[1], actuelle[2])
+        return None
+
+    def oublier(self, camera_id: int):
+        with self._attente:
+            self._images.pop(camera_id, None)
+
+
+def decoder_image_telephone(octets: bytes, rotation: int):
+    """Transforme les octets JPEG reçus en image, redressée selon la rotation indiquée par le téléphone
+    (90 = le téléphone demande de tourner l'image de 90° dans le sens des aiguilles d'une montre). None si le JPEG est abîmé."""
+    image = cv2.imdecode(np.frombuffer(octets, np.uint8), cv2.IMREAD_COLOR)
+    if image is None:
+        return None
+    tourner = {90: cv2.ROTATE_90_CLOCKWISE, 180: cv2.ROTATE_180, 270: cv2.ROTATE_90_COUNTERCLOCKWISE}.get(rotation)
+    return cv2.rotate(image, tourner) if tourner is not None else image
+
+
+class SourceTelephone:
+    """Téléphone-caméra : les images ne sont pas LUES par la passerelle, elles lui sont ENVOYÉES (voir DepotTelephones)."""
+    message_coupure = "Plus d'image du téléphone : l'application Vigie est-elle ouverte en mode caméra, avec « Démarrer L'envoi » ?"
+
+    def __init__(self, depot: DepotTelephones, camera_id: int):
+        self._depot, self._camera_id = depot, camera_id
+        self._vu = depot.numero(camera_id)                         # on n'attend que les images POSTÉRIEURES à l'ouverture
+
+    def lire(self):
+        fin = time.monotonic() + DELAI_LECTURE_MS / 1000
+        while time.monotonic() < fin:
+            recu = self._depot.attendre(self._camera_id, self._vu, fin - time.monotonic())
+            if recu is None:
+                return None
+            self._vu = recu[0]
+            image = decoder_image_telephone(recu[1], recu[2])
+            if image is not None:                                  # une image abîmée est ignorée, on attend la suivante
+                return image
+        return None
+
+    def fermer(self):
+        pass
+
+
+def ouvrir_source(camera: dict, dossier_videos: str, depot: DepotTelephones = None):
     """Ouvre la source d'images d'une fiche de caméra. Lève ErreurFlux (en français) en cas d'échec."""
     try:
         protocole = camera.get("protocole")
+        if protocole == "telephone":
+            if depot is None:
+                raise ErreurFlux("Un téléphone se connecte par l'application Vigie (mode caméra), pas depuis la passerelle.")
+            return SourceTelephone(depot, int(camera["id"]))
         if protocole == "onvif":
             # ONVIF : on demande d'abord à la caméra l'adresse de son flux principal, puis on l'ouvre en RTSP
             construire_adresse(camera, False)                      # contrôle de la fiche (hôte, port) : lève ErreurCamera si incomplète
@@ -238,10 +323,10 @@ class FiltreEvenements:
 # Le lecteur d'UNE caméra
 # -----------------------------------------------------------------------------
 class Lecteur(threading.Thread):
-    def __init__(self, camera: dict, stockage: Stockage, detecteurs: Detecteurs):
+    def __init__(self, camera: dict, stockage: Stockage, detecteurs: Detecteurs, depot: DepotTelephones = None):
         super().__init__(daemon=True, name=f"camera-{camera['id']}")
         self.camera = camera
-        self._stockage, self._detecteurs = stockage, detecteurs
+        self._stockage, self._detecteurs, self._depot = stockage, detecteurs, depot
         self._arret = threading.Event()
         self._verrou = threading.Lock()
         self._image = None                    # dernière image reçue
@@ -269,13 +354,13 @@ class Lecteur(threading.Thread):
             source = None
             try:
                 self.etat, self.message = "connexion", ""
-                source = ouvrir_source(self.camera, self._stockage.dossier_videos)
+                source = ouvrir_source(self.camera, self._stockage.dossier_videos, self._depot)
                 detecteur_visages = self._detecteurs.nouveau_detecteur_visages() if self.camera.get("detecter_visages") else None
                 compteur, debut = 0, time.monotonic()
                 while not self._arret.is_set():
                     image = source.lire()
                     if image is None or not image.size:
-                        raise ErreurFlux("Le flux vidéo s'est interrompu : nouvelle tentative en cours.")
+                        raise ErreurFlux(getattr(source, "message_coupure", "Le flux vidéo s'est interrompu : nouvelle tentative en cours."))
                     self.etat, attente = "en_direct", 2.0
                     with self._verrou:
                         self._image = image
@@ -386,6 +471,7 @@ class Lecteur(threading.Thread):
 class Gestionnaire:
     def __init__(self, stockage: Stockage, detecteurs: Detecteurs):
         self._stockage, self._detecteurs = stockage, detecteurs
+        self.depot = DepotTelephones()       # images envoyées par les téléphones qui servent de caméra
         self._lecteurs = {}
         self._verrou = threading.Lock()
         self._arret = threading.Event()
@@ -409,7 +495,7 @@ class Gestionnaire:
             camera = self._stockage.camera(camera_id)
             if camera is None:
                 return None
-            nouveau = Lecteur(camera, self._stockage, self._detecteurs)
+            nouveau = Lecteur(camera, self._stockage, self._detecteurs, self.depot)
             self._lecteurs[camera_id] = nouveau
             nouveau.start()
             return nouveau

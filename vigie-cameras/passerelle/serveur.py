@@ -17,6 +17,7 @@
 # =============================================================================
 import asyncio
 import base64
+import hmac
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -42,6 +43,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 journal = logging.getLogger("vigie")
 
 ICI = os.path.dirname(os.path.abspath(__file__))
+
+IMAGE_TELEPHONE_MAX = 3_000_000      # octets : au-delà, l'image reçue d'un téléphone est refusée (un JPEG de 1280×720 fait ~100 Ko)
 
 
 # -----------------------------------------------------------------------------
@@ -134,6 +137,7 @@ def creer_application(dossier_donnees: str = None, dossier_site: str = None, dem
     gestionnaire = Gestionnaire(stockage, detecteurs)
     billets = Billets()
     limiteur = Limiteur()
+    limiteur_cles = Limiteur(maximum=20)       # frein aux codes de liaison faux envoyés au même endroit (20 par minute et par adresse)
     attente_jpeg = image_d_attente()
 
     @asynccontextmanager
@@ -286,6 +290,8 @@ def creer_application(dossier_donnees: str = None, dossier_site: str = None, dem
     def creer_camera(saisie: FicheCamera, _=Depends(connecte)):
         fiche = saisie.model_dump()
         fiche["mot_de_passe"] = fiche["mot_de_passe"] or ""
+        if fiche["protocole"] == "telephone":
+            fiche["mot_de_passe"] = nouveau_jeton()                # la clé de liaison est choisie par la passerelle, jamais saisie
         controler(fiche)
         identifiant = stockage.ajouter_camera(fiche)
         gestionnaire.relancer(identifiant)
@@ -297,6 +303,9 @@ def creer_application(dossier_donnees: str = None, dossier_site: str = None, dem
         fiche = saisie.model_dump()
         if fiche["mot_de_passe"] is None:
             fiche["mot_de_passe"] = ancienne.get("mot_de_passe") or ""     # champ laissé vide : on garde l'ancien
+        if fiche["protocole"] == "telephone":
+            # La clé de liaison reste celle d'origine (sinon le téléphone déjà lié serait refusé) ; on en crée une si la fiche n'en avait pas
+            fiche["mot_de_passe"] = (ancienne.get("mot_de_passe") if ancienne.get("protocole") == "telephone" else "") or nouveau_jeton()
         controler(fiche)
         stockage.modifier_camera(camera_id, fiche)
         gestionnaire.relancer(camera_id)
@@ -306,6 +315,7 @@ def creer_application(dossier_donnees: str = None, dossier_site: str = None, dem
     def supprimer_camera(camera_id: int, _=Depends(connecte)):
         camera_ou_404(camera_id)
         gestionnaire.arreter(camera_id)
+        gestionnaire.depot.oublier(camera_id)
         stockage.supprimer_camera(camera_id)
         return {"ok": True}
 
@@ -318,15 +328,70 @@ def creer_application(dossier_donnees: str = None, dossier_site: str = None, dem
             ancienne = stockage.camera(fiche["id"]) if fiche.get("id") else None
             fiche["mot_de_passe"] = (ancienne or {}).get("mot_de_passe") or ""
         controler(fiche)
-        try:
-            image = essayer_connexion(fiche, stockage.dossier_videos)
-        except ErreurFlux as e:
-            raise HTTPException(502, str(e)) from e
+        if fiche["protocole"] == "telephone":
+            # Un téléphone ne se « teste » pas depuis la passerelle : on montre la dernière image qu'il a envoyée (moins de 10 s)
+            image = gestionnaire.depot.derniere(fiche["id"]) if fiche.get("id") else None
+            if image is None:
+                raise HTTPException(502, "Aucune image reçue du téléphone : enregistrez la caméra, ouvrez l'application Vigie en mode caméra, collez le code de liaison puis touchez « Démarrer L'envoi ».")
+        else:
+            try:
+                image = essayer_connexion(fiche, stockage.dossier_videos)
+            except ErreurFlux as e:
+                raise HTTPException(502, str(e)) from e
         hauteur, largeur = image.shape[:2]
         apercu = cv2.resize(image, (640, int(640 * hauteur / largeur))) if largeur > 640 else image
         jpeg = cv2.imencode(".jpg", apercu, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
         return {"largeur": largeur, "hauteur": hauteur, "adresse": masquer(construire_adresse(fiche)),
                 "image": "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()}
+
+    # ------------------------------------------------------------ téléphone utilisé comme caméra
+    def code_de_liaison(camera: dict) -> str:
+        """Code à coller dans l'application : « <numéro de la caméra>.<clé secrète> »."""
+        return f"{camera['id']}.{camera.get('mot_de_passe') or ''}"
+
+    def camera_telephone_ou_404(camera_id: int) -> dict:
+        camera = camera_ou_404(camera_id)
+        if camera.get("protocole") != "telephone":
+            raise HTTPException(404, "Cette caméra n'est pas un téléphone.")
+        return camera
+
+    @app.get("/api/cameras/{camera_id}/liaison")
+    def lire_liaison(camera_id: int, _=Depends(connecte)):
+        """Le code de liaison d'un téléphone (secret : réservé à la personne connectée)."""
+        return {"code": code_de_liaison(camera_telephone_ou_404(camera_id))}
+
+    @app.post("/api/cameras/{camera_id}/liaison/renouveler")
+    def renouveler_liaison(camera_id: int, _=Depends(connecte)):
+        """Nouveau code de liaison : l'ancien cesse de marcher tout de suite (téléphone perdu, code divulgué)."""
+        camera_telephone_ou_404(camera_id)
+        stockage.modifier_camera(camera_id, {"mot_de_passe": nouveau_jeton()})
+        return {"code": code_de_liaison(stockage.camera(camera_id))}
+
+    @app.put("/api/telephone/{camera_id}/image")
+    async def recevoir_image_telephone(camera_id: int, request: Request, x_cle_vigie: str = Header(default=""), x_rotation: str = Header(default="0")):
+        """Le téléphone envoie ICI chaque image (corps = JPEG). Pas de session : la clé du code de liaison (en-tête
+        X-Cle-Vigie) fait office d'identification, comparée en temps constant."""
+        adresse = request.client.host if request.client else "?"
+        camera = stockage.camera(camera_id)
+        if camera is None or camera.get("protocole") != "telephone":
+            raise HTTPException(404, "Cette caméra n'existe plus sur la passerelle.")
+        cle = camera.get("mot_de_passe") or ""
+        if not cle or not hmac.compare_digest(cle.encode(), x_cle_vigie.encode()):
+            if not limiteur_cles.autorise(adresse):
+                raise HTTPException(429, "Trop de codes de liaison refusés : patientez une minute.")
+            raise HTTPException(401, "Code de liaison refusé.")
+        if int(request.headers.get("content-length") or 0) > IMAGE_TELEPHONE_MAX:
+            raise HTTPException(413, "Image trop grande.")
+        corps = await request.body()
+        if len(corps) > IMAGE_TELEPHONE_MAX:
+            raise HTTPException(413, "Image trop grande.")
+        if corps[:2] != b"\xff\xd8":
+            raise HTTPException(422, "Une image JPEG est attendue.")
+        rotation = int(x_rotation) if x_rotation in ("0", "90", "180", "270") else 0
+        gestionnaire.depot.deposer(camera_id, corps, rotation)
+        if camera.get("surveillance"):
+            gestionnaire.lecteur(camera_id)                        # surveillance continue : les détections tournent dès que le téléphone envoie
+        return {"ok": True}
 
     @app.get("/api/cameras/{camera_id}/etat")
     def etat_camera(camera_id: int, regarder: bool = False, _=Depends(connecte)):

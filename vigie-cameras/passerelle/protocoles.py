@@ -42,6 +42,9 @@ PROTOCOLES = [
     {"code": "usb", "nom": "Webcam / caméra USB branchée sur la passerelle", "port": None,
      "champs": ["numero"],
      "aide": "Caméra branchée sur le PC de la passerelle : 0 = première caméra, 1 = deuxième…"},
+    {"code": "telephone", "nom": "Téléphone — utiliser un téléphone comme caméra", "port": None,
+     "champs": [],
+     "aide": "Le téléphone filme avec l'application Vigie (mode caméra) et envoie les images à la passerelle. Un code de liaison est fourni après l'enregistrement."},
     {"code": "fichier", "nom": "Fichier vidéo (essai sans caméra)", "port": None,
      "champs": ["fichier"],
      "aide": "Vidéo déposée dans le dossier « videos » des données de la passerelle : pratique pour essayer les détections."},
@@ -79,6 +82,10 @@ FABRICANTS = [
     {"nom": "D-Link", "port": 554, "principal": "/live1.sdp", "secondaire": "/live2.sdp"},
     {"nom": "Mobotix", "port": 554, "principal": "/mobotix.h264", "secondaire": "/mobotix.mjpeg"},
 ]
+
+
+# Texte affiché à la place d'une adresse pour une caméra « téléphone » (il n'y a pas d'adresse à ouvrir)
+LIBELLE_TELEPHONE = "Téléphone (application Vigie)"
 
 
 class ErreurCamera(ValueError):
@@ -134,6 +141,10 @@ def construire_adresse(camera: dict, avec_identifiants: bool = True):
             raise ErreurCamera("Le numéro de la webcam doit être compris entre 0 et 63.")
         return numero
 
+    # --- Téléphone : aucune adresse à ouvrir, c'est le téléphone qui ENVOIE ses images à la passerelle ---
+    if protocole == "telephone":
+        return LIBELLE_TELEPHONE
+
     # --- Fichier vidéo : seulement un NOM de fichier (le dossier est imposé par la passerelle) ---
     if protocole == "fichier":
         nom = (camera.get("chemin") or "").strip()
@@ -188,7 +199,7 @@ def masquer(adresse) -> str:
     if not isinstance(adresse, str):
         return f"Webcam n° {adresse}"
     if "://" not in adresse:
-        return adresse
+        return adresse                                           # webcam, nom de fichier, libellé « téléphone » : rien à masquer
     schema, reste = adresse.split("://", 1)
     autorite, barre, suite = reste.partition("/")
     if "@" in autorite:

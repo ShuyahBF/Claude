@@ -263,6 +263,12 @@ class MainActivity : AppCompatActivity() {
         startActivity(Intent(this, AdresseActivity::class.java))
     }
 
+    /** Ouvre l'écran « mode caméra » (window.VigieAndroid.ouvrirModeCamera() depuis le site). */
+    fun ouvrirModeCamera() {
+        if (isFinishing || isDestroyed) return
+        startActivity(Intent(this, CameraActivity::class.java))
+    }
+
     /** Ouvre un lien HORS de l'application : navigateur pour un site, composeur pour « tel: », messagerie pour « mailto: »… */
     private fun ouvrirHorsApplication(cible: Uri) {
         try {
