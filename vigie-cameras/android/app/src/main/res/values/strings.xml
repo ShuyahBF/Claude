@@ -38,6 +38,15 @@
     <string name="description_pictogramme_alerte">Pictogramme d\'alerte</string>
     <string name="aucune_application_lien">Aucune application ne peut ouvrir ce lien.</string>
 
+    <!-- ===== Mode découverte (application sans adresse de passerelle) ===== -->
+    <string name="titre_decouverte_absente">Mode découverte indisponible</string>
+    <string name="detail_decouverte_absente">Le mode découverte n\'est pas inclus dans cette version de l\'application. Saisissez l\'adresse de la passerelle pour utiliser Vigie.</string>
+    <string name="bouton_saisir_adresse">Saisir L\'adresse</string>
+    <string name="decouverte_chargee">Mode découverte affiché</string>
+    <string name="decouverte_toujours_absente">Mode découverte toujours indisponible</string>
+    <string name="retour_decouverte">Adresse retirée : retour au mode découverte</string>
+    <string name="bouton_retour_decouverte">Retour Au Mode Découverte</string>
+
     <!-- ===== Écran « mode caméra » ===== -->
     <string name="titre_camera">Mode Caméra</string>
     <string name="sous_titre_camera">Ce téléphone devient une caméra de la passerelle</string>
@@ -53,7 +62,24 @@
     <string name="masquer_saisie">Masquer la saisie</string>
     <string name="bouton_demarrer_envoi">Démarrer L\'envoi</string>
     <string name="bouton_arreter_envoi">Arrêter L\'envoi</string>
-    <string name="aide_gardez_ouvert">Gardez l\'application ouverte et le téléphone branché sur secteur.</string>
+    <string name="aide_gardez_ouvert">L\'envoi continue écran éteint et application en arrière-plan (une notification permanente le signale). Pour une longue durée, branchez le téléphone sur secteur.</string>
+    <string name="aide_batterie">Si l\'envoi s\'arrête écran éteint, désactivez l\'optimisation de la batterie pour Vigie : certains fabricants arrêtent les applications en arrière-plan.</string>
+    <string name="bouton_regler_batterie">Régler La Batterie</string>
+    <string name="reglage_batterie_indisponible">Impossible d\'ouvrir les réglages de la batterie sur ce téléphone. Ouvrez les réglages Android, puis Applications, Vigie, Batterie.</string>
+    <string name="apercu_indisponible">Aperçu indisponible pendant l\'envoi : arrêtez pour recadrer</string>
+    <string name="note_notifications_refusees">Notifications refusées : l\'envoi fonctionne quand même, mais la notification (avec son bouton « Arrêter ») ne s\'affiche pas. Autorisez les notifications de Vigie dans les réglages Android pour la voir.</string>
+    <string name="erreur_service_refuse">Android a refusé de démarrer l\'envoi en arrière-plan. Réessayez avec l\'application ouverte au premier plan.</string>
+
+    <!-- ===== Service d\'envoi : notification permanente ===== -->
+    <string name="canal_envoi_nom">Envoi de la caméra</string>
+    <string name="canal_envoi_description">Notification affichée tant que ce téléphone envoie ses images à la passerelle Vigie.</string>
+    <string name="notif_titre">Vigie envoie la caméra du téléphone</string>
+    <string name="notif_demarrage">Démarrage de l\'envoi…</string>
+    <string name="notif_envoi">Envoi en cours vers la passerelle</string>
+    <string name="notif_reseau">Passerelle injoignable : nouvelle tentative…</string>
+    <string name="notif_trop">La passerelle demande de ralentir…</string>
+    <string name="notif_arreter">Arrêter</string>
+    <string name="notif_arret_titre">Vigie : envoi arrêté</string>
     <string name="etat_pret">Prêt. Cadrez la scène, puis appuyez sur « Démarrer L\'envoi ».</string>
     <string name="etat_demarrage">Démarrage de l\'envoi…</string>
     <string name="etat_envoi">Envoi en cours : %1$d images/s · %2$d images envoyées</string>

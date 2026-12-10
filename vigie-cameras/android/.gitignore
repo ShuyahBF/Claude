@@ -3,6 +3,8 @@ build/
 .gradle/
 # Chemin du SDK Android de CE poste (propre à chaque machine)
 local.properties
+# Mode découverte : site fabriqué côté site (cd site && npm run construire-android), jamais commité
+app/src/main/assets/demo/
 # Fichiers produits : jamais dans le dépôt
 *.apk
 *.aab

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Écran « Mode Caméra » : aperçu de la caméra, code de liaison, bouton Démarrer / Arrêter et zone d'état.
+  Écran « Mode Caméra » (écran de COMMANDE de l'envoi) : cadrage, code de liaison, bouton Démarrer / Arrêter, batterie et zone d'état.
   Pour un développeur WinDev : c'est la description de la fenêtre ; le code est dans CameraActivity.kt.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -69,15 +69,32 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-            <!-- Aperçu de la caméra : fond noir tant qu'elle n'est pas ouverte -->
-            <androidx.camera.view.PreviewView
-                android:id="@+id/apercu"
+            <!-- Cadrage : l'aperçu n'est actif que quand l'envoi est ARRÊTÉ. Pendant l'envoi, la caméra appartient au service
+                 d'envoi : l'aperçu est caché et le texte « Aperçu indisponible… » s'affiche à sa place. -->
+            <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="260dp"
-                android:background="@color/vigie_petrole"
-                android:contentDescription="@string/description_apercu_camera"
-                app:implementationMode="compatible"
-                app:scaleType="fitCenter" />
+                android:background="@color/vigie_petrole">
+
+                <androidx.camera.view.PreviewView
+                    android:id="@+id/apercu"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@string/description_apercu_camera"
+                    app:implementationMode="compatible"
+                    app:scaleType="fitCenter" />
+
+                <TextView
+                    android:id="@+id/texteApercuIndisponible"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:padding="24dp"
+                    android:text="@string/apercu_indisponible"
+                    android:textColor="@color/vigie_blanc"
+                    android:textSize="15sp"
+                    android:visibility="gone" />
+            </FrameLayout>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/boutonBasculer"
@@ -164,7 +181,7 @@
                     app:icon="@drawable/ic_camera"
                     app:iconGravity="textStart" />
 
-                <!-- Aide : l'envoi s'arrête si l'application quitte l'écran -->
+                <!-- Aide : l'envoi continue écran éteint et application en arrière-plan -->
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -172,6 +189,38 @@
                     android:text="@string/aide_gardez_ouvert"
                     android:textColor="@color/vigie_encre_douce"
                     android:textSize="13sp" />
+
+                <!-- Visible seulement si l'autorisation des notifications est refusée (Android 13+) -->
+                <TextView
+                    android:id="@+id/noteNotifications"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/note_notifications_refusees"
+                    android:textColor="@color/vigie_erreur"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
+
+                <!-- Conseil batterie + bouton vers les réglages Android d'optimisation de la batterie -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/aide_batterie"
+                    android:textColor="@color/vigie_encre_douce"
+                    android:textSize="13sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/boutonBatterie"
+                    style="@style/Widget.Material3.Button.OutlinedButton.Icon"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minHeight="48dp"
+                    android:text="@string/bouton_regler_batterie"
+                    android:textSize="15sp"
+                    app:icon="@drawable/ic_modifier"
+                    app:iconGravity="textStart" />
 
                 <!-- Zone d'état (annoncée aux lecteurs d'écran à chaque changement) -->
                 <TextView

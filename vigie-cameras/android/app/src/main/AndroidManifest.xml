@@ -10,6 +10,14 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Envoi en arrière-plan (mode caméra) :
+         FOREGROUND_SERVICE + FOREGROUND_SERVICE_CAMERA (Android 14) : service de premier plan de type « caméra » ;
+         POST_NOTIFICATIONS (Android 13+) : afficher la notification permanente (demandée à l'exécution ; si elle est refusée, l'envoi marche quand même) ;
+         WAKE_LOCK : garder le processeur et le Wi-Fi éveillés écran éteint pendant l'envoi. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- required="false" : l'application reste installable sur un appareil sans caméra (le site s'affiche quand même) -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
@@ -30,7 +38,7 @@
 
         <!--
           Écran principal (le site dans une fenêtre intégrée). C'est lui qu'ouvre l'icône de l'application ;
-          s'il n'y a pas encore d'adresse enregistrée, il passe aussitôt la main à AdresseActivity.
+          sans adresse enregistrée, il affiche le « mode découverte » (site local aux données fictives, sans passerelle).
           configChanges : quand on tourne le téléphone, l'écran n'est PAS recréé (la page du site reste où elle en était).
         -->
         <activity
@@ -43,7 +51,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Écran de réglage : saisie et vérification de l'adresse de la passerelle.
+        <!-- Écran de réglage : saisie et vérification de l'adresse de la passerelle (ouvert à la demande, jamais obligatoire).
              adjustResize : l'écran se réduit quand le clavier s'ouvre, le bouton reste visible. -->
         <activity
             android:name=".AdresseActivity"
@@ -52,12 +60,21 @@
             android:windowSoftInputMode="adjustResize" />
 
         <!-- Écran « mode caméra » : le téléphone filme et envoie les images à la passerelle.
-             configChanges : la rotation du téléphone ne recrée pas l'écran (l'envoi en cours continue sans coupure). -->
+             C'est l'écran de COMMANDE : l'envoi lui-même est fait par EnvoiCameraService (il continue si cet écran est fermé).
+             configChanges : la rotation du téléphone ne recrée pas l'écran. -->
         <activity
             android:name=".CameraActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
             android:exported="false"
             android:label="@string/titre_camera"
             android:windowSoftInputMode="adjustResize" />
+
+        <!-- Service de PREMIER PLAN du mode caméra : il possède la caméra et envoie les images à la passerelle, écran éteint
+             ou application en arrière-plan. foregroundServiceType="camera" : obligatoire dès Android 14 pour utiliser la caméra.
+             exported="false" : aucune autre application ne peut le démarrer. -->
+        <service
+            android:name=".EnvoiCameraService"
+            android:exported="false"
+            android:foregroundServiceType="camera" />
     </application>
 </manifest>

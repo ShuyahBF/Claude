@@ -20,8 +20,8 @@ android {
         targetSdk = 35
         // versionCode : nombre entier qui DOIT augmenter de 1 à chaque APK livré ;
         // versionName : numéro affiché à l'utilisateur (et rendu au site par window.VigieAndroid.versionApplication())
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
     }
 
     // ------------------------------------------------------------------------------------------
@@ -105,4 +105,33 @@ dependencies {
     implementation("androidx.camera:camera-camera2:1.3.4")
     implementation("androidx.camera:camera-lifecycle:1.3.4")
     implementation("androidx.camera:camera-view:1.3.4")
+    // LifecycleService : service Android qui possède un « cycle de vie » ; il permet à CameraX de lier la caméra au SERVICE
+    // d'envoi (EnvoiCameraService), donc de continuer à filmer écran éteint, application en arrière-plan.
+    implementation("androidx.lifecycle:lifecycle-service:2.8.7")
+    // WebViewAssetLoader : affiche en https://appassets.androidplatform.net/ les fichiers du « mode découverte » embarqués
+    // dans l'application (dossier assets/demo), sans jamais ouvrir de fichier « file:// ».
+    implementation("androidx.webkit:webkit:1.11.0")
 }
+
+// ---------------------------------------------------------------------------------------------
+// Avertissement « mode découverte absent ».
+// Le site du mode découverte (données fictives, sans passerelle) est GÉNÉRÉ côté site puis copié dans
+// app/src/main/assets/demo/ (ce dossier n'est pas dans le dépôt). S'il manque, la compilation RÉUSSIT quand même,
+// mais l'application affichera « mode découverte non inclus » : cette tâche prévient le développeur avant la compilation.
+// ---------------------------------------------------------------------------------------------
+val verifierModeDecouverte by tasks.registering {
+    // Fichier d'entrée du mode découverte (capturé ici : la tâche ne dépend pas de l'objet « project » à l'exécution)
+    val pageDecouverte = layout.projectDirectory.file("src/main/assets/demo/index.html").asFile
+    // Toujours exécutée (jamais « à jour »), pour que l'avertissement s'affiche à chaque compilation
+    outputs.upToDateWhen { false }
+    doLast {
+        if (!pageDecouverte.exists()) {
+            logger.warn(
+                "ATTENTION : le mode découverte n'est pas inclus (src/main/assets/demo/index.html est absent). " +
+                    "Construisez-le : cd site && npm run construire-android"
+            )
+        }
+    }
+}
+// Lancée avant toute compilation de l'application
+tasks.named("preBuild") { dependsOn(verifierModeDecouverte) }

@@ -12,7 +12,14 @@ import path from 'node:path'
 // Mode « demo » (npm run construire-demo) : site de DÉCOUVERTE embarqué dans l'application Android, sans passerelle.
 // Adresses relatives (base « ./ ») car il est servi depuis le dossier assets de l'application, dans dist-demo/.
 export default defineConfig(({ mode }) => ({
-  plugins: [react()],
+  plugins: [react(), {
+    // Mode découverte : politique de sécurité qui interdit toute connexion réseau sortante du site embarqué
+    // (en plus du blocage fait par l'application Android : double protection)
+    name: 'csp-decouverte',
+    transformIndexHtml: (html) => (mode === 'demo'
+      ? html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'" />`)
+      : html),
+  }],
   base: mode === 'demo' ? './' : '/',
   build: { outDir: mode === 'demo' ? 'dist-demo' : 'dist' },
   resolve: {

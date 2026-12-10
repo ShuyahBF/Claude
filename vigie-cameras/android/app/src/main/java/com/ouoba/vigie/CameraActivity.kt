@@ -1,30 +1,21 @@
 package com.ouoba.vigie
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.ImageFormat
-import android.graphics.Rect
-import android.graphics.YuvImage
+import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
+import android.provider.Settings
 import android.text.method.PasswordTransformationMethod
-import android.util.Size
 import android.view.Surface
 import android.view.View
-import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
-import androidx.camera.core.ImageAnalysis
-import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
-import androidx.camera.core.resolutionselector.ResolutionSelector
-import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
@@ -38,82 +29,76 @@ import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
-import java.io.ByteArrayOutputStream
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * ÉCRAN « Mode Caméra » : le téléphone filme avec sa caméra et ENVOIE les images à la passerelle Vigie
+ * ÉCRAN « Mode Caméra » = écran de COMMANDE de l'envoi des images à la passerelle Vigie
  * (qui fait elle-même les détections de visages et de plaques).
  *
- * Fonctionnement, en gros (pour un développeur WinDev) :
- *   1. CameraX (bibliothèque de Google) ouvre la caméra et fournit deux flux d'images :
- *        - l'APERÇU, affiché à l'écran pour cadrer ;
- *        - l'ANALYSE (ImageAnalysis) : une image après l'autre, remise à la procédure « analyser » sur un fil dédié.
- *   2. « analyser » ne garde qu'environ 4 images par seconde, et seulement si l'envoi précédent est terminé ;
- *      l'image gardée est transformée en JPEG puis confiée à UN SEUL fil d'envoi (« fil d'envoi »), qui la poste à la passerelle.
- *      Les images en trop sont simplement jetées : on ne fait jamais de file d'attente (sinon la mémoire gonflerait).
- *   3. Le résultat de chaque envoi (accepté, refusé, réseau coupé) met à jour la zone d'état de l'écran.
+ * L'envoi lui-même n'est PLUS fait ici : il est fait par le service EnvoiCameraService, qui continue écran éteint
+ * et application en arrière-plan. Cet écran sert à :
+ *   1. CADRER la scène avec un aperçu (seulement quand l'envoi est arrêté) ;
+ *   2. saisir le code de liaison (avec son pictogramme œil) et choisir la caméra avant ou arrière ;
+ *   3. DÉMARRER / ARRÊTER l'envoi ;
+ *   4. AFFICHER l'état réel de l'envoi (images par seconde, total, erreurs), lu dans EtatEnvoiCamera : on peut fermer cet écran
+ *      pendant l'envoi, le rouvrir (notification, ou application) et retrouver l'état exact.
  *
- * Il n'y a PAS de service d'arrière-plan : si l'écran quitte l'avant-plan (touche Accueil, appel…), l'envoi s'arrête proprement.
- * Tant que l'envoi tourne, l'écran reste allumé (FLAG_KEEP_SCREEN_ON).
+ * Une seule caméra, un seul propriétaire : pendant l'envoi la caméra est au SERVICE (l'aperçu est indisponible) ;
+ * au démarrage cet écran libère son aperçu avant de lancer le service, et il le rouvre seulement après l'arrêt du service.
+ *
+ * Pour un développeur WinDev : une « Activity » est une fenêtre ; onCreate est son code d'initialisation ;
+ * le dessin de la fenêtre est dans res/layout/activity_camera.xml.
  */
 class CameraActivity : AppCompatActivity() {
 
     // ---------- Éléments de l'écran (reliés dans onCreate) ----------
     private lateinit var apercu: PreviewView
+    private lateinit var texteApercuIndisponible: TextView
     private lateinit var cadreCode: TextInputLayout
     private lateinit var champCode: TextInputEditText
     private lateinit var boutonDemarrer: MaterialButton
     private lateinit var boutonBasculer: MaterialButton
+    private lateinit var noteNotifications: TextView
     private lateinit var messageEtat: TextView
 
-    // ---------- CameraX ----------
+    // ---------- Aperçu de cadrage (CameraX) ----------
     private var fournisseur: ProcessCameraProvider? = null
-    private var camera: Camera? = null
-    private var analyse: ImageAnalysis? = null
+
+    // Cas d'usage « aperçu » lié à cet écran ; null quand la caméra est libérée
+    private var casApercu: Preview? = null
+
+    // Vrai pendant que l'ouverture asynchrone de l'aperçu est en cours (évite deux ouvertures à la fois)
+    private var ouvertureApercuEnCours = false
+
     // Caméra choisie : arrière par défaut, la bascule passe à l'avant (et inversement)
     private var camerArriere = true
 
-    // ---------- Fils de travail ----------
-    // Un fil pour l'ANALYSE des images (CameraX y appelle « analyser ») et UN SEUL fil pour l'ENVOI réseau.
-    // Créés une fois pour toute la vie de l'écran, libérés dans onDestroy : aucun fil n'est créé par image.
-    private val filAnalyse: ExecutorService = Executors.newSingleThreadExecutor()
-    private val filEnvoi: ExecutorService = Executors.newSingleThreadExecutor()
-    // Pour revenir sur le fil principal (le seul autorisé à toucher à l'écran)
-    private val filPrincipal = Handler(Looper.getMainLooper())
+    // Vrai entre onStart et onStop : l'aperçu ne s'ouvre que si l'écran est visible
+    private var visible = false
 
-    // ---------- État de l'envoi ----------
-    // Vrai tant que l'utilisateur n'a pas arrêté l'envoi (lu par le fil d'analyse : d'où @Volatile)
-    @Volatile private var envoiActif = false
-    // Numéro de la session d'envoi : incrémenté à chaque Démarrer/Arrêter. Un résultat réseau qui arrive d'une
-    // ancienne session (arrêtée entre-temps) est ignoré.
-    private val numeroSession = AtomicInteger(0)
-    // Vrai pendant qu'une image est en cours d'envoi : on n'en prépare pas une autre
-    private val envoiEnCours = AtomicBoolean(false)
-    // Heure (horloge du système, en ms) avant laquelle on ne prend pas d'image : régulation à ~4 images/s, ou pause de 2 s après un échec
-    @Volatile private var prochaineImageApres = 0L
-    // Compteurs d'images acceptées par la passerelle
-    private val totalEnvoyees = AtomicInteger(0)
-    private var totalALaSecondePrecedente = 0
-    // Message d'erreur passager (réseau coupé…) ; null quand tout va bien. Touché seulement sur le fil principal.
-    private var erreurPassagere: String? = null
-    // Paramètres de la session, figés au démarrage (lus par le fil d'envoi)
-    @Volatile private var urlEnvoi = ""
-    @Volatile private var cleLiaison = ""
-    // Connexion en cours (pour la couper tout de suite à l'arrêt)
-    @Volatile private var connexionCourante: java.net.HttpURLConnection? = null
+    // La demande de l'autorisation des notifications n'est faite qu'une fois par ouverture de l'écran
+    private var notificationDejaDemandee = false
 
-    // Demande de l'autorisation CAMERA. Le résultat arrive ici : accordée → on ouvre la caméra ; refusée → message clair.
-    private val demandeAutorisation = registerForActivityResult(ActivityResultContracts.RequestPermission()) { accordee ->
+    // Dernier état affiché (pour repérer le passage « envoi en cours » → « arrêté sur erreur »)
+    private var etatPrecedent: EtatEnvoiCamera.Etat? = null
+
+    // Abonnement à l'état de l'envoi (gardé dans une variable pour pouvoir se désabonner exactement avec le même objet)
+    private val abonnement: (EtatEnvoiCamera.Etat) -> Unit = { etat -> afficherEtatEnvoi(etat) }
+
+    // Demande de l'autorisation CAMERA : accordée → on ouvre l'aperçu ; refusée → message clair.
+    private val demandeCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { accordee ->
         if (accordee) {
-            ouvrirCamera()
+            synchroniserApercu()
         } else {
-            afficherEtat(getString(R.string.erreur_permission_camera), erreur = true)
+            afficherMessage(getString(R.string.erreur_permission_camera), erreur = true)
             Toast.makeText(this, R.string.erreur_permission_camera, Toast.LENGTH_LONG).show()
         }
+    }
+
+    // Demande de l'autorisation des NOTIFICATIONS (Android 13+). Qu'elle soit accordée ou refusée, l'envoi démarre :
+    // sans notification visible, il fonctionne quand même (la note d'information sous le bouton le précise).
+    private val demandeNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        mettreAJourNoteNotifications()
+        demarrer()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -128,10 +113,12 @@ class CameraActivity : AppCompatActivity() {
         ajusterAuxBarresDuTelephone()
 
         apercu = findViewById(R.id.apercu)
+        texteApercuIndisponible = findViewById(R.id.texteApercuIndisponible)
         cadreCode = findViewById(R.id.cadreCode)
         champCode = findViewById(R.id.champCode)
         boutonDemarrer = findViewById(R.id.boutonDemarrer)
         boutonBasculer = findViewById(R.id.boutonBasculer)
+        noteNotifications = findViewById(R.id.noteNotifications)
         messageEtat = findViewById(R.id.messageEtat)
 
         // Pré-remplir avec le code déjà enregistré (première création seulement : après rotation Android garde la saisie)
@@ -144,11 +131,40 @@ class CameraActivity : AppCompatActivity() {
 
         boutonDemarrer.setOnClickListener { basculerEnvoi() }
         boutonBasculer.setOnClickListener { changerDeCamera() }
+        findViewById<View>(R.id.boutonBatterie).setOnClickListener { ouvrirReglagesBatterie() }
 
-        afficherEtat(getString(R.string.etat_pret), erreur = false)
+        // Autorisation de la caméra : demandée à la première ouverture si elle manque (l'aperçu en dépend)
+        if (savedInstanceState == null && !autorisationCameraAccordee() && !EtatEnvoiCamera.etat.actif) {
+            demandeCamera.launch(Manifest.permission.CAMERA)
+        }
+    }
 
-        // Ouvrir tout de suite l'aperçu si l'autorisation est déjà accordée ; sinon la demander
-        if (autorisationAccordee()) ouvrirCamera() else demandeAutorisation.launch(Manifest.permission.CAMERA)
+    /**
+     * L'écran devient visible : on s'abonne à l'état de l'envoi (l'écran se redessine tout de suite avec l'état réel,
+     * même si l'envoi tourne depuis longtemps) et on ouvre l'aperçu si l'envoi est arrêté.
+     */
+    override fun onStart() {
+        super.onStart()
+        visible = true
+        mettreAJourNoteNotifications()
+        EtatEnvoiCamera.ecouter(abonnement)
+    }
+
+    /** L'écran n'est plus visible : désabonnement (l'envoi, lui, continue dans le service). L'aperçu s'arrête tout seul avec l'écran. */
+    override fun onStop() {
+        EtatEnvoiCamera.cesserDEcouter(abonnement)
+        visible = false
+        super.onStop()
+    }
+
+    /**
+     * Fermeture de l'écran : on libère SEULEMENT l'aperçu de cet écran. Le service d'envoi n'est surtout pas arrêté ici :
+     * l'envoi continue tant que l'utilisateur n'appuie pas sur « Arrêter ».
+     */
+    override fun onDestroy() {
+        EtatEnvoiCamera.cesserDEcouter(abonnement)
+        fermerApercu()
+        super.onDestroy()
     }
 
     /**
@@ -186,21 +202,45 @@ class CameraActivity : AppCompatActivity() {
         })
     }
 
-    private fun autorisationAccordee() =
+    private fun autorisationCameraAccordee() =
         ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
-    // ============================== CAMÉRA (CameraX) ==============================
+    /** Vrai si les notifications sont autorisées (toujours vrai avant Android 13 : pas d'autorisation à demander). */
+    private fun autorisationNotificationsAccordee() =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    /** Ouvre la caméra (aperçu + analyse). Appelée quand l'autorisation est accordée, et à chaque changement de caméra. */
-    private fun ouvrirCamera() {
+    /** Affiche (ou cache) la note « notifications refusées : l'envoi marche quand même ». */
+    private fun mettreAJourNoteNotifications() {
+        noteNotifications.visibility = if (autorisationNotificationsAccordee()) View.GONE else View.VISIBLE
+    }
+
+    // ============================== APERÇU DE CADRAGE (CameraX) ==============================
+
+    /**
+     * Met l'aperçu en accord avec l'état : fermé tant qu'un envoi est actif (la caméra est au service),
+     * ouvert seulement si l'écran est visible, l'autorisation accordée et l'envoi arrêté.
+     */
+    private fun synchroniserApercu() {
+        if (EtatEnvoiCamera.etat.actif) {
+            fermerApercu()
+        } else if (visible && autorisationCameraAccordee() && casApercu == null && !ouvertureApercuEnCours) {
+            ouvrirApercu()
+        }
+    }
+
+    /** Ouvre l'aperçu de cadrage (sans analyse : rien n'est envoyé à ce stade). */
+    private fun ouvrirApercu() {
+        ouvertureApercuEnCours = true
         val futur = ProcessCameraProvider.getInstance(this)
         futur.addListener({
-            // L'écran a pu être fermé pendant l'attente
-            if (isFinishing || isDestroyed) return@addListener
+            ouvertureApercuEnCours = false
+            // Ne pas ouvrir si l'écran est fermé, ou si un envoi a démarré pendant l'attente (la caméra est alors au service)
+            if (isFinishing || isDestroyed || EtatEnvoiCamera.etat.actif) return@addListener
             val fournisseurCamera = try {
                 futur.get()
             } catch (e: Exception) {
-                afficherEtat(getString(R.string.erreur_camera_indisponible), erreur = true)
+                afficherMessage(getString(R.string.erreur_camera_indisponible), erreur = true)
                 return@addListener
             }
             fournisseur = fournisseurCamera
@@ -211,74 +251,61 @@ class CameraActivity : AppCompatActivity() {
                 val autre = if (camerArriere) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
                 if (fournisseurCamera.hasCamera(autre)) {
                     camerArriere = !camerArriere
-                    ouvrirCamera()
+                    synchroniserApercu()
                 } else {
-                    afficherEtat(getString(R.string.erreur_camera_absente), erreur = true)
+                    afficherMessage(getString(R.string.erreur_camera_absente), erreur = true)
                 }
                 return@addListener
             }
 
-            // Aperçu : s'affiche dans la zone « apercu »
-            val casAperçu = Preview.Builder().build().also { it.setSurfaceProvider(apercu.surfaceProvider) }
-
-            // Analyse : une résolution visée d'environ 1280 x 720, et STRATEGY_KEEP_ONLY_LATEST = si l'analyse est
-            // en retard, CameraX jette les images intermédiaires et ne donne que la plus récente (jamais de file d'attente).
-            val selecteur = ResolutionSelector.Builder()
-                .setResolutionStrategy(ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
-                .build()
-            val casAnalyse = ImageAnalysis.Builder()
-                .setResolutionSelector(selecteur)
-                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
-                .build()
-            // Si l'envoi tourne déjà (changement de caméra en cours d'envoi), on rebranche l'analyse tout de suite
-            if (envoiActif) casAnalyse.setAnalyzer(filAnalyse) { image -> analyser(image) }
-
+            val nouvelApercu = Preview.Builder().build().also { it.setSurfaceProvider(apercu.surfaceProvider) }
             try {
-                // On détache l'ancienne caméra, puis on attache la nouvelle à la vie de l'écran :
-                // CameraX l'arrête et la relance tout seul avec l'écran (onStop / onStart).
-                fournisseurCamera.unbindAll()
-                camera = fournisseurCamera.bindToLifecycle(this, choix, casAperçu, casAnalyse)
-                analyse = casAnalyse
+                // On détache SEULEMENT notre ancien aperçu (jamais unbindAll : la caméra du service ne nous appartient pas)
+                casApercu?.let { fournisseurCamera.unbind(it) }
+                fournisseurCamera.bindToLifecycle(this, choix, nouvelApercu)
+                casApercu = nouvelApercu
             } catch (e: Exception) {
-                analyse = null
-                afficherEtat(getString(R.string.erreur_camera_indisponible), erreur = true)
+                casApercu = null
+                afficherMessage(getString(R.string.erreur_camera_indisponible), erreur = true)
             }
         }, ContextCompat.getMainExecutor(this))
     }
 
-    /** Bouton « Changer De Caméra » : arrière ↔ avant. */
+    /** Libère la caméra de cet écran (détache l'aperçu). Sans effet si l'aperçu n'est pas ouvert. */
+    private fun fermerApercu() {
+        casApercu?.let { cas ->
+            try { fournisseur?.unbind(cas) } catch (e: Exception) { /* sans importance */ }
+        }
+        casApercu = null
+    }
+
+    /** Bouton « Changer De Caméra » : arrière ↔ avant (impossible pendant l'envoi : le bouton est alors désactivé). */
     private fun changerDeCamera() {
-        if (!autorisationAccordee()) {
-            demandeAutorisation.launch(Manifest.permission.CAMERA)
+        if (EtatEnvoiCamera.etat.actif) return
+        if (!autorisationCameraAccordee()) {
+            demandeCamera.launch(Manifest.permission.CAMERA)
             return
         }
         camerArriere = !camerArriere
-        ouvrirCamera()
+        fermerApercu()
+        synchroniserApercu()
+    }
+
+    // ============================== COMMANDE DE L'ENVOI ==============================
+
+    /** Bouton « Démarrer L'envoi » / « Arrêter L'envoi » (ou touche « Terminé » du clavier). */
+    private fun basculerEnvoi() {
+        if (EtatEnvoiCamera.etat.actif) arreter() else demarrer()
     }
 
     /**
-     * Le téléphone a tourné (l'écran n'est pas recréé, voir le manifeste) : on indique à l'analyse la nouvelle orientation
-     * de l'écran, pour que « rotationDegrees » de chaque image reste exact (la passerelle redresse l'image avec cette valeur).
+     * Contrôle le code, l'adresse et les autorisations, libère l'aperçu, puis lance le service d'envoi.
+     * Peut être rappelée après une demande d'autorisation : chaque contrôle est refait.
      */
-    override fun onConfigurationChanged(nouvelle: android.content.res.Configuration) {
-        super.onConfigurationChanged(nouvelle)
-        analyse?.targetRotation = apercu.display?.rotation ?: Surface.ROTATION_0
-    }
-
-    // ============================== ENVOI ==============================
-
-    /** Bouton « Démarrer L'envoi » / « Arrêter L'envoi ». */
-    private fun basculerEnvoi() {
-        if (envoiActif) {
-            arreter(getString(R.string.etat_arrete, totalEnvoyees.get()), erreur = false)
-        } else {
-            demarrer()
-        }
-    }
-
-    /** Contrôle le code, l'adresse et l'autorisation, puis lance l'envoi. */
     private fun demarrer() {
+        // Double démarrage : un envoi est déjà demandé ou en cours
+        if (EtatEnvoiCamera.etat.actif) return
+
         // 1. Code de liaison : retirer les espaces glissés par le copier-coller, puis contrôler la forme « 12.xxxx »
         val code = champCode.text?.toString().orEmpty().filterNot { it.isWhitespace() }
         if (code.isEmpty()) { erreurSaisie(getString(R.string.erreur_code_vide)); return }
@@ -290,251 +317,105 @@ class CameraActivity : AppCompatActivity() {
             return
         }
         // 2. Autorisation de la caméra : sinon la demander (l'envoi se lancera en appuyant de nouveau, une fois accordée)
-        if (!autorisationAccordee()) {
-            demandeAutorisation.launch(Manifest.permission.CAMERA)
+        if (!autorisationCameraAccordee()) {
+            demandeCamera.launch(Manifest.permission.CAMERA)
             return
         }
-        // 3. La caméra doit être ouverte (l'analyse existe)
-        val casAnalyse = analyse
-        if (casAnalyse == null) {
-            ouvrirCamera()
-            afficherEtat(getString(R.string.erreur_camera_indisponible), erreur = true)
+        // 3. Autorisation des notifications (Android 13+) : demandée UNE fois ; refusée, l'envoi démarre quand même
+        if (!autorisationNotificationsAccordee() && !notificationDejaDemandee) {
+            notificationDejaDemandee = true
+            demandeNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
             return
         }
 
-        // 4. Figer les paramètres de la session. Le code est enregistré (pour ne pas le ressaisir la prochaine fois).
+        // 4. Lancer : le code est enregistré (pour ne pas le ressaisir la prochaine fois)
         Reglages.enregistrerCodeLiaison(this, code)
         val separateur = code.indexOf('.')
-        urlEnvoi = adresse + "/api/telephone/" + code.substring(0, separateur) + "/image"
-        cleLiaison = code.substring(separateur + 1)
-        numeroSession.incrementAndGet()
-        totalEnvoyees.set(0)
-        totalALaSecondePrecedente = 0
-        erreurPassagere = null
-        envoiEnCours.set(false)
-        prochaineImageApres = 0L
-        envoiActif = true
+        val urlEnvoi = adresse + "/api/telephone/" + code.substring(0, separateur) + "/image"
+        val cle = code.substring(separateur + 1)
+        val rotation = apercu.display?.rotation ?: Surface.ROTATION_0
 
-        // 5. Écran maintenu allumé, bouton en mode « Arrêter », analyse branchée, compteur d'état relancé
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        boutonDemarrer.setText(R.string.bouton_arreter_envoi)
-        champCode.isEnabled = false
-        afficherEtat(getString(R.string.etat_demarrage), erreur = false)
-        casAnalyse.setAnalyzer(filAnalyse) { image -> analyser(image) }
-        filPrincipal.removeCallbacks(miseAJourEtat)
-        filPrincipal.postDelayed(miseAJourEtat, 1000)
-    }
-
-    /** Arrête l'envoi (bouton, erreur définitive, ou écran qui quitte l'avant-plan) et affiche le message donné. */
-    private fun arreter(message: String, erreur: Boolean) {
-        val etaitActif = envoiActif
-        envoiActif = false
-        numeroSession.incrementAndGet()          // les résultats encore attendus de l'ancienne session seront ignorés
-        filPrincipal.removeCallbacks(miseAJourEtat)
-        // Débrancher l'analyse : plus aucune image n'est livrée à « analyser »
-        try { analyse?.clearAnalyzer() } catch (e: Exception) { /* caméra déjà fermée : rien à faire */ }
-        // Couper la connexion en cours pour ne pas attendre son délai
-        try { connexionCourante?.disconnect() } catch (e: Exception) { /* sans importance */ }
-        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        if (::boutonDemarrer.isInitialized) {
-            boutonDemarrer.setText(R.string.bouton_demarrer_envoi)
-            champCode.isEnabled = true
-            if (etaitActif || erreur) afficherEtat(message, erreur)
-        }
-    }
-
-    /**
-     * Appelée par CameraX pour CHAQUE image, sur le fil d'analyse (jamais sur le fil principal).
-     * Règle : on garde l'image seulement si l'envoi est actif, si l'heure de la prochaine image est passée (≈ 4 images/s)
-     * et si l'envoi précédent est terminé. Sinon elle est simplement ignorée. L'image CameraX est TOUJOURS fermée
-     * (bloc finally) : sinon CameraX n'en livrerait plus aucune.
-     */
-    private fun analyser(image: ImageProxy) {
+        // Libérer la caméra de l'écran, puis annoncer le démarrage (l'état devient « actif » tout de suite : plus de double appui),
+        // puis démarrer le service. startForegroundService depuis l'écran VISIBLE : c'est obligatoire pour que le service
+        // puisse utiliser la caméra en arrière-plan sous Android 11 et plus.
+        fermerApercu()
+        EtatEnvoiCamera.annoncerDemarrage()
         try {
-            if (!envoiActif) return
-            val maintenant = android.os.SystemClock.elapsedRealtime()
-            if (maintenant < prochaineImageApres) return
-            // compareAndSet : « passe de faux à vrai » en une seule opération (un seul gagnant) ; faux = un envoi est encore en cours
-            if (!envoiEnCours.compareAndSet(false, true)) return
-            val session = numeroSession.get()
-            val jpeg: ByteArray
-            val rotation = image.imageInfo.rotationDegrees
-            try {
-                jpeg = versJpeg(image)
-            } catch (e: Throwable) {
-                // Conversion impossible (format inattendu, mémoire) : on libère le verrou et on passe à l'image suivante
-                envoiEnCours.set(false)
-                return
-            }
-            prochaineImageApres = maintenant + INTERVALLE_IMAGES_MS
-            // Confier l'envoi au fil d'envoi. Le verrou est rendu dans « envoyer ».
-            try {
-                filEnvoi.execute { envoyer(jpeg, rotation, session) }
-            } catch (e: Exception) {
-                // Fil d'envoi déjà arrêté (écran fermé)
-                envoiEnCours.set(false)
-            }
-        } finally {
-            image.close()
-        }
-    }
-
-    /** Envoie UNE image à la passerelle (sur le fil d'envoi) et traite la réponse. */
-    private fun envoyer(jpeg: ByteArray, rotation: Int, session: Int) {
-        val resultat = try {
-            posterImage(jpeg, rotation)
+            ContextCompat.startForegroundService(this, EnvoiCameraService.intentDemarrage(this, urlEnvoi, cle, camerArriere, rotation))
         } catch (e: Exception) {
-            ResultatEnvoi.INJOIGNABLE
-        }
-        envoiEnCours.set(false)
-        // Résultat d'une session déjà arrêtée : ignoré
-        if (session != numeroSession.get()) return
-        if (resultat != ResultatEnvoi.OK) {
-            // Pause de 2 s avant la prochaine image (nouvelle tentative) pour les erreurs qui peuvent passer
-            prochaineImageApres = android.os.SystemClock.elapsedRealtime() + PAUSE_APRES_ECHEC_MS
-        }
-        filPrincipal.post {
-            // Revenir sur le fil principal ; l'écran ou la session ont pu changer entre-temps
-            if (isFinishing || isDestroyed || session != numeroSession.get()) return@post
-            when (resultat) {
-                ResultatEnvoi.OK -> { totalEnvoyees.incrementAndGet(); erreurPassagere = null }
-                ResultatEnvoi.INJOIGNABLE -> erreurPassagere = getString(R.string.etat_injoignable, totalEnvoyees.get())
-                ResultatEnvoi.TROP_DE_TENTATIVES -> erreurPassagere = getString(R.string.etat_trop_tentatives)
-                ResultatEnvoi.CODE_REFUSE -> {
-                    arreter(getString(R.string.erreur_code_refuse), erreur = true)
-                    Toast.makeText(this, R.string.erreur_code_refuse, Toast.LENGTH_LONG).show()
-                }
-                ResultatEnvoi.CAMERA_SUPPRIMEE -> {
-                    arreter(getString(R.string.erreur_camera_supprimee), erreur = true)
-                    Toast.makeText(this, R.string.erreur_camera_supprimee, Toast.LENGTH_LONG).show()
-                }
-                ResultatEnvoi.IMAGE_TROP_GRANDE -> {
-                    arreter(getString(R.string.erreur_image_trop_grande), erreur = true)
-                    Toast.makeText(this, R.string.erreur_image_trop_grande, Toast.LENGTH_LONG).show()
-                }
-            }
-            if (envoiActif && erreurPassagere != null) afficherEtat(erreurPassagere!!, erreur = true)
+            // Android refuse de démarrer le service
+            EtatEnvoiCamera.reinitialiser(EtatEnvoiCamera.MotifArret.SERVICE_REFUSE)
+            Toast.makeText(this, R.string.erreur_service_refuse, Toast.LENGTH_LONG).show()
         }
     }
 
     /**
-     * Fait la requête réseau : PUT {adresse}/api/telephone/{id}/image, avec la clé et la rotation en en-têtes
-     * et le JPEG en corps. Délais de 5 s. Le code de réponse HTTP donne le résultat (voir ResultatEnvoi).
+     * Arrête l'envoi : on arrête le service, qui libère caméra, fils, verrous et notification, puis publie l'état « arrêté ».
+     * Si le service n'existe pas encore (arrêt demandé tout de suite après « Démarrer »), l'état est remis à « arrêté » ici :
+     * le service, en arrivant, voit cet état et s'arrête aussitôt sans rien envoyer.
      */
-    private fun posterImage(jpeg: ByteArray, rotation: Int): ResultatEnvoi {
-        val connexion = java.net.URL(urlEnvoi).openConnection() as java.net.HttpURLConnection
-        connexionCourante = connexion
+    private fun arreter() {
+        val avaitDemarre = EtatEnvoiCamera.serviceVivant
+        try { stopService(Intent(this, EnvoiCameraService::class.java)) } catch (e: Exception) { /* sans importance */ }
+        if (!avaitDemarre) EtatEnvoiCamera.reinitialiser(EtatEnvoiCamera.MotifArret.DEMANDE)
+    }
+
+    /** Bouton « Régler La Batterie » : ouvre la liste des applications où l'optimisation de la batterie se désactive. */
+    private fun ouvrirReglagesBatterie() {
         try {
-            connexion.requestMethod = "PUT"
-            connexion.connectTimeout = DELAI_RESEAU_MS
-            connexion.readTimeout = DELAI_RESEAU_MS
-            connexion.doOutput = true
-            connexion.useCaches = false
-            connexion.setRequestProperty("X-Cle-Vigie", cleLiaison)
-            connexion.setRequestProperty("X-Rotation", rotation.toString())
-            connexion.setRequestProperty("Content-Type", "image/jpeg")
-            // Longueur annoncée d'avance : l'image part telle quelle, sans copie intermédiaire
-            connexion.setFixedLengthStreamingMode(jpeg.size)
-            connexion.outputStream.use { it.write(jpeg) }
-            val code = connexion.responseCode
-            // Lire (et jeter) la réponse pour que la connexion soit proprement terminée
-            try {
-                (if (code in 200..299) connexion.inputStream else connexion.errorStream)?.use { it.readBytes() }
-            } catch (e: Exception) { /* sans importance */ }
-            return when (code) {
-                200 -> ResultatEnvoi.OK
-                401 -> ResultatEnvoi.CODE_REFUSE
-                404 -> ResultatEnvoi.CAMERA_SUPPRIMEE
-                413 -> ResultatEnvoi.IMAGE_TROP_GRANDE
-                429 -> ResultatEnvoi.TROP_DE_TENTATIVES
-                else -> ResultatEnvoi.INJOIGNABLE
-            }
-        } finally {
-            connexionCourante = null
-            connexion.disconnect()
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        } catch (e: Exception) {
+            // Réglage absent sur ce téléphone
+            Toast.makeText(this, R.string.reglage_batterie_indisponible, Toast.LENGTH_LONG).show()
         }
-    }
-
-    /** Résultat possible d'un envoi d'image (selon le code de réponse de la passerelle). */
-    private enum class ResultatEnvoi { OK, CODE_REFUSE, CAMERA_SUPPRIMEE, IMAGE_TROP_GRANDE, TROP_DE_TENTATIVES, INJOIGNABLE }
-
-    // ============================== CONVERSION DE L'IMAGE ==============================
-
-    /**
-     * Transforme une image de la caméra (format YUV : 3 « plans » Y, U, V) en JPEG de qualité 70.
-     * Étapes : on reconstruit un tableau « NV21 » (Y puis V et U entrelacés, le format que sait compresser Android),
-     * puis YuvImage.compressToJpeg fait le JPEG. La rotation n'est PAS appliquée ici : la passerelle la fait (en-tête X-Rotation).
-     */
-    private fun versJpeg(image: ImageProxy): ByteArray {
-        val nv21 = versNv21(image)
-        val sortie = ByteArrayOutputStream(nv21.size / 4)
-        YuvImage(nv21, ImageFormat.NV21, image.width, image.height, null)
-            .compressToJpeg(Rect(0, 0, image.width, image.height), QUALITE_JPEG, sortie)
-        return sortie.toByteArray()
-    }
-
-    /**
-     * Lit les 3 plans YUV de l'image et les range en NV21.
-     *  - plan Y (luminosité) : une ligne = « rowStride » octets en mémoire, dont seuls « largeur » sont utiles ;
-     *  - plans U et V (couleur) : une valeur pour 2x2 pixels ; « pixelStride » = écart entre deux valeurs voisines
-     *    (1 ou 2 selon le téléphone), « rowStride » = écart entre deux lignes. On lit donc valeur par valeur.
-     * NV21 attend V puis U, en alternance, après tout le plan Y.
-     */
-    private fun versNv21(image: ImageProxy): ByteArray {
-        val largeur = image.width
-        val hauteur = image.height
-        val sortie = ByteArray(largeur * hauteur * 3 / 2)
-
-        // --- Plan Y ---
-        val planY = image.planes[0]
-        val tamponY = planY.buffer
-        val pasLigneY = planY.rowStride
-        var position = 0
-        for (ligne in 0 until hauteur) {
-            tamponY.position(ligne * pasLigneY)
-            tamponY.get(sortie, position, largeur)
-            position += largeur
-        }
-
-        // --- Plans V puis U entrelacés ---
-        val planU = image.planes[1]
-        val planV = image.planes[2]
-        val tamponU = planU.buffer
-        val tamponV = planV.buffer
-        val pasLigneC = planU.rowStride
-        val pasPixelC = planU.pixelStride
-        val pasLigneV = planV.rowStride
-        val pasPixelV = planV.pixelStride
-        for (ligne in 0 until hauteur / 2) {
-            for (colonne in 0 until largeur / 2) {
-                sortie[position++] = tamponV.get(ligne * pasLigneV + colonne * pasPixelV)
-                sortie[position++] = tamponU.get(ligne * pasLigneC + colonne * pasPixelC)
-            }
-        }
-        return sortie
     }
 
     // ============================== AFFICHAGE DE L'ÉTAT ==============================
 
     /**
-     * Tâche répétée chaque seconde pendant l'envoi : calcule le nombre d'images par seconde (différence du compteur)
-     * et met à jour la zone d'état. En cas d'erreur passagère, c'est le message d'erreur qui reste affiché.
+     * Redessine l'écran d'après l'état RÉEL de l'envoi (publié par le service). Appelée à chaque changement, sur le fil principal.
+     * Envoi actif : bouton « Arrêter », code et changement de caméra verrouillés, aperçu remplacé par le texte « indisponible ».
+     * Envoi arrêté : bouton « Démarrer », aperçu rouvert, message du dernier arrêt (ou « Prêt »).
      */
-    private val miseAJourEtat = object : Runnable {
-        override fun run() {
-            if (!envoiActif || isFinishing || isDestroyed) return
-            val total = totalEnvoyees.get()
-            val parSeconde = total - totalALaSecondePrecedente
-            totalALaSecondePrecedente = total
-            val erreur = erreurPassagere
-            if (erreur != null) afficherEtat(erreur, erreur = true)
-            else afficherEtat(getString(R.string.etat_envoi, parSeconde, total), erreur = false)
-            filPrincipal.postDelayed(this, 1000)
+    private fun afficherEtatEnvoi(etat: EtatEnvoiCamera.Etat) {
+        val actif = etat.actif
+        boutonDemarrer.setText(if (actif) R.string.bouton_arreter_envoi else R.string.bouton_demarrer_envoi)
+        champCode.isEnabled = !actif
+        boutonBasculer.isEnabled = !actif
+        apercu.visibility = if (actif) View.INVISIBLE else View.VISIBLE
+        texteApercuIndisponible.visibility = if (actif) View.VISIBLE else View.GONE
+
+        // Message d'état
+        val erreurDefinitive = !actif && etat.motifArret !in setOf(EtatEnvoiCamera.MotifArret.AUCUN, EtatEnvoiCamera.MotifArret.DEMANDE)
+        val erreurPassagere = etat.phase == EtatEnvoiCamera.Phase.RESEAU_COUPE || etat.phase == EtatEnvoiCamera.Phase.TROP_DE_TENTATIVES
+        val message = when {
+            etat.phase == EtatEnvoiCamera.Phase.DEMARRAGE -> getString(R.string.etat_demarrage)
+            etat.phase == EtatEnvoiCamera.Phase.ENVOI -> getString(R.string.etat_envoi, etat.parSeconde, etat.envoyees)
+            etat.phase == EtatEnvoiCamera.Phase.RESEAU_COUPE -> getString(R.string.etat_injoignable, etat.envoyees)
+            etat.phase == EtatEnvoiCamera.Phase.TROP_DE_TENTATIVES -> getString(R.string.etat_trop_tentatives)
+            else -> when (etat.motifArret) {
+                EtatEnvoiCamera.MotifArret.AUCUN -> getString(R.string.etat_pret)
+                EtatEnvoiCamera.MotifArret.DEMANDE -> getString(R.string.etat_arrete, etat.envoyees)
+                EtatEnvoiCamera.MotifArret.CODE_REFUSE -> getString(R.string.erreur_code_refuse)
+                EtatEnvoiCamera.MotifArret.CAMERA_SUPPRIMEE -> getString(R.string.erreur_camera_supprimee)
+                EtatEnvoiCamera.MotifArret.IMAGE_TROP_GRANDE -> getString(R.string.erreur_image_trop_grande)
+                EtatEnvoiCamera.MotifArret.CAMERA_INDISPONIBLE -> getString(R.string.erreur_camera_indisponible)
+                EtatEnvoiCamera.MotifArret.SERVICE_REFUSE -> getString(R.string.erreur_service_refuse)
+            }
         }
+        afficherMessage(message, erreur = erreurDefinitive || erreurPassagere)
+
+        // Passage « envoi en cours » → « arrêté sur erreur » pendant que l'écran est visible : toast en plus du message
+        val avant = etatPrecedent
+        if (avant != null && avant.actif && erreurDefinitive) Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        etatPrecedent = etat
+
+        // Aperçu : fermé pendant l'envoi, rouvert après l'arrêt du service (la caméra a alors été libérée)
+        synchroniserApercu()
     }
 
     /** Écrit le message d'état (rouge pour une erreur). */
-    private fun afficherEtat(message: String, erreur: Boolean) {
+    private fun afficherMessage(message: String, erreur: Boolean) {
         messageEtat.text = message
         messageEtat.setTextColor(ContextCompat.getColor(this, if (erreur) R.color.vigie_erreur else R.color.vigie_encre))
     }
@@ -546,40 +427,8 @@ class CameraActivity : AppCompatActivity() {
         champCode.requestFocus()
     }
 
-    // ============================== CYCLE DE VIE ==============================
-
-    /**
-     * L'écran quitte l'avant-plan (touche Accueil, appel, écran verrouillé…) : l'envoi est arrêté proprement.
-     * Il n'y a pas de service d'arrière-plan : Android coupe de toute façon la caméra à ce moment.
-     */
-    override fun onStop() {
-        if (envoiActif) arreter(getString(R.string.etat_arrete, totalEnvoyees.get()), erreur = false)
-        super.onStop()
-    }
-
-    /** Fermeture de l'écran : tout est arrêté et les deux fils de travail sont libérés (aucun fil ne reste vivant). */
-    override fun onDestroy() {
-        envoiActif = false
-        numeroSession.incrementAndGet()
-        filPrincipal.removeCallbacksAndMessages(null)
-        try { analyse?.clearAnalyzer() } catch (e: Exception) { /* sans importance */ }
-        try { connexionCourante?.disconnect() } catch (e: Exception) { /* sans importance */ }
-        try { fournisseur?.unbindAll() } catch (e: Exception) { /* sans importance */ }
-        filAnalyse.shutdownNow()
-        filEnvoi.shutdownNow()
-        super.onDestroy()
-    }
-
     companion object {
         // Forme d'un code de liaison : « <id>.<clé> » (id = chiffres ; clé = lettres, chiffres, « _ » et « - », 16 caractères au moins)
         private val FORME_CODE = Regex("^\\d+\\.[A-Za-z0-9_-]{16,}$")
-        // Une image au plus toutes les 250 ms, soit 4 images par seconde
-        private const val INTERVALLE_IMAGES_MS = 250L
-        // Après un échec réseau : 2 secondes d'attente avant la nouvelle tentative
-        private const val PAUSE_APRES_ECHEC_MS = 2000L
-        // Délai de connexion et de lecture : 5 secondes
-        private const val DELAI_RESEAU_MS = 5000
-        // Qualité du JPEG (0 à 100)
-        private const val QUALITE_JPEG = 70
     }
 }
