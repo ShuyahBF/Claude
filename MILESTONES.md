@@ -400,6 +400,12 @@ concerné.
   adresses affichent la page de maintenance (www redirige vers le domaine principal).
 - Réouverture (je peux la faire via l'API) : retirer les domaines d'albarka-maintenance, les remettre sur
   albarka-frontend, Resume frontend + backend, puis suspendre ou supprimer albarka-maintenance.
+- RÉOUVERTURE FAITE le 2026-12-10 à 02:13 (tâche planifiée demandée par le propriétaire), via l'API Render :
+  albarka-backend et albarka-frontend repris (live à 02:15:50, backend déploiement 166, lot 120.14) ; albarka-bf.com
+  retiré d'albarka-maintenance (www part avec lui) puis ajouté à albarka-frontend (www ajouté automatiquement,
+  nouveaux identifiants cdm-dcd0mp68bjmc73dt8g4g / cdm-dcd0mp68bjmc73dt8g50), vérifiés à 02:16:33.
+  Contrôles : https://albarka-bf.com et https://www.albarka-bf.com → 200, vrai portail « ALBARKA Consulting BF »
+  (aucune mention de maintenance) ; /api/health du backend → {"status":"ok"}. albarka-maintenance SUSPENDU (pas supprimé).
 
 ## SAWALI lot 519 et auRor web 185 — partage de SMS par WhatsApp (2026-12-09)
 - Constat : partages auRor SMP-2026-000002 à 000006 (22:57 UTC) envoyés vers +226 25 65 81 65, le numéro WhatsApp
