@@ -419,3 +419,8 @@ concerné.
   `nb_textes`) ; avertissement quand un SMS est coché en image.
 - 10/12/2026 00:49–00:59 UTC : partage auRor validé par le propriétaire, après un « Bonjour » à Liluvine qui a ouvert la
   fenêtre de 24 h. SMP-000006 reçu en texte (4 messages), SMP-000005 reçu en images (envoi direct, sans modèle).
+
+## 10/12/2026 — SAWALI lot 520 et auRor version 188 (preuve infalsifiable)
+- SAWALI lot 520 (PR #674, 4fb3227, en ligne 01:26 UTC) : message long découpé par SAWALI (texte libre dans la fenêtre de 24 h, sinon modèles de 900 caractères numérotés « (k/n) »), refus 422 au-delà de 4 096.
+- auRor version 188 (PR #249, lot 249, e288da8, en ligne 01:33 UTC) : code de vérification par SMS partagé, QR code discret, filigrane « auRor · CODE », lien « 🔐 Vérifier » dans le texte, page publique auror.space/v/CODE (GET /api/preuves/{code}). TEXTE_MESSAGE_MAX passe à 4 000. 402 tests backend passés. Rapport envoyé par e-mail.
+- En attente : test réel par le propriétaire (partage texte + image, scan du QR).
