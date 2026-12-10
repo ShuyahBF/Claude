@@ -430,3 +430,11 @@ concerné.
 - SAWALI lot 520 (PR #674, 4fb3227, en ligne 01:26 UTC) : message long découpé par SAWALI (texte libre dans la fenêtre de 24 h, sinon modèles de 900 caractères numérotés « (k/n) »), refus 422 au-delà de 4 096.
 - auRor version 188 (PR #249, lot 249, e288da8, en ligne 01:33 UTC) : code de vérification par SMS partagé, QR code discret, filigrane « auRor · CODE », lien « 🔐 Vérifier » dans le texte, page publique auror.space/v/CODE (GET /api/preuves/{code}). TEXTE_MESSAGE_MAX passe à 4 000. 402 tests backend passés. Rapport envoyé par e-mail.
 - En attente : test réel par le propriétaire (partage texte + image, scan du QR).
+
+## SAWALI — contrôle de la sauvegarde de 03:00 après le lot 518 (2026-12-10 03:30, tâche planifiée)
+- Sauvegarde RÉUSSIE à 03:08:33 : 1 241 051 documents, 81,3 Mo, 514 s, fichier sauvegardes_programmees/sawali/sawali-20261210-030000.sawali.
+- Aucun événement Render (pas d'oomKilled) depuis 02:55 ; mémoire de 430 Mo avant, pic 454,7 Mo (≈ 434 Mio) pour une limite
+  de 512 Mio → le lot 518 a bien supprimé le pic.
+- ÉCHEC du seul e-mail « [SAWALI] Sauvegarde quotidienne » : `email_service - Email send failed: SMTP : délai dépassé (6 s)`
+  à 03:08:39. Même erreur le 09/12 à 08:15 et 22:58 : TOUS les envois SMTP de SAWALI expirent. Correctif proposé : choisir
+  dans le super-admin (lot 52) un service d'envoi HTTPS (Brevo, Resend ou ZeptoMail) avec sa clé, saisie par le propriétaire.
