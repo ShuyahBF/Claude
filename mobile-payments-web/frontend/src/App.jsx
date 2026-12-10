@@ -37,6 +37,7 @@ import Voix from "@/pages/Voix";
 import Agenda from "@/pages/Agenda";
 import Cartes from "@/pages/Cartes";
 import SuppressionCompte from "@/pages/SuppressionCompte";
+import VerifierPreuve from "@/pages/VerifierPreuve";   // version 188 : vérification publique d'une preuve
 
 // Routes du site. Tout est réservé aux utilisateurs connectés, sauf la
 // connexion, l'inscription et la politique de confidentialité (publique, lot 16) ;
@@ -60,6 +61,8 @@ export default function App() {
             <Route path="/suppression-compte" element={<SuppressionCompte />} />
             {/* Page d'installation PUBLIQUE : le lien se partage par WhatsApp à des personnes qui n'ont pas encore de compte */}
             <Route path="/installer" element={<Installer />} />
+            {/* Version 188 : VÉRIFICATION PUBLIQUE d'une preuve de paiement partagée (QR code / lien sous le SMS) */}
+            <Route path="/v/:code" element={<VerifierPreuve />} />
             <Route element={<RouteProtegee><Layout /></RouteProtegee>}>
               <Route path="/" element={<Payer />} />
               <Route path="/historique" element={<Historique />} />

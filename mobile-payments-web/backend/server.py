@@ -55,6 +55,8 @@ for module in (auth, catalogue, marchands, paiements, android, presence, support
     api.include_router(module.router)
 # Lecture publique de la base des codes USSD (lot 110)
 api.include_router(carnet_ussd.router_public)
+# Vérification publique d'une preuve de SMS partagé, sans compte (version 188)
+api.include_router(sms_partages.routeur_preuves)
 
 
 @api.get("/health")

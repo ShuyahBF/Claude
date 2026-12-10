@@ -3,7 +3,7 @@ import ChampTelephone from "@/components/ChampTelephone";
 import Modal from "@/components/Modal";
 import { useToast } from "@/components/Toast";
 import { messageErreur } from "@/lib/api";
-import { AIDE_NUMERO, AVERTISSEMENT_IMAGES, biffer, envoyerPartage, imageSms, retrouverCorps } from "@/lib/partageSms";
+import { AIDE_NUMERO, AVERTISSEMENT_IMAGES, biffer, codeVerification, envoyerPartage, imageSms, retrouverCorps } from "@/lib/partageSms";
 import { decouperEnLots, libelleEnvoi, nombrePartages, SMS_PAR_PARTAGE } from "@/lib/lotsPartage";   // web 184 : plus de 8 SMS → plusieurs partages
 
 const dateHeure = (ms) => new Date(ms).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
@@ -47,10 +47,14 @@ export default function PartageSms({ lignes, ouvert, onFermer, surEnvoye }) {
     for (const lot of lots) {
       try {
         // Les images sont fabriquées lot par lot : jamais 18 images en mémoire à la fois sur le téléphone.
-        const elements = lot.map((l) => ({
-          adresse: l.adresse, quand: l.quand, texte: corps[l.id],
-          ...(enImage[l.id] ? { image: imageSms({ adresse: l.adresse, quand: l.quand, texte: corps[l.id] }) } : {}),
-        }));
+        // Version 188 : un code de vérification par SMS, tiré ICI pour être imprimé dans l'image avant l'envoi
+        const elements = lot.map((l) => {
+          const verif = codeVerification();
+          return {
+            adresse: l.adresse, quand: l.quand, texte: corps[l.id], verif,
+            ...(enImage[l.id] ? { image: imageSms({ adresse: l.adresse, quand: l.quand, texte: corps[l.id], verif }) } : {}),
+          };
+        });
         const p = await envoyerPartage({ telephone, elements });
         numeros.push(p.numero); idsEnvoyes.push(...lot.map((l) => l.id));
       } catch (err) {

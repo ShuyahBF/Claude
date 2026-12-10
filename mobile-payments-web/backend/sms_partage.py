@@ -30,7 +30,8 @@ def date_heure_fr(quand_ms: int) -> str:
     return datetime.fromtimestamp(int(quand_ms) / 1000, tz=timezone.utc).strftime("%d/%m/%Y %H:%M")
 
 
-def message_texte(numero: str, origine: str, quand_partage: datetime, elements: Iterable[dict], debut: int = 1, partie: str = "") -> str:
+def message_texte(numero: str, origine: str, quand_partage: datetime, elements: Iterable[dict], debut: int = 1, partie: str = "",
+                  adresse_verif: str = "") -> str:
     """Message WhatsApp qui regroupe les SMS partagés EN TEXTE (le solde est déjà biffé dans `texte`).
     Version 187 : `debut` = numéro du premier SMS de ce message, `partie` = « 2/3 » quand le partage tient en plusieurs messages."""
     lignes = [f"🧾 Preuve de paiement n° {numero}" + (f" ({partie})" if partie else ""),
@@ -38,6 +39,9 @@ def message_texte(numero: str, origine: str, quand_partage: datetime, elements: 
     for i, e in enumerate(elements, debut):
         lignes.append(f"{i}) {e['adresse']} · {date_heure_fr(e['quand'])}")
         lignes.append(f"« {e['texte']} »")
+        if e.get("verif") and adresse_verif:
+            # Version 188 : lien de vérification propre à CE SMS (preuve infalsifiable : le destinataire compare avec l'original)
+            lignes.append(f"🔐 Vérifier : {adresse_verif}/v/{e['verif']}")
         lignes.append("")
     lignes.append("Les soldes ont été masqués avant l'envoi.")
     return "\n".join(lignes).strip()

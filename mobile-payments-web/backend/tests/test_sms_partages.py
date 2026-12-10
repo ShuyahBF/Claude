@@ -388,7 +388,7 @@ def test_reessayer_en_texte_par_defaut(client, utilisateur, sawali, sans_envoi):
 
 def test_texte_long_decoupe_en_plusieurs_messages(sawali):
     p = _partage()
-    long = "Paiement de 15 000 FCFA reussi chez le marchand " + "x" * 300
+    long = "Paiement de 15 000 FCFA reussi chez le marchand " + "x" * 1200      # version 188 : limite portée à 4 000 caractères
     p["sms"] = [{"adresse": f"OM{i}", "quand": 1763576520000 + i, "texte": long, "en_image": False} for i in range(8)]
     asyncio.run(db.sms_partages.update_one({"id": "pid-1"}, {"$set": {"sms": p["sms"]}}))
     asyncio.run(sms_partages.expedier(p, {}))
@@ -412,3 +412,39 @@ def test_retour_d_un_message_texte_suivant(client, sawali):
     _retour(client, {"type": "statut", "id": f"smspart-{ident}-txt2", "statut": "delivered"})
     assert etat()["etat"] == "remis"
     asyncio.run(db.sms_partages.delete_many({"id": ident}))
+
+
+# --- Version 188 : preuve infalsifiable (code de vérification + page publique) ---
+def test_code_de_verification_tire_par_le_serveur_et_verifiable_sans_compte(client, utilisateur, sawali, sans_envoi):
+    """Sans code fourni par le site, le serveur en tire un ; la vérification publique rend le SMS tel que partagé (solde masqué)."""
+    _, h, _ = utilisateur
+    p = client.post("/api/sms-partages", headers=h, json=corps()).json()
+    code = p["sms"][0]["verif"]
+    assert sms_partages.RE_VERIF.match(code)
+    r = client.get(f"/api/preuves/{code[:4]}-{code[4:8]}-{code[8:].lower()}")      # tirets et minuscules acceptés
+    assert r.status_code == 200, r.text
+    v = r.json()
+    assert v["authentique"] is True and v["partage"] == p["numero"] and "••••" in v["sms"]["texte"] and "432" not in v["sms"]["texte"]
+    assert "numero_destinataire" not in json.dumps(v) and "user_id" not in json.dumps(v)   # rien de privé
+
+
+def test_code_fourni_par_le_site_garde_et_doublon_refuse(client, utilisateur, sawali, sans_envoi):
+    _, h, _ = utilisateur
+    el = {**corps()["elements"][0], "verif": "ABCDEFGHJKMN"}
+    assert client.post("/api/sms-partages", headers=h, json=corps(elements=[el])).json()["sms"][0]["verif"] == "ABCDEFGHJKMN"
+    assert client.post("/api/sms-partages", headers=h, json=corps(elements=[el])).status_code == 409            # déjà utilisé
+    assert client.post("/api/sms-partages", headers=h, json=corps(elements=[el, el])).status_code == 422        # deux fois dans la demande
+    mauvais = {**el, "verif": "ABCDEFGHJKM0"}                                                                     # « 0 » hors alphabet
+    assert client.post("/api/sms-partages", headers=h, json=corps(elements=[mauvais])).status_code == 422
+
+
+def test_preuve_inconnue_404(client):
+    assert client.get("/api/preuves/ZZZZZZZZZZZZ").status_code == 404
+    assert client.get("/api/preuves/n-importe-quoi").status_code == 404
+
+
+def test_lien_de_verification_dans_le_message_texte(sawali):
+    p = _partage()
+    p["sms"][0]["verif"] = "ABCDEFGHJKMN"
+    asyncio.run(sms_partages.expedier(p, {}))
+    assert "/v/ABCDEFGHJKMN" in json.loads(sawali[0].content)["message"]
