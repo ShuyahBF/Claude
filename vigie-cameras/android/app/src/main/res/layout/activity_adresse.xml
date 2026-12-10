@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Écran « Adresse De La Passerelle » (réglage, et écran d'accueil tant qu'aucune adresse n'est enregistrée).
+  Pour un développeur WinDev : c'est la description de la fenêtre (ses champs, de haut en bas) ; le code est dans AdresseActivity.kt.
+  Organisation : un bandeau d'en-tête sombre, puis un bloc blanc avec le libellé, le champ, l'aide, le bouton et le message d'état.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/racine"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/vigie_petrole"
+    android:orientation="vertical">
+
+    <!-- ===== Bandeau d'en-tête : pastille de pictogramme + titre ===== -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/vigie_petrole"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingTop="18dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="18dp">
+
+        <!-- Pastille ronde sarcelle avec le pictogramme de la passerelle -->
+        <ImageView
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/fond_pastille"
+            android:contentDescription="@string/description_pictogramme_passerelle"
+            android:padding="11dp"
+            android:src="@drawable/ic_passerelle"
+            app:tint="@color/vigie_blanc" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="14dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <!-- Sur-titre discret -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/sous_titre_adresse"
+                android:textColor="@color/vigie_sarcelle_clair"
+                android:textSize="13sp" />
+
+            <!-- Titre de l'écran -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/titre_adresse"
+                android:textColor="@color/vigie_blanc"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- ===== Corps de l'écran (fond clair) ; il défile si l'écran est petit ou si le clavier est ouvert ===== -->
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="@color/vigie_fond"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <!-- Bloc blanc du formulaire -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/fond_bloc"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <!-- Libellé AU-DESSUS du champ, précédé d'un liseré de couleur ; l'astérisque signale un champ obligatoire -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <View
+                        android:layout_width="4dp"
+                        android:layout_height="18dp"
+                        android:background="@drawable/lisere_section" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:labelFor="@+id/champAdresse"
+                        android:text="@string/libelle_adresse"
+                        android:textColor="@color/vigie_encre"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Champ de l'adresse : pictogramme à gauche, exemple en grisé, aide dessous, contour sarcelle quand il est actif.
+                     Les messages d'erreur de saisie s'affichent aussi sous le champ (à la place de l'aide). -->
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/cadreAdresse"
+                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    app:boxStrokeColor="@color/vigie_sarcelle"
+                    app:helperText="@string/aide_adresse"
+                    app:helperTextEnabled="true"
+                    app:helperTextTextColor="@color/vigie_encre_douce"
+                    app:hintEnabled="false"
+                    app:startIconDrawable="@drawable/ic_lien"
+                    app:startIconTint="@color/vigie_sarcelle">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/champAdresse"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="@string/exemple_adresse"
+                        android:imeOptions="actionDone"
+                        android:importantForAutofill="no"
+                        android:inputType="textUri"
+                        android:maxLines="1"
+                        android:textColor="@color/vigie_encre"
+                        android:textColorHint="@color/vigie_encre_douce" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <!-- Bouton d'action, avec son pictogramme -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/boutonVerifier"
+                    style="@style/Widget.Material3.Button.Icon"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:minHeight="52dp"
+                    android:text="@string/bouton_verifier"
+                    android:textSize="16sp"
+                    app:icon="@drawable/ic_verifier"
+                    app:iconGravity="textStart" />
+
+                <!-- Message d'état : « Vérification en cours… » avec un rond qui tourne, puis le résultat -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ProgressBar
+                        android:id="@+id/attente"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_marginEnd="8dp"
+                        android:indeterminateTint="@color/vigie_sarcelle"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/messageEtat"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textColor="@color/vigie_encre"
+                        android:textSize="14sp" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

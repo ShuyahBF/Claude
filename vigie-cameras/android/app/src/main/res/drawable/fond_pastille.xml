@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pastille ronde sarcelle : elle porte le pictogramme dans le bandeau d'en-tête -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="@color/vigie_sarcelle" />
+</shape>

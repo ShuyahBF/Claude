@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icône pour Android 7 (qui ne connaît pas les icônes adaptatives) : un rond nuit pétrole avec le même dessin, agrandi. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="@color/vigie_petrole" />
+        </shape>
+    </item>
+    <!-- Marges négatives : le dessin est prévu avec une large marge (icône adaptative) ; on l'agrandit pour remplir le rond -->
+    <item
+        android:bottom="-14dp"
+        android:drawable="@drawable/ic_launcher_foreground"
+        android:left="-14dp"
+        android:right="-14dp"
+        android:top="-14dp" />
+</layer-list>

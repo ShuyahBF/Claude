@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Apparence générale de l'application : thème Material clair, sans barre de titre (chaque écran dessine son propre bandeau). -->
+<resources>
+    <style name="Theme.Vigie" parent="Theme.Material3.Light.NoActionBar">
+        <!-- Couleur primaire : sarcelle (boutons, curseur, contour du champ actif) -->
+        <item name="colorPrimary">@color/vigie_sarcelle</item>
+        <item name="colorOnPrimary">@color/vigie_blanc</item>
+        <item name="colorPrimaryContainer">@color/vigie_sarcelle_clair</item>
+        <item name="colorOnPrimaryContainer">@color/vigie_encre</item>
+        <!-- Accent : ambre -->
+        <item name="colorSecondary">@color/vigie_ambre</item>
+        <item name="colorOnSecondary">@color/vigie_petrole</item>
+        <!-- Fonds et textes -->
+        <item name="android:colorBackground">@color/vigie_fond</item>
+        <item name="colorSurface">@color/vigie_blanc</item>
+        <item name="colorOnSurface">@color/vigie_encre</item>
+        <item name="colorOnBackground">@color/vigie_encre</item>
+        <item name="colorError">@color/vigie_erreur</item>
+        <item name="android:textColorPrimary">@color/vigie_encre</item>
+        <!-- Fond de la fenêtre : nuit pétrole. Il apparaît derrière la barre d'état et la barre de navigation du téléphone. -->
+        <item name="android:windowBackground">@color/vigie_petrole</item>
+        <item name="android:statusBarColor">@color/vigie_petrole</item>
+        <item name="android:navigationBarColor">@color/vigie_petrole</item>
+        <!-- Pictogrammes CLAIRS dans la barre d'état (elle est sombre) -->
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

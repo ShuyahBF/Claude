@@ -1,0 +1,16 @@
+# Dossiers fabriqués par la compilation
+build/
+.gradle/
+# Chemin du SDK Android de CE poste (propre à chaque machine)
+local.properties
+# Fichiers produits : jamais dans le dépôt
+*.apk
+*.aab
+# Clés de signature : JAMAIS dans le dépôt
+*.jks
+*.p12
+*.keystore
+# Fichiers de l'éditeur
+.idea/
+*.iml
+.DS_Store

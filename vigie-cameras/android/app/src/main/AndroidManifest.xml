@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Carte d'identité de l'application Vigie : ses autorisations et ses écrans.
+  Pour un développeur WinDev : c'est la liste des fenêtres du projet, avec la première à ouvrir.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Seules autorisations : accéder au réseau (afficher le site de la passerelle) et savoir si le réseau est disponible.
+         Aucune autorisation sensible (ni caméra, ni position, ni fichiers). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!--
+      usesCleartextTraffic + networkSecurityConfig : autorise les adresses « http:// » (sans chiffrement).
+      Nécessaire : la passerelle est sur le réseau local (ex. http://192.168.1.20:8000), sans certificat.
+      allowBackup="false" : l'adresse enregistrée n'est pas recopiée dans une sauvegarde du téléphone.
+    -->
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="@string/nom_application"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Vigie"
+        android:usesCleartextTraffic="true">
+
+        <!--
+          Écran principal (le site dans une fenêtre intégrée). C'est lui qu'ouvre l'icône de l'application ;
+          s'il n'y a pas encore d'adresse enregistrée, il passe aussitôt la main à AdresseActivity.
+          configChanges : quand on tourne le téléphone, l'écran n'est PAS recréé (la page du site reste où elle en était).
+        -->
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Écran de réglage : saisie et vérification de l'adresse de la passerelle.
+             adjustResize : l'écran se réduit quand le clavier s'ouvre, le bouton reste visible. -->
+        <activity
+            android:name=".AdresseActivity"
+            android:exported="false"
+            android:label="@string/titre_adresse"
+            android:windowSoftInputMode="adjustResize" />
+    </application>
+</manifest>

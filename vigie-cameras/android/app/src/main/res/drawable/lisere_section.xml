@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Liseré vertical ambre (accent rare) placé à gauche du libellé de la section -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/vigie_ambre" />
+    <corners android:radius="2dp" />
+</shape>

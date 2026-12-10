@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Écran principal : le site de la passerelle en plein écran.
+  Trois éléments superposés (FrameLayout = les éléments sont posés les uns sur les autres) :
+    1. la fenêtre web (WebView) qui affiche le site ;
+    2. une fine barre de progression en haut pendant le chargement d'une page ;
+    3. l'écran « Passerelle injoignable », caché tant que tout va bien.
+  Le code est dans MainActivity.kt.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/racine"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/vigie_petrole">
+
+    <!-- 1. Le site -->
+    <WebView
+        android:id="@+id/web"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- 2. Barre de progression du chargement -->
+    <ProgressBar
+        android:id="@+id/progression"
+        style="@android:style/Widget.DeviceDefault.Light.ProgressBar.Horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:layout_gravity="top"
+        android:max="100"
+        android:progressBackgroundTint="@android:color/transparent"
+        android:progressTint="@color/vigie_ambre"
+        android:visibility="gone" />
+
+    <!-- 3. Écran natif « Passerelle injoignable » (affiché seulement si la page principale ne se charge pas) -->
+    <ScrollView
+        android:id="@+id/ecranErreur"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/vigie_fond"
+        android:fillViewport="true"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="28dp">
+
+            <!-- Pastille avec le pictogramme d'alerte -->
+            <ImageView
+                android:layout_width="84dp"
+                android:layout_height="84dp"
+                android:background="@drawable/fond_pastille_claire"
+                android:contentDescription="@string/description_pictogramme_alerte"
+                android:padding="20dp"
+                android:src="@drawable/ic_alerte"
+                app:tint="@color/vigie_sarcelle" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:text="@string/titre_injoignable"
+                android:textColor="@color/vigie_encre"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <!-- Explication ; l'adresse enregistrée y est insérée par le code -->
+            <TextView
+                android:id="@+id/detailErreur"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:textColor="@color/vigie_encre_douce"
+                android:textSize="15sp" />
+
+            <!-- Bouton principal : recharger la page -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/boutonReessayer"
+                style="@style/Widget.Material3.Button.Icon"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="26dp"
+                android:minHeight="52dp"
+                android:text="@string/bouton_reessayer"
+                android:textSize="16sp"
+                app:icon="@drawable/ic_actualiser"
+                app:iconGravity="textStart" />
+
+            <!-- Bouton secondaire (contour seulement) : ouvrir l'écran de l'adresse -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/boutonChangerAdresse"
+                style="@style/Widget.Material3.Button.OutlinedButton.Icon"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:minHeight="52dp"
+                android:text="@string/bouton_changer_adresse"
+                android:textSize="16sp"
+                app:icon="@drawable/ic_modifier"
+                app:iconGravity="textStart" />
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>
