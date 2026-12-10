@@ -417,3 +417,5 @@ concerné.
 - auRor version 187 / lot 245 (PR #245, 046992f, en ligne à 23:58 UTC) : SMS partagés en texte par défaut, « Réessayer »
   compris (`garder_images=False`) ; texte découpé en messages de 850 caractères au plus (`messages_texte`, ids txt/txt2…,
   `nb_textes`) ; avertissement quand un SMS est coché en image.
+- 10/12/2026 00:49–00:59 UTC : partage auRor validé par le propriétaire, après un « Bonjour » à Liluvine qui a ouvert la
+  fenêtre de 24 h. SMP-000006 reçu en texte (4 messages), SMP-000005 reçu en images (envoi direct, sans modèle).
