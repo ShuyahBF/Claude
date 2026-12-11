@@ -581,3 +581,8 @@ concerné.
 - ShuyahStore 81 (v65) : la réponse à « comment s'inscrire » était la réponse de SECOURS fixe, pas l'IA (aucune trace dans les journaux : chemins « clé absente » et « JSON illisible » silencieux). Correctif : JSON de l'IA lu avec retours à la ligne (strict=False), raison du secours journalisée et affichée, bouton « Refaire la proposition ». 222 tests.
 - Carte « Follow ShuyahStore on Facebook? » reçue 15 min après : envoyée par Messenger lui-même (suggestion de suivre la Page), pas par ShuyahStore.
 - SAWALI 534 (1.727) : refus de pause expliqué (publication boostée — les campagnes « Publication : « … » » de la capture sont des boosts —, accès en lecture seule, incident du compte) ; compte prépayé à 0 signalé (« Erreur de paiement » chez Facebook) avec lien « Ajouter des fonds » ; badge « Publication boostée » ; lien des rôles direct avec business_id. 4 tests.
+
+## 11/12/2026 — SAWALI lot 535 (PR #689) : badge « Publication boostée » avec espace insécable
+- Retours du propriétaire : ShuyahStore, « Refaire la proposition » donne une vraie réponse de l'IA (aucun compte pour télécharger, compte développeur), envoyée à 12:26. SAWALI : le diagnostic du refus de pause s'affiche (publication BOOSTÉE + compte en incident « Paiement en souffrance »).
+- Correctif : le badge violet ne s'affichait pas car Facebook écrit « Publication : » avec une espace insécable ; espaces normalisées (interface et serveur). 1 test. En ligne à 13:44.
+- contact@sawalismartsystems.com : le propriétaire a contacté Kalanda.net (hébergeur) pour informations.
