@@ -548,3 +548,10 @@ concerné.
 - Cause des erreurs Pages/Commentaires/Ads : Graph code 190 sous-code 460 (session invalidée : mot de passe Facebook changé ou sécurité). Remède : Déconnecter puis se reconnecter dans la page Meta.
 - Lot 529 : erreur Graph journalisée sans jeton et traduite (190 → se reconnecter ; 10/2xx → permission manquante), affichée dans la page ; bouton commentaires par post (lecture + réponse au nom de la Page). 4 tests.
 - Story Studio n'affiche que le nombre de commentaires ; la lecture et les réponses se font dans la page Meta.
+
+## 11/12/2026 — SAWALI lot 530 (PR #684) : Meta complet (Messenger, Ads, solde FCFA)
+- Retour du propriétaire : reconnexion Facebook OK (posts et commentaires visibles sur ShuyahStore et Sawali2s).
+- Messenger : fil d'une conversation + réponse au nom de la Page (fenêtre de 24 h de Facebook expliquée).
+- Ads : solde dû, dépensé, plafond, reste, statut et incidents de paiement du compte, avec équivalent FCFA (taux de « Services à renouveler », EUR fixe 655,957) ; campagnes → ensembles (budget, pays, âges, dates) → publicités (texte, lien, image, bouton), créés en pause et activables avec confirmation ; statistiques par niveau.
+- Comptes Ads en bleu nuit et gras ; un seul bouton « Actualiser » (recharge l'onglet ouvert). Module pur backend/meta_ads_outils.py. 7 tests.
+- Story Studio : non modifié (n'affiche que le nombre de commentaires) ; question posée au propriétaire.
