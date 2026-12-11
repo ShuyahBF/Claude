@@ -504,3 +504,9 @@ concerné.
 - Lot 75 : assistant Facebook en onglets (À Traiter, Envoyés, Ignorés, Échecs, Masqués, Tous) avec pastilles ; liste et textes longs dans des blocs à défilement.
 - Lot 76 : liens Page Facebook (facebook.com/shuyahstore) et Messenger (m.me/shuyahstore) : pied de page, « Je suis intéressé », Confidentialité.
 - Politiques Alphasofti : contact corrigé en contact@sawalismartsystems.com (3 PDF renvoyés). Rappel du renouvellement du domaine programmé le 04/01/2027.
+
+## 11/12/2026 03:30 — SAWALI : contrôle du lot 521 (sauvegarde en processus séparé)
+- Sauvegarde de 03:00 RÉUSSIE (processus séparé) : 1 242 463 documents, 81,5 Mo, 256 s. Aucun OOM ni redémarrage.
+- Mémoire (limite 512 Mo) : 444 Mo avant, pic 458 Mo, 399 Mo après.
+- Origines « [memoire] » depuis le 10/12 05:40 : openapi.json +42,7 Mo (principale), liluvine_agenda/wa_memoire_indexation +43 Mo, presse-plateformes/resumer +33,5 Mo, files/{id} +11,9 Mo.
+- Correctif proposé : openapi.json généré une fois dans un processus séparé et servi depuis un fichier (attente de l'accord du propriétaire).
