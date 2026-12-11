@@ -586,3 +586,8 @@ concerné.
 - Retours du propriétaire : ShuyahStore, « Refaire la proposition » donne une vraie réponse de l'IA (aucun compte pour télécharger, compte développeur), envoyée à 12:26. SAWALI : le diagnostic du refus de pause s'affiche (publication BOOSTÉE + compte en incident « Paiement en souffrance »).
 - Correctif : le badge violet ne s'affichait pas car Facebook écrit « Publication : » avec une espace insécable ; espaces normalisées (interface et serveur). 1 test. En ligne à 13:44.
 - contact@sawalismartsystems.com : le propriétaire a contacté Kalanda.net (hébergeur) pour informations.
+
+## 11/12/2026 20:15 — SAWALI lot 536 (PR #690) : alertes WhatsApp, « Paiement Mobile » → auRor
+- Signalement : chaque alerte WhatsApp (« 👀 Visite sur Paiement Mobile ») affichait l'ancien nom au lieu d'auRor.
+- Cause : le nom vient de la fiche émetteur de la plateforme dans SAWALI (db.liluvine_emetteurs.nom), restée « Paiement Mobile » ; aucun écran ne permettait de le modifier après création.
+- Correctif : renommage au démarrage (idempotent) — journal 20:15:10 « 1 plateforme(s) renommée(s) » ; champ « Nom » modifiable dans la liste des émetteurs (Paramètres → Transmission WA Universelle Liluvine). 3 tests.
