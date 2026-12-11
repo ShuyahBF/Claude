@@ -515,3 +515,8 @@ concerné.
 - openapi.json généré par `python openapi_fichier.py` AVANT uvicorn (commande de démarrage Render modifiée, « ; » pour ne jamais bloquer), servi depuis le disque (/api/openapi.json, /api/docs, /api/redoc). Repli : calcul à la demande.
 - Effet mesuré sur le vrai serveur : +4 Mo au lieu de +50 Mo. Production : fichier 1,70 Mo écrit en 18,1 s au démarrage, 3 adresses en 200.
 - Prochaines causes mémoire : tâches liluvine_agenda / wa_memoire_indexation (+43 Mo), presse-plateformes/resumer (+34 Mo).
+
+## 11/12/2026 — SAWALI lot 523 (PR #677) : Qdrant sans fastembed/onnxruntime inutiles
+- Bandeau de mise à jour absent pour le lot 522 : normal, il ne signale que les nouvelles versions de l'INTERFACE (empreintes main.*.js/css) ; le lot 522 ne touchait que le serveur.
+- Enquête « Liluvine » : les +42/+43 Mo du 10/12 à 08:16 ne viennent PAS de l'agenda de Liluvine ; c'est le 1er passage de la mémoire WhatsApp (wa_memoire), dont l'import de qdrant_client chargeait aussi fastembed + onnxruntime (gel de 3,3 s, sentinelle). Les deux tâches lancées à la même minute se sont partagé la même hausse dans le journal.
+- Correctif : sur un serveur < 1 Go (modèle local déjà interdit), fastembed est déclaré absent. Mesuré : import qdrant_client +63 Mo -> +31 Mo. Repli : QDRANT_FASTEMBED=1. 6 tests.
