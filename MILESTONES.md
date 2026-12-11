@@ -575,3 +575,9 @@ concerné.
 - Retours du propriétaire : webhooks message_deliveries et message_reads cochés ; les liens « Ouvrir sur Facebook » des campagnes s'ouvrent bien.
 - SAWALI 533 (1.726) : numéro Facebook de chaque campagne, ensemble et publicité (copiable) ; recherche de campagne par numéro (même partiel) ou texte du nom, sans majuscules ni accents, compteurs des filtres alignés ; toutes les campagnes du compte chargées (pages de 100, jusqu'à 500). 2 tests. En ligne à 10:46.
 - ShuyahStore 80 (v64) : API Graph de Meta en v27.0 par défaut (accord du propriétaire ; aucune variable META_GRAPH_VERSION sur Render). 219 tests backend passés. En ligne à 10:46, aucune erreur Graph dans les journaux.
+
+## 11/12/2026 — ShuyahStore lot 81 (PR #81) et SAWALI lot 534 (PR #688)
+- Retours du propriétaire : bulles Meta et sélection groupée OK ; Graph v27.0 OK sur ShuyahStore (message reçu, réponse envoyée) ; le lien « Rôles et accès » ouvrait le choix de l'entreprise puis la bonne fiche (Paramètres de l'entreprise → Comptes publicitaires → Sawali Portfolio → personnes).
+- ShuyahStore 81 (v65) : la réponse à « comment s'inscrire » était la réponse de SECOURS fixe, pas l'IA (aucune trace dans les journaux : chemins « clé absente » et « JSON illisible » silencieux). Correctif : JSON de l'IA lu avec retours à la ligne (strict=False), raison du secours journalisée et affichée, bouton « Refaire la proposition ». 222 tests.
+- Carte « Follow ShuyahStore on Facebook? » reçue 15 min après : envoyée par Messenger lui-même (suggestion de suivre la Page), pas par ShuyahStore.
+- SAWALI 534 (1.727) : refus de pause expliqué (publication boostée — les campagnes « Publication : « … » » de la capture sont des boosts —, accès en lecture seule, incident du compte) ; compte prépayé à 0 signalé (« Erreur de paiement » chez Facebook) avec lien « Ajouter des fonds » ; badge « Publication boostée » ; lien des rôles direct avec business_id. 4 tests.
