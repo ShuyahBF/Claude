@@ -536,3 +536,9 @@ concerné.
 - Question « presse-plateformes/resumer (+34 Mo) » : les résumés de presse ne sont pas en cause. Ils payaient seulement le 1er chargement du SDK anthropic après un redémarrage (même hausse le 11/12 : +30,8 Mo pendant le contrôle de santé IA ; aucune hausse pendant les 17 résumés de 06:01–06:03 quand le SDK était déjà chargé).
 - Correctif : ia_client.requete_anthropic appelle POST /v1/messages en HTTP direct (httpx, déjà chargé) ; mêmes en-têtes et corps, 2 nouvelles tentatives sur erreur passagère, flux SSE au-delà de 16 000 jetons. L'avis Claude (outils GitHub) aussi.
 - Mesure locale : 5 appels dans un processus neuf, ancien +49,8 Mo, nouveau +0,6 Mo. 6 tests ; lots 53 et 91 adaptés.
+
+## 11/12/2026 — SAWALI lot 528 (PR #682) : lien Meta pour le superviseur
+- Signalement : modules Meta (Pages, Messenger, Ads) activés pour SAWALI-2S mais absents de la barre latérale du superviseur support@.
+- Cause : la barre de l'espace administration (adminLinks) n'avait aucun lien vers /portal/meta.
+- Correctif : lien « Meta (Facebook/Messenger/Ads) » sous Templates WhatsApp (admin/superviseur) ; routes Meta : trois modules ouverts à l'admin et au superviseur (comme /me/features). 4 tests.
+- À confirmer : rattachement de support@ au client SAWALI-2S (sinon la connexion Facebook est enregistrée à son nom).
