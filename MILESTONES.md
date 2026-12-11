@@ -510,3 +510,8 @@ concerné.
 - Mémoire (limite 512 Mo) : 444 Mo avant, pic 458 Mo, 399 Mo après.
 - Origines « [memoire] » depuis le 10/12 05:40 : openapi.json +42,7 Mo (principale), liluvine_agenda/wa_memoire_indexation +43 Mo, presse-plateformes/resumer +33,5 Mo, files/{id} +11,9 Mo.
 - Correctif proposé : openapi.json généré une fois dans un processus séparé et servi depuis un fichier (attente de l'accord du propriétaire).
+
+## 11/12/2026 07:11 — SAWALI lot 522 (version 1.715) : description de l'API servie depuis un fichier
+- openapi.json généré par `python openapi_fichier.py` AVANT uvicorn (commande de démarrage Render modifiée, « ; » pour ne jamais bloquer), servi depuis le disque (/api/openapi.json, /api/docs, /api/redoc). Repli : calcul à la demande.
+- Effet mesuré sur le vrai serveur : +4 Mo au lieu de +50 Mo. Production : fichier 1,70 Mo écrit en 18,1 s au démarrage, 3 adresses en 200.
+- Prochaines causes mémoire : tâches liluvine_agenda / wa_memoire_indexation (+43 Mo), presse-plateformes/resumer (+34 Mo).
