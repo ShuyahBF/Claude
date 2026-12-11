@@ -570,3 +570,8 @@ concerné.
 - Messenger : « non lu(s) » remplacé par « ↙ N reçu(s) à lire » (messages reçus pas encore lus par la Page) ; ouvrir la conversation envoie « vu » à Facebook (mark_seen).
 - Ads : cases à cocher, Tout cocher / décocher, pause ou activation de la sélection (refus de Facebook affiché sous chaque campagne concernée).
 - Lien « Ouvrir sur Facebook » (Gestionnaire de publicités) sur chaque campagne, ensemble et publicité ; un refus de changement de statut propose les liens Gestionnaire de publicités et Rôles et accès du compte. 5 tests.
+
+## 11/12/2026 — SAWALI lot 533 (PR #687) et ShuyahStore lot 80 (PR #80)
+- Retours du propriétaire : webhooks message_deliveries et message_reads cochés ; les liens « Ouvrir sur Facebook » des campagnes s'ouvrent bien.
+- SAWALI 533 (1.726) : numéro Facebook de chaque campagne, ensemble et publicité (copiable) ; recherche de campagne par numéro (même partiel) ou texte du nom, sans majuscules ni accents, compteurs des filtres alignés ; toutes les campagnes du compte chargées (pages de 100, jusqu'à 500). 2 tests. En ligne à 10:46.
+- ShuyahStore 80 (v64) : API Graph de Meta en v27.0 par défaut (accord du propriétaire ; aucune variable META_GRAPH_VERSION sur Render). 219 tests backend passés. En ligne à 10:46, aucune erreur Graph dans les journaux.
