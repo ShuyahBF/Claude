@@ -526,3 +526,8 @@ concerné.
 - À appliquer à TOUT nouveau bloc (carte, panneau, fenêtre, liste encadrée) de tout projet ; appliquée d'abord à ShuyahStore et SAWALI.
 - ShuyahStore lot 78 (v62, PR #78, ec10ce9, en ligne 07:43) : variable --filet-bloc #475569 ; .card, conteneurs arrondis à bordure grise, blocs blancs sans bordure (outline), panneau des fenêtres.
 - SAWALI : extension de la règle « cartes » du lot 136 (réglage Paramètres → « 🖼️ Cadre des cartes ») — lot 524.
+
+## 11/12/2026 07:49–08:02 — SAWALI lots 524 à 526 et ShuyahStore lot 79
+- SAWALI 524 (1.717, PR #678) : notes vocales modifiables dans « Modifier » une intervention (ajout, réenregistrement, suppression avec $unset) ; avis « serveur mis à jour » au superviseur/administrateur (validé par le propriétaire) ; extension de la règle des filets.
+- SAWALI 525 (1.718, PR #679) et ShuyahStore 79 (v63, PR #79) : bordures et anneaux de couleur claire des blocs assombris (nuance 600). Filets validés par le propriétaire (« oui c'est bon »).
+- SAWALI 526 (1.719, PR #680) : contacts détectés par les modèles de réponse aux publicités placés en « Prospect ». Premier rattrapage (08:02) : 184 contacts détectés, 116 marqués, 68 déjà prospects, 0 exclu, 0 à importer. Rattrapage nocturne 04:20 + bouton « Marquer Prospects ».
