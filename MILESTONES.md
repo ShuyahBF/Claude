@@ -542,3 +542,9 @@ concerné.
 - Cause : la barre de l'espace administration (adminLinks) n'avait aucun lien vers /portal/meta.
 - Correctif : lien « Meta (Facebook/Messenger/Ads) » sous Templates WhatsApp (admin/superviseur) ; routes Meta : trois modules ouverts à l'admin et au superviseur (comme /me/features). 4 tests.
 - À confirmer : rattachement de support@ au client SAWALI-2S (sinon la connexion Facebook est enregistrée à son nom).
+
+## 11/12/2026 — SAWALI lot 529 (PR #683) : Meta, commentaires et erreurs expliquées
+- Vérifié en lecture seule (accord du propriétaire) : support@ EST le client SAWALI-2S (features meta_* cochées) ; connexion Facebook enregistrée le 23/06/2026 (8 pages, 14 comptes publicitaires).
+- Cause des erreurs Pages/Commentaires/Ads : Graph code 190 sous-code 460 (session invalidée : mot de passe Facebook changé ou sécurité). Remède : Déconnecter puis se reconnecter dans la page Meta.
+- Lot 529 : erreur Graph journalisée sans jeton et traduite (190 → se reconnecter ; 10/2xx → permission manquante), affichée dans la page ; bouton commentaires par post (lecture + réponse au nom de la Page). 4 tests.
+- Story Studio n'affiche que le nombre de commentaires ; la lecture et les réponses se font dans la page Meta.
