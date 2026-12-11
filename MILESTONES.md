@@ -555,3 +555,12 @@ concerné.
 - Ads : solde dû, dépensé, plafond, reste, statut et incidents de paiement du compte, avec équivalent FCFA (taux de « Services à renouveler », EUR fixe 655,957) ; campagnes → ensembles (budget, pays, âges, dates) → publicités (texte, lien, image, bouton), créés en pause et activables avec confirmation ; statistiques par niveau.
 - Comptes Ads en bleu nuit et gras ; un seul bouton « Actualiser » (recharge l'onglet ouvert). Module pur backend/meta_ads_outils.py. 7 tests.
 - Story Studio : non modifié (n'affiche que le nombre de commentaires) ; question posée au propriétaire.
+
+## 11/12/2026 — SAWALI lot 531 (PR #685) : suivi Messenger, filtres de campagnes, taux FCFA synchronisés
+- Comptes Ads : liste déroulante maison, seul le nom du compte en bleu nuit gras ; « (Read-Only) », devise et statut restent en noir.
+- Messenger : sens du dernier message (↙ reçu / ↗ « Vous : »), non-lus, et coches ✓ envoyé / ✓✓ distribué / ✓✓ bleu lu (webhooks message_deliveries et message_reads, réabonnement automatique des pages). Course corrigée à l'ouverture d'une conversation (erreur 100/33).
+- Erreur 4841021 (pause refusée) expliquée : campagne « Booster la publication », créée par une autre application, ou rôle insuffisant sur le compte.
+- Campagnes filtrées par onglets : Actives, En pause, Terminées, Problèmes, Archivées, Toutes (avec compteurs).
+- Taux FCFA : xe.com n'a pas d'API gratuite → synchronisation quotidienne 06:05 (et 2 min après démarrage) depuis open.er-api.com ; EUR reste fixe 655,957 ; bouton « Synchroniser maintenant » dans Services à renouveler. 7 tests.
+- Graph : SAWALI en v25.0 (réglable), ShuyahStore en v23.0 par défaut ; sans conséquence tant que la version est supportée, passage en v27.0 proposé.
+- Action propriétaire : cocher message_deliveries et message_reads dans les Webhooks (objet Page) de l'application Meta.
