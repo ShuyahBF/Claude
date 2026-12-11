@@ -564,3 +564,9 @@ concerné.
 - Taux FCFA : xe.com n'a pas d'API gratuite → synchronisation quotidienne 06:05 (et 2 min après démarrage) depuis open.er-api.com ; EUR reste fixe 655,957 ; bouton « Synchroniser maintenant » dans Services à renouveler. 7 tests.
 - Graph : SAWALI en v25.0 (réglable), ShuyahStore en v23.0 par défaut ; sans conséquence tant que la version est supportée, passage en v27.0 proposé.
 - Action propriétaire : cocher message_deliveries et message_reads dans les Webhooks (objet Page) de l'application Meta.
+
+## 11/12/2026 — SAWALI lot 532 (PR #686) : bulles Meta, sélection groupée des campagnes, liens Facebook
+- Barre latérale : 3 bulles sur le lien Meta — Pages (bleu, nouveaux commentaires de visiteurs depuis la dernière ouverture de l'onglet Pages), Messenger (violet, conversations avec messages reçus à lire), Ads (rouge, comptes en incident de paiement + campagnes « avec problèmes »). Calcul côté serveur gardé 2 min.
+- Messenger : « non lu(s) » remplacé par « ↙ N reçu(s) à lire » (messages reçus pas encore lus par la Page) ; ouvrir la conversation envoie « vu » à Facebook (mark_seen).
+- Ads : cases à cocher, Tout cocher / décocher, pause ou activation de la sélection (refus de Facebook affiché sous chaque campagne concernée).
+- Lien « Ouvrir sur Facebook » (Gestionnaire de publicités) sur chaque campagne, ensemble et publicité ; un refus de changement de statut propose les liens Gestionnaire de publicités et Rôles et accès du compte. 5 tests.
