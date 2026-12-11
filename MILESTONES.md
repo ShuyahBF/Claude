@@ -531,3 +531,8 @@ concerné.
 - SAWALI 524 (1.717, PR #678) : notes vocales modifiables dans « Modifier » une intervention (ajout, réenregistrement, suppression avec $unset) ; avis « serveur mis à jour » au superviseur/administrateur (validé par le propriétaire) ; extension de la règle des filets.
 - SAWALI 525 (1.718, PR #679) et ShuyahStore 79 (v63, PR #79) : bordures et anneaux de couleur claire des blocs assombris (nuance 600). Filets validés par le propriétaire (« oui c'est bon »).
 - SAWALI 526 (1.719, PR #680) : contacts détectés par les modèles de réponse aux publicités placés en « Prospect ». Premier rattrapage (08:02) : 184 contacts détectés, 116 marqués, 68 déjà prospects, 0 exclu, 0 à importer. Rattrapage nocturne 04:20 + bouton « Marquer Prospects ».
+
+## 11/12/2026 — SAWALI lot 527 (PR #681) : Claude appelé sans le SDK anthropic
+- Question « presse-plateformes/resumer (+34 Mo) » : les résumés de presse ne sont pas en cause. Ils payaient seulement le 1er chargement du SDK anthropic après un redémarrage (même hausse le 11/12 : +30,8 Mo pendant le contrôle de santé IA ; aucune hausse pendant les 17 résumés de 06:01–06:03 quand le SDK était déjà chargé).
+- Correctif : ia_client.requete_anthropic appelle POST /v1/messages en HTTP direct (httpx, déjà chargé) ; mêmes en-têtes et corps, 2 nouvelles tentatives sur erreur passagère, flux SSE au-delà de 16 000 jetons. L'avis Claude (outils GitHub) aussi.
+- Mesure locale : 5 appels dans un processus neuf, ancien +49,8 Mo, nouveau +0,6 Mo. 6 tests ; lots 53 et 91 adaptés.
