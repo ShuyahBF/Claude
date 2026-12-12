@@ -604,3 +604,8 @@ concerné.
 - « Déclaré (TTC) » est modifiable, y compris sans recalcul (estimation des écarts, rien n'est enregistré).
 - Export Excel « format selon Aizenta » (modèle desireeyaro_2026-12-04) : en-tête violet #542583, Arial 8, TOTAL CA en bleu, ligne « Somme ». Onglets « SAC » et « Détail écran ».
 - Fusionnée dans claude/upbeat-cori-kn3l1v (commit 7ca39e6). Tests : 1384/1384. Le propriétaire va faire le 1er test.
+
+## 12/12/2026 — Loois PR #381 : SAC, « Déclaré (TTC) » mémorisé
+- Chaque saisie du déclaré (Comptant ou Crédit d'un mois) est enregistrée automatiquement dans la table SAC, sur la ligne de sa période (« Janvier 2026 »). Une confirmation s'affiche à l'écran.
+- La table SAC est créée à l'affichage comme au recalcul. Les déclarés mémorisés sont repris à l'affichage et priment sur DosTVA lors d'un recalcul.
+- Fusionnée dans claude/upbeat-cori-kn3l1v (commit ee11ab7). Tests : 1385/1385.
