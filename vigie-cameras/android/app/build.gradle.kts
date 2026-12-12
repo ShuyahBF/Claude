@@ -20,8 +20,8 @@ android {
         targetSdk = 35
         // versionCode : nombre entier qui DOIT augmenter de 1 à chaque APK livré ;
         // versionName : numéro affiché à l'utilisateur (et rendu au site par window.VigieAndroid.versionApplication())
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
     }
 
     // ------------------------------------------------------------------------------------------

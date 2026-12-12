@@ -5,7 +5,7 @@
 #     uvicorn serveur:app --host 0.0.0.0 --port 8000
 # Il fait trois choses :
 #   1. l'API (adresses /api/…) : fiches des caméras, essai de connexion,
-#      découverte ONVIF, vidéo en direct, journal des détections, réglages ;
+#      découverte ONVIF, sondage du réseau, vidéo en direct, journal des détections, réglages ;
 #   2. la vidéo en direct au format MJPEG (suite d'images JPEG) : lisible par
 #      n'importe quel navigateur et par l'application Android, sans module ;
 #   3. le site web lui-même (dossier ../site/dist, s'il a été construit).
@@ -32,6 +32,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from pydantic import BaseModel, Field
 
 import onvif
+import reseau
 from detection import Detecteurs
 from flux import ErreurFlux, Gestionnaire, essayer_connexion, purger_anciennes
 from protocoles import FABRICANTS, PROTOCOLES, ErreurCamera, construire_adresse, decomposer_flux, hote_propre, masquer
@@ -445,6 +446,16 @@ def creer_application(dossier_donnees: str = None, dossier_site: str = None, dem
         try:
             return {"cameras": onvif.decouvrir(3.0)}
         except onvif.ErreurOnvif as e:
+            raise HTTPException(502, str(e)) from e
+
+    # ------------------------------------------------------------ sondage du réseau (tous les appareils)
+    @app.post("/api/reseau/sonder")
+    def reseau_sonder(_=Depends(connecte)):
+        """Liste les appareils du réseau local de la passerelle (10 secondes environ) : adresse, adresse MAC fixe ou
+        aléatoire, fabricant, ports de caméra ouverts, type estimé. Complète ONVIF, qui ne voit que les caméras ONVIF."""
+        try:
+            return reseau.sonder(dossier_donnees)
+        except reseau.ErreurReseau as e:
             raise HTTPException(502, str(e)) from e
 
     @app.post("/api/onvif/flux")

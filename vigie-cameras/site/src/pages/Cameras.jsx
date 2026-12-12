@@ -3,20 +3,20 @@ import { Link } from "react-router-dom";
 import Confirmation from "@/components/Confirmation";
 import EnTete from "@/components/EnTete";
 import FenetreCamera from "@/components/FenetreCamera";
-import FenetreOnvif from "@/components/FenetreOnvif";
+import FenetreReseau from "@/components/FenetreReseau";
 import PastilleEtat from "@/components/PastilleEtat";
 import Picto from "@/components/Picto";
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
 
 // Écran d'accueil : les caméras paramétrées (une carte par caméra), les compteurs du jour, et les deux façons d'en ajouter :
-// « Nouvelle Caméra » (formulaire) ou « Chercher Sur Le Réseau » (ONVIF).
+// « Nouvelle Caméra » (formulaire) ou « Chercher Sur Le Réseau » (tous les appareils du réseau, dont les caméras ONVIF).
 export default function Cameras() {
   const toast = useToast();
   const [cameras, setCameras] = useState(null);
   const [resume, setResume] = useState(null);
   const [reference, setReference] = useState(null);
-  const [fenetre, setFenetre] = useState(null);           // { type: "camera", camera } | { type: "onvif" } | { type: "supprimer", camera }
+  const [fenetre, setFenetre] = useState(null);           // { type: "camera", camera } | { type: "reseau" } | { type: "supprimer", camera }
 
   // `annonce` = vrai quand l'utilisateur a appuyé sur « Actualiser » : toast « en cours » puis toast de résultat (règle 17)
   const charger = useCallback(async (annonce = false) => {
@@ -59,7 +59,7 @@ export default function Cameras() {
       <EnTete titre="Caméras" sousTitre="Paramétrez vos caméras, puis ouvrez le direct pour voir les détections.">
         <button type="button" className="btn-secondaire" onClick={() => charger(true)}><Picto nom="actualiser" />Actualiser</button>
         {peutFilmer && <button type="button" className="btn-secondaire" onClick={() => pontAndroid.ouvrirModeCamera()}><Picto nom="camera" />Ce Téléphone Comme Caméra</button>}
-        <button type="button" className="btn-secondaire" onClick={() => setFenetre({ type: "onvif" })}><Picto nom="radar" />Chercher Sur Le Réseau</button>
+        <button type="button" className="btn-secondaire" onClick={() => setFenetre({ type: "reseau" })} disabled={!reference}><Picto nom="radar" />Chercher Sur Le Réseau</button>
         <button type="button" className="btn-primaire" onClick={() => setFenetre({ type: "camera", camera: null })} disabled={!reference}><Picto nom="plus" />Nouvelle Caméra</button>
       </EnTete>
 
@@ -122,7 +122,7 @@ export default function Cameras() {
       {fenetre && fenetre.type === "camera" && (
         <FenetreCamera camera={fenetre.camera} reference={reference} onFermer={() => setFenetre(null)} onEnregistree={() => { setFenetre(null); charger(); }} />
       )}
-      {fenetre && fenetre.type === "onvif" && <FenetreOnvif onFermer={() => setFenetre(null)} onImportees={() => charger()} />}
+      {fenetre && fenetre.type === "reseau" && <FenetreReseau reference={reference} onFermer={() => setFenetre(null)} onImportees={() => charger()} />}
       {fenetre && fenetre.type === "supprimer" && (
         <Confirmation titre="Supprimer La Caméra" message={`Supprimer la caméra « ${fenetre.camera.nom} » ? Les détections déjà enregistrées restent au journal.`}
           onConfirmer={() => supprimer(fenetre.camera)} onFermer={() => setFenetre(null)} />

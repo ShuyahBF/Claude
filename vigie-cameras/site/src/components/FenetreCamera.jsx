@@ -11,10 +11,12 @@ import { appliquerFabricant, appliquerProtocole, fabricantConnu, fichePourEnvoi,
 // UNE fenêtre pour CRÉER et MODIFIER une caméra (règle « une fenêtre, un geste »).
 // Trois sections à liseré de couleur : identification, connexion (selon le protocole choisi), détections.
 // « Tester La Connexion » essaie le flux avec les valeurs du formulaire, même non enregistrées, et montre une image.
-export default function FenetreCamera({ camera, reference, onFermer, onEnregistree }) {
+// `depuis` (facultatif, création seulement) : valeurs proposées au départ, par exemple l'adresse et le fabricant d'un appareil
+// trouvé par la recherche sur le réseau.
+export default function FenetreCamera({ camera, reference, onFermer, onEnregistree, depuis = null }) {
   const toast = useToast();
   const creation = !camera;
-  const depart = useMemo(() => (camera ? { ...ficheVide(), ...camera, port: camera.port ?? "", mot_de_passe: "" } : ficheVide()), [camera]);
+  const depart = useMemo(() => (camera ? { ...ficheVide(), ...camera, port: camera.port ?? "", mot_de_passe: "" } : { ...ficheVide(), ...(depuis || {}) }), [camera, depuis]);
   const [fiche, setFiche] = useState(depart);
   const [essai, setEssai] = useState(null);               // { image, largeur, hauteur, adresse } ou { erreur }
   const [essaiEnCours, setEssaiEnCours] = useState(false);

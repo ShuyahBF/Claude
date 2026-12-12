@@ -25,6 +25,17 @@ const code = (await appelDemo(`/cameras/${tel.id}/liaison`)).code;
 assert.notEqual((await appelDemo(`/cameras/${tel.id}/liaison/renouveler`, { methode: "POST" })).code, code);
 await assert.rejects(appelDemo("/cameras/1/liaison"), /n'est pas un téléphone/);
 
+// Recherche sur le réseau : TOUT est fictif et marqué comme tel, avec des adresses qui n'existent sur aucun réseau réel
+// (192.0.2.x, plage de documentation) : un exemple ne peut plus être pris pour un appareil de l'utilisateur.
+const sondage = await appelDemo("/reseau/sonder", { methode: "POST" });
+const decouverte = await appelDemo("/onvif/decouvrir", { methode: "POST" });
+assert.ok(sondage.appareils.length >= 4 && decouverte.cameras.length === 2);
+for (const a of [...sondage.appareils.map((x) => x.ip), ...decouverte.cameras.map((x) => x.hote), ...cameras.map((c) => c.hote).filter(Boolean)]) {
+  assert.match(a, /^192\.0\.2\./, `adresse d'exemple non fictive : ${a}`);
+}
+assert.ok(sondage.appareils.every((a) => a.fictif === true) && decouverte.cameras.every((c) => c.fictif === true));
+assert.ok(sondage.appareils.every((a) => /^(00|AA)-00-5E-00-53-/.test(a.mac)), "adresses MAC de documentation");
+
 // Journal : tri côté « serveur », valeurs vides toujours en dernier, pagination
 const tout = listerDetections(new URLSearchParams("taille=200"));
 assert.equal(tout.total, 28);
