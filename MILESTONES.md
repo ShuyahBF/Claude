@@ -597,3 +597,10 @@ concerné.
 - Demande : dans la fenêtre SAC (Synthèse de l'Activité Commerciale), case « Recalculer ». Cochée, le recalcul est fait ; décochée, le tableau est affiché tel quel, sans recalcul.
 - Réalisation : case cochée par défaut, donc le comportement habituel est inchangé. Décochée, le bouton devient « 📂 Afficher la table SAC » : la table SAC (dernière synthèse calculée et enregistrée) est lue et affichée telle quelle, sans lecture des ventes, sans calcul ni écriture. Excel et PDF restent disponibles. « Déclaré (TTC) » n'est pas modifiable dans ce mode. « Ventes non ventilées » demande un recalcul.
 - Fusionnée dans claude/upbeat-cori-kn3l1v (commit ffb82cd). Tests SAC : 18/18. Compilation Windows OK. Disponible après `.\maj.ps1`.
+
+## 12/12/2026 — Loois PR #380 : SAC, retours du propriétaire
+- « Recalculer » est décochée par défaut. Avant d'écraser une période déjà présente dans la table SAC, une confirmation est demandée (Non par défaut).
+- L'année et la période filtrent la table. Les mois sont écrits avec leur année (« Janvier 2026 »). Un recalcul ne remplace que sa période, les autres sont conservées.
+- « Déclaré (TTC) » est modifiable, y compris sans recalcul (estimation des écarts, rien n'est enregistré).
+- Export Excel « format selon Aizenta » (modèle desireeyaro_2026-12-04) : en-tête violet #542583, Arial 8, TOTAL CA en bleu, ligne « Somme ». Onglets « SAC » et « Détail écran ».
+- Fusionnée dans claude/upbeat-cori-kn3l1v (commit 7ca39e6). Tests : 1384/1384. Le propriétaire va faire le 1er test.
