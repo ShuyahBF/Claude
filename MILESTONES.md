@@ -592,3 +592,8 @@ concerné.
 - Cause : le nom vient de la fiche émetteur de la plateforme dans SAWALI (db.liluvine_emetteurs.nom), restée « Paiement Mobile » ; aucun écran ne permettait de le modifier après création.
 - Correctif : renommage au démarrage (idempotent) — journal 20:15:10 « 1 plateforme(s) renommée(s) » ; champ « Nom » modifiable dans la liste des émetteurs (Paramètres → Transmission WA Universelle Liluvine). 3 tests.
 - 12/12/2026 : confirmé par le propriétaire, l'alerte WhatsApp affiche bien « auRor ».
+
+## 12/12/2026 — Loois PR #379 : SAC, case « Recalculer »
+- Demande : dans la fenêtre SAC (Synthèse de l'Activité Commerciale), case « Recalculer ». Cochée, le recalcul est fait ; décochée, le tableau est affiché tel quel, sans recalcul.
+- Réalisation : case cochée par défaut, donc le comportement habituel est inchangé. Décochée, le bouton devient « 📂 Afficher la table SAC » : la table SAC (dernière synthèse calculée et enregistrée) est lue et affichée telle quelle, sans lecture des ventes, sans calcul ni écriture. Excel et PDF restent disponibles. « Déclaré (TTC) » n'est pas modifiable dans ce mode. « Ventes non ventilées » demande un recalcul.
+- Fusionnée dans claude/upbeat-cori-kn3l1v (commit ffb82cd). Tests SAC : 18/18. Compilation Windows OK. Disponible après `.\maj.ps1`.
