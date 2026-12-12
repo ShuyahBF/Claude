@@ -15,7 +15,18 @@ const CLE_JETON = "vigie_jeton";
 // l'adresse de la passerelle n'est pas encore connue. Aucune passerelle : les appels vont au jeu d'essai de lib/demo.js.
 export const MODE_DEMO = import.meta.env.VITE_DEMO === "1";
 
-export const lireJeton = () => (MODE_DEMO ? "demo" : localStorage.getItem(CLE_JETON) || "");
+// Mode AUTONOME : site construit avec VITE_AUTONOME=1 (npm run construire-android), embarqué dans l'application Android et
+// affiché tant qu'aucune passerelle n'est reliée. Les appels vont à la passerelle LOCALE du téléphone (lib/autonome.js),
+// qui garde de VRAIES caméras et de vraies images : rien de fictif.
+export const MODE_AUTONOME = import.meta.env.VITE_AUTONOME === "1";
+
+// Site LOCAL (découverte ou autonome) : pas de serveur, donc pas de connexion par mot de passe ni de routes de serveur.
+export const MODE_LOCAL = MODE_DEMO || MODE_AUTONOME;
+
+// (créée au premier appel : la passerelle locale garde les fiches des caméras en mémoire)
+let passerelleLocale = null;
+
+export const lireJeton = () => (MODE_LOCAL ? "local" : localStorage.getItem(CLE_JETON) || "");
 export const garderJeton = (jeton) => localStorage.setItem(CLE_JETON, jeton);
 export const oublierJeton = () => localStorage.removeItem(CLE_JETON);
 
@@ -25,6 +36,13 @@ export async function api(chemin, { methode = "GET", corps } = {}) {
     // (import dynamique : le jeu d'essai n'est pas embarqué dans le site réel de la passerelle)
     const { appelDemo } = await import("./demo.js");
     return appelDemo(chemin, { methode, corps });
+  }
+  if (MODE_AUTONOME) {
+    if (!passerelleLocale) {
+      const [{ creerPasserelleLocale }, { appelerNatif }] = await Promise.all([import("./autonome.js"), import("./natif.js")]);
+      passerelleLocale = passerelleLocale || creerPasserelleLocale(appelerNatif);
+    }
+    return passerelleLocale(chemin, { methode, corps });
   }
   const enTetes = {};
   const jeton = lireJeton();
@@ -55,6 +73,11 @@ export async function api(chemin, { methode = "GET", corps } = {}) {
 export function adresseImage(chemin, billet) {
   if (MODE_DEMO) {
     return imageDemo(chemin.includes("vignette") ? (chemin.length % 2 ? "visage" : "plaque") : "scene");
+  }
+  if (MODE_AUTONOME) {
+    // Mode autonome : l'application sert elle-même les images gardées sur le téléphone (/captures/<numéro>.jpg)
+    const m = chemin.match(/^\/detections\/(\d+)\/vignette\.jpg$/);
+    return m ? `${window.location.origin}/captures/${m[1]}.jpg` : "";
   }
   return `/api${chemin}?billet=${billet}`;
 }

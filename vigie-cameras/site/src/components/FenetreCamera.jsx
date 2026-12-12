@@ -5,7 +5,7 @@ import Fenetre from "@/components/Fenetre";
 import LiaisonTelephone from "@/components/LiaisonTelephone";
 import Picto from "@/components/Picto";
 import { useToast } from "@/components/Toast";
-import { api } from "@/lib/api";
+import { MODE_AUTONOME, api } from "@/lib/api";
 import { appliquerFabricant, appliquerProtocole, fabricantConnu, fichePourEnvoi, ficheVide } from "@/lib/formulaire";
 
 // UNE fenêtre pour CRÉER et MODIFIER une caméra (règle « une fenêtre, un geste »).
@@ -32,9 +32,11 @@ export default function FenetreCamera({ camera, reference, onFermer, onEnregistr
   const tester = async () => {
     setEssaiEnCours(true);
     setEssai(null);
-    toast.info("Essai de connexion en cours… (20 secondes au plus)");
+    toast.info(MODE_AUTONOME ? "Ouverture du direct d'essai en cours…" : "Essai de connexion en cours… (20 secondes au plus)");
     try {
       const r = await api("/cameras/tester", { methode: "POST", corps: { ...envoi(), nom: fiche.nom.trim() || "Essai", id: camera ? camera.id : null } });
+      // Mode autonome : l'essai OUVRE le direct dans l'écran vidéo de l'application (on y voit tout de suite si la caméra répond)
+      if (r.ouvert) return;
       setEssai(r);
       toast.succes(`Connexion réussie : image de ${r.largeur} × ${r.hauteur} points.`);
     } catch (err) {
@@ -157,7 +159,7 @@ export default function FenetreCamera({ camera, reference, onFermer, onEnregistr
                 <input className="input pl-9" value={fiche.utilisateur} onChange={changer("utilisateur")} maxLength={120} placeholder="admin" autoCapitalize="none" autoComplete="off" />
               </Champ>
               <Champ libelle="Mot de passe de la caméra" picto="cadenas"
-                aide={!creation && camera.a_mot_de_passe ? "Laissez vide pour garder le mot de passe enregistré." : "Gardé sur la passerelle, jamais réaffiché."}>
+                aide={!creation && camera.a_mot_de_passe ? "Laissez vide pour garder le mot de passe enregistré." : (MODE_AUTONOME ? "Gardé sur ce téléphone (mémoire privée de Vigie), jamais réaffiché." : "Gardé sur la passerelle, jamais réaffiché.")}>
                 <ChampMotDePasse className="input pl-9" value={fiche.mot_de_passe} onChange={changer("mot_de_passe")} maxLength={200} autoComplete="new-password"
                   placeholder={!creation && camera.a_mot_de_passe ? "•••••••• (inchangé)" : ""} />
               </Champ>
@@ -168,7 +170,7 @@ export default function FenetreCamera({ camera, reference, onFermer, onEnregistr
         {/* Essai de connexion : jamais supposé, toujours vérifiable */}
         <div className="mt-4 flex flex-wrap items-start gap-3">
           <button type="button" className="btn-secondaire" onClick={tester} disabled={essaiEnCours || (creation && fiche.protocole === "telephone")}>
-            <Picto nom="eclair" />{essaiEnCours ? "Essai En Cours…" : "Tester La Connexion"}
+            <Picto nom="eclair" />{essaiEnCours ? "Essai En Cours…" : MODE_AUTONOME ? "Tester (Ouvre Le Direct)" : "Tester La Connexion"}
           </button>
           {essai && essai.erreur && <p className="flex-1 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{essai.erreur}</p>}
           {essai && essai.image && (
@@ -190,23 +192,24 @@ export default function FenetreCamera({ camera, reference, onFermer, onEnregistr
               <span className="block text-xs text-slate-500">Repère les visages ; n'identifie personne.{!reference.detecteurs.visages.disponible && ` ${reference.detecteurs.visages.message}`}</span></span>
           </label>
           <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-primary" checked={fiche.detecter_plaques} onChange={changer("detecter_plaques")} />
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-primary" checked={fiche.detecter_plaques && reference.detecteurs.plaques.disponible} onChange={changer("detecter_plaques")} disabled={!reference.detecteurs.plaques.disponible} />
             <span><span className="flex items-center gap-1 font-semibold"><Picto nom="plaque" className="h-4 w-4 text-amber-600" />Plaques d'immatriculation (véhicules)</span>
               <span className="block text-xs text-slate-500">Repère la plaque et lit ses caractères.{!reference.detecteurs.plaques.disponible && ` ${reference.detecteurs.plaques.message}`}</span></span>
           </label>
-          <Champ libelle="Analyses par seconde" picto="horloge" aide="Plus d'analyses = détection plus réactive, mais PC plus sollicité.">
+          {!MODE_AUTONOME && <Champ libelle="Analyses par seconde" picto="horloge" aide="Plus d'analyses = détection plus réactive, mais PC plus sollicité.">
             <select className="input pl-9" value={String(fiche.cadence)} onChange={changer("cadence")}>
               <option value="1">1 par seconde (économe)</option>
               <option value="2">2 par seconde (conseillé)</option>
               <option value="5">5 par seconde (véhicules rapides)</option>
               <option value="10">10 par seconde (PC puissant)</option>
             </select>
-          </Champ>
-          <label className="flex items-start gap-2 text-sm">
+          </Champ>}
+          {!MODE_AUTONOME && <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-0.5 h-4 w-4 accent-primary" checked={fiche.surveillance} onChange={changer("surveillance")} />
             <span><span className="font-semibold">Surveillance continue</span>
               <span className="block text-xs text-slate-500">La passerelle analyse cette caméra en permanence, même quand personne ne la regarde. Sinon, seulement pendant le direct.</span></span>
-          </label>
+          </label>}
+          {MODE_AUTONOME && <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 sm:col-span-2">En mode autonome, les visages sont repérés pendant que le direct est ouvert ; une image est alors gardée dans le stockage du téléphone.</p>}
         </div>
       </div>
     </Fenetre>

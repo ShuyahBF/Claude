@@ -9,19 +9,22 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import path from 'node:path'
 
-// Mode « demo » (npm run construire-demo) : site de DÉCOUVERTE embarqué dans l'application Android, sans passerelle.
-// Adresses relatives (base « ./ ») car il est servi depuis le dossier assets de l'application, dans dist-demo/.
+// Deux sites LOCAUX, sans passerelle, servis depuis le dossier assets d'une application (adresses relatives, base « ./ ») :
+//   - mode « autonome » (npm run construire-android) : le site embarqué dans l'application Android ; le téléphone fait tout
+//     lui-même (vraies caméras, vraies images), dossier dist-autonome/ ;
+//   - mode « demo » (npm run construire-demo) : site de découverte aux données fictives, dossier dist-demo/.
+const LOCAUX = { demo: 'dist-demo', autonome: 'dist-autonome' }
 export default defineConfig(({ mode }) => ({
   plugins: [react(), {
-    // Mode découverte : politique de sécurité qui interdit toute connexion réseau sortante du site embarqué
+    // Sites locaux : politique de sécurité qui interdit toute connexion réseau sortante du site embarqué
     // (en plus du blocage fait par l'application Android : double protection)
     name: 'csp-decouverte',
-    transformIndexHtml: (html) => (mode === 'demo'
+    transformIndexHtml: (html) => (LOCAUX[mode]
       ? html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'" />`)
       : html),
   }],
-  base: mode === 'demo' ? './' : '/',
-  build: { outDir: mode === 'demo' ? 'dist-demo' : 'dist' },
+  base: LOCAUX[mode] ? './' : '/',
+  build: { outDir: LOCAUX[mode] || 'dist' },
   resolve: {
     // Alias "@" = dossier src (imports plus lisibles : "@/lib/api")
     alias: { '@': path.resolve(import.meta.dirname, './src') },

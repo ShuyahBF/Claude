@@ -39,13 +39,56 @@
     <string name="aucune_application_lien">Aucune application ne peut ouvrir ce lien.</string>
 
     <!-- ===== Mode découverte (application sans adresse de passerelle) ===== -->
-    <string name="titre_decouverte_absente">Mode découverte indisponible</string>
-    <string name="detail_decouverte_absente">Le mode découverte n\'est pas inclus dans cette version de l\'application. Saisissez l\'adresse de la passerelle pour utiliser Vigie.</string>
+    <string name="titre_decouverte_absente">Mode autonome indisponible</string>
+    <string name="detail_decouverte_absente">Le site du mode autonome n\'est pas inclus dans cette version de l\'application. Réinstallez Vigie, ou saisissez l\'adresse d\'une passerelle.</string>
     <string name="bouton_saisir_adresse">Saisir L\'adresse</string>
-    <string name="decouverte_chargee">Mode découverte affiché</string>
-    <string name="decouverte_toujours_absente">Mode découverte toujours indisponible</string>
-    <string name="retour_decouverte">Adresse retirée : retour au mode découverte</string>
-    <string name="bouton_retour_decouverte">Retour Au Mode Découverte</string>
+    <string name="decouverte_chargee">Vigie affichée</string>
+    <string name="decouverte_toujours_absente">Mode autonome toujours indisponible</string>
+    <string name="retour_decouverte">Passerelle retirée : Vigie fonctionne seule sur ce téléphone</string>
+    <string name="bouton_retour_decouverte">Revenir Au Mode Autonome</string>
+
+    <!-- ===== Mode autonome : écran du direct ===== -->
+    <string name="titre_direct">Direct</string>
+    <string name="direct_description_video">Vidéo en direct de la caméra %1$s</string>
+    <string name="direct_connexion">Connexion à la caméra en cours…</string>
+    <string name="direct_en_direct">En direct</string>
+    <string name="direct_en_direct_taille">En direct · %1$d × %2$d</string>
+    <string name="direct_termine">Le flux de la caméra s\'est arrêté.</string>
+    <string name="direct_erreur_injoignable">Caméra injoignable : vérifiez son adresse, son port et que le téléphone est sur le même Wi-Fi.</string>
+    <string name="direct_erreur_refus">La caméra refuse l\'identifiant ou le mot de passe.</string>
+    <string name="direct_erreur_format">Ce téléphone ne sait pas décoder la vidéo de cette caméra : essayez le flux secondaire (allégé).</string>
+    <string name="direct_erreur_flux">Flux illisible : vérifiez le chemin du flux, l\'identifiant et le mot de passe de la caméra.</string>
+    <string name="direct_capturer">Capturer</string>
+    <string name="direct_enregistrer">Enregistrer</string>
+    <string name="direct_arreter">Arrêter</string>
+    <string name="direct_fermer">Fermer</string>
+    <string name="direct_capture_en_cours">Capture en cours…</string>
+    <string name="direct_rien_a_capturer">Aucune image à garder : le direct n\'est pas encore affiché.</string>
+    <string name="direct_image_gardee">Image gardée · %1$d %% d\'espace libre</string>
+    <string name="direct_image_non_gardee">Image non gardée : le stockage est inaccessible.</string>
+    <string name="direct_enregistrement_demarre">Enregistrement en cours : une image toutes les 5 secondes</string>
+    <string name="direct_enregistrement_arrete">Enregistrement arrêté</string>
+    <string name="direct_espace_ok">Stockage : %1$d Mo libres (%2$d %%)</string>
+    <string name="direct_espace_alerte">Stockage presque plein : %1$d Mo libres (%2$d %%)</string>
+    <string name="direct_espace_plein">Stockage plein</string>
+    <plurals name="direct_visages">
+        <item quantity="one">En direct · %1$d visage à l\'image</item>
+        <item quantity="other">En direct · %1$d visages à l\'image</item>
+    </plurals>
+    <string name="journal_capture">Capture manuelle</string>
+    <string name="journal_enregistrement">Enregistrement</string>
+    <plurals name="journal_visages">
+        <item quantity="one">%1$d visage</item>
+        <item quantity="other">%1$d visages</item>
+    </plurals>
+
+    <!-- ===== Mode autonome : alerte du stockage ===== -->
+    <string name="canal_stockage_nom">Espace de stockage</string>
+    <string name="canal_stockage_description">Alerte quand l\'espace réservé aux images de Vigie est presque plein ou plein.</string>
+    <string name="stockage_notif_titre">Vigie : espace de stockage</string>
+    <string name="stockage_alerte">Il ne reste que %1$d %% de l\'espace réservé aux images (seuil d\'alerte : %2$d %%). Ouvrez Réglages → Stockage.</string>
+    <string name="stockage_plein_arret">Espace de stockage plein : l\'enregistrement est arrêté. Libérez de l\'espace dans Réglages → Stockage.</string>
+    <string name="stockage_plein_efface">Espace de stockage plein : les images les plus anciennes sont effacées pour garder les nouvelles.</string>
 
     <!-- ===== Écran « mode caméra » ===== -->
     <string name="titre_camera">Mode Caméra</string>

@@ -1,6 +1,7 @@
 import { NavLink } from "react-router-dom";
 import Picto from "@/components/Picto";
-import { MODE_DEMO } from "@/lib/api";
+import AlerteStockage from "@/components/AlerteStockage";
+import { MODE_AUTONOME, MODE_DEMO, MODE_LOCAL } from "@/lib/api";
 import { titreMenu } from "@/lib/titreMenu";
 import { VERSION } from "@/version";
 
@@ -27,7 +28,7 @@ export default function Layout({ onDeconnexion, children }) {
           <img src={`${import.meta.env.BASE_URL}icone.svg`} alt="" className="h-10 w-10" />
           <div>
             <div className="text-lg font-bold leading-tight">Vigie</div>
-            <div className="text-xs text-white/60">Caméras et détections</div>
+            <div className="text-xs text-white/60">{MODE_AUTONOME ? "Mode autonome" : "Caméras et détections"}</div>
           </div>
         </div>
         <nav className="flex-1 space-y-1" aria-label="Menu principal">
@@ -37,7 +38,7 @@ export default function Layout({ onDeconnexion, children }) {
             </NavLink>
           ))}
         </nav>
-        {!MODE_DEMO && (
+        {!MODE_LOCAL && (
           <button type="button" onClick={onDeconnexion} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-white/75 hover:bg-white/10 hover:text-white">
             <Picto nom="sortie" />{titreMenu("se déconnecter")}
           </button>
@@ -53,6 +54,8 @@ export default function Layout({ onDeconnexion, children }) {
             {pontAndroid && <button type="button" className="btn-primaire" onClick={() => pontAndroid.changerAdresse()}><Picto nom="lien" />Définir L'adresse De La Passerelle</button>}
           </div>
         )}
+        {/* Mode autonome : alerte dès que l'espace de stockage du téléphone passe sous le seuil choisi */}
+        {MODE_AUTONOME && <AlerteStockage />}
         {children}
       </main>
 
@@ -63,7 +66,7 @@ export default function Layout({ onDeconnexion, children }) {
             <Picto nom={m.picto} />{titreMenu(m.court || m.libelle)}
           </NavLink>
         ))}
-        {!MODE_DEMO && (
+        {!MODE_LOCAL && (
           <button type="button" onClick={onDeconnexion} className="flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-white/70">
             <Picto nom="sortie" />{titreMenu("quitter")}
           </button>

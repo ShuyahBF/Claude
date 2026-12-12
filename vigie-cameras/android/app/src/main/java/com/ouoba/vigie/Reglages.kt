@@ -21,8 +21,9 @@ object Reglages {
     /** Domaine VIRTUEL sous lequel l'application sert le site du « mode découverte » (fichiers embarqués dans l'application, jamais d'Internet). */
     const val DOMAINE_DECOUVERTE = "appassets.androidplatform.net"
 
-    /** Page d'accueil du « mode découverte » (fichiers du dossier assets/demo de l'application). */
-    const val PAGE_DECOUVERTE = "https://$DOMAINE_DECOUVERTE/assets/demo/index.html"
+    /** Page d'accueil du site LOCAL embarqué : depuis la version 2.0, c'est le « mode autonome » (dossier assets/autonome ; le téléphone gère
+     *  lui-même de vraies caméras). Le nom « découverte » des constantes date de l'ancien site de démonstration. */
+    const val PAGE_DECOUVERTE = "https://$DOMAINE_DECOUVERTE/assets/autonome/index.html"
 
     /** Rend le CODE DE LIAISON du mode caméra enregistré (secret, gardé dans les préférences privées de l'application), ou « » s'il n'y en a pas. */
     fun codeLiaison(contexte: Context): String =

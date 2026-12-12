@@ -5,9 +5,14 @@
 Vigie est une plateforme de paramétrage de caméras IP (RTSP, ONVIF…) avec détection de visages et de plaques.
 Une **passerelle** (serveur installé sur un PC du réseau local des caméras) sert le site complet sur `http://<adresse>:8000`.
 
-L'application Android est une simple **coquille** :
+Depuis la version 2.0.0, l'application fonctionne **seule** (mode autonome, voir le README de `vigie-cameras/`) : sans adresse de passerelle,
+elle affiche le site embarqué (`assets/autonome/`) et gère elle-même les caméras, le direct et le stockage des images
+(`Autonome.kt`, `RechercheReseau.kt`, `DirectActivity.kt`, `Stockage.kt`, `PolitiqueStockage.kt`). Avant de construire l'APK :
+`cd ../site && npm run construire-android`.
 
-1. au premier lancement, elle demande l'**adresse de la passerelle** (exemple : `http://192.168.1.20:8000`), la vérifie
+Avec une passerelle (option avancée), elle redevient une simple **coquille** :
+
+1. Réglages → « Relier Une Passerelle » demande l'**adresse de la passerelle** (exemple : `http://192.168.1.20:8000`), la vérifie
    (`GET <adresse>/api/version`, la réponse doit contenir `"application":"vigie"`) et la garde sur le téléphone ;
 2. ensuite, elle affiche le site de la passerelle en plein écran.
 

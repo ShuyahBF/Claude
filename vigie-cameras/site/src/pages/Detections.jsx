@@ -5,7 +5,7 @@ import EnTete from "@/components/EnTete";
 import Picto from "@/components/Picto";
 import ThTri from "@/components/ThTri";
 import { useToast } from "@/components/Toast";
-import { adresseImage, api } from "@/lib/api";
+import { MODE_AUTONOME, adresseImage, api } from "@/lib/api";
 import { useBillet } from "@/lib/billet";
 import { dateLisible } from "@/lib/formulaire";
 
@@ -80,9 +80,9 @@ export default function Detections() {
       <div className="carte no-print mb-4 grid gap-3 p-3 sm:grid-cols-3">
         <Champ libelle="Type de détection" picto="journal">
           <select className="input pl-9" value={filtres.type} onChange={filtrer("type")}>
-            <option value="">Visages et plaques</option>
+            <option value="">{MODE_AUTONOME ? "Captures et visages" : "Visages et plaques"}</option>
             <option value="visage">Visages seulement</option>
-            <option value="plaque">Plaques seulement</option>
+            {MODE_AUTONOME ? <option value="capture">Captures seulement</option> : <option value="plaque">Plaques seulement</option>}
           </select>
         </Champ>
         <Champ libelle="Caméra" picto="camera">
@@ -121,8 +121,8 @@ export default function Detections() {
                 <td className="whitespace-nowrap tabular-nums">{dateLisible(d.date)}</td>
                 <td>{d.camera_nom}</td>
                 <td>
-                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${d.type === "plaque" ? "bg-ambre-clair text-amber-800" : "bg-primary-clair text-primary-dark"}`}>
-                    <Picto nom={d.type === "plaque" ? "plaque" : "visage"} className="h-3.5 w-3.5" />{d.type === "plaque" ? "Plaque" : "Visage"}
+                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${d.type === "plaque" ? "bg-ambre-clair text-amber-800" : d.type === "capture" ? "bg-slate-100 text-slate-700" : "bg-primary-clair text-primary-dark"}`}>
+                    <Picto nom={d.type === "plaque" ? "plaque" : d.type === "capture" ? "camera" : "visage"} className="h-3.5 w-3.5" />{d.type === "plaque" ? "Plaque" : d.type === "capture" ? "Capture" : "Visage"}
                   </span>
                 </td>
                 <td className={d.type === "plaque" ? "font-mono font-semibold" : ""}>{d.texte}</td>

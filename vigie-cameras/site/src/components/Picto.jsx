@@ -2,6 +2,7 @@
 // Un pictogramme décoratif est masqué aux lecteurs d'écran : le libellé du bouton porte le sens.
 const TRACES = {
   camera: <><path d="M3 8a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><path d="m16 10 5-3v10l-5-3" /></>,
+  stockage: <><path d="M7 3h8l4 4v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" /><path d="M9 3v4M12 3v4M15 4v3" /></>,
   plus: <><path d="M12 5v14" /><path d="M5 12h14" /></>,
   crayon: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></>,
   corbeille: <><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M6 6l1 14h10l1-14" /><path d="M10 11v6M14 11v6" /></>,

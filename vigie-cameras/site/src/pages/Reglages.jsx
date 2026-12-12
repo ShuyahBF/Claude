@@ -5,11 +5,13 @@ import Confirmation from "@/components/Confirmation";
 import EnTete from "@/components/EnTete";
 import Picto from "@/components/Picto";
 import { useToast } from "@/components/Toast";
-import { MODE_DEMO, api } from "@/lib/api";
+import BlocStockage from "@/components/BlocStockage";
+import { MODE_AUTONOME, MODE_DEMO, MODE_LOCAL, api } from "@/lib/api";
 import { VERSION } from "@/version";
 
 // Réglages de la passerelle : état des deux détections, durée de conservation du journal, mot de passe d'accès,
 // et (dans l'application Android) changement de l'adresse de la passerelle.
+// Mode autonome (téléphone seul) : le bloc « Stockage Sur Ce Téléphone » s'ajoute, et la passerelle devient une option avancée.
 export default function Reglages({ onJeton }) {
   const toast = useToast();
   const [reglages, setReglages] = useState(null);
@@ -40,6 +42,7 @@ export default function Reglages({ onJeton }) {
       const r = await api("/reglages", { methode: "PUT", corps: { retention_jours: Number(jours) } });
       setReglages((x) => ({ ...x, retention_jours: r.retention_jours }));
       toast.succes(r.effacees ? `Enregistré : ${r.effacees} ancienne(s) détection(s) effacée(s).` : "Durée de conservation enregistrée.");
+      window.dispatchEvent(new Event("vigie:stockage"));     // (mode autonome : le bandeau d'alerte du stockage se relit)
     } catch (err) {
       toast.erreur(err.message);
     }
@@ -68,11 +71,13 @@ export default function Reglages({ onJeton }) {
 
   return (
     <>
-      <EnTete titre="Réglages" sousTitre={`Passerelle Vigie, version ${reglages ? reglages.version : VERSION}.`}>
+      <EnTete titre="Réglages" sousTitre={`${MODE_AUTONOME ? "Vigie en mode autonome (ce téléphone, sans passerelle)" : "Passerelle Vigie"}, version ${reglages ? reglages.version : VERSION}.`}>
         <button type="button" className="btn-secondaire" onClick={() => charger(true)}><Picto nom="actualiser" />Actualiser</button>
       </EnTete>
 
       <div className="grid max-w-5xl gap-4 lg:grid-cols-2">
+        {/* Mode autonome : où et combien d'images garder sur le téléphone */}
+        {MODE_AUTONOME && <BlocStockage />}
         <section className="carte p-4">
           <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Picto nom="radar" className="h-4 w-4 text-primary" />Détections Disponibles</h2>
           {!reglages && <p className="text-sm text-slate-500">Vérification en cours… (quelques secondes au premier lancement)</p>}
@@ -91,7 +96,7 @@ export default function Reglages({ onJeton }) {
               );
             })}
           </ul>
-          <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">Les images sont analysées sur la passerelle : aucune image ni aucune plaque ne part vers Internet.</p>
+          <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">Les images sont analysées {MODE_AUTONOME ? "sur ce téléphone" : "sur la passerelle"} : aucune image ni aucune plaque ne part vers Internet.</p>
         </section>
 
         <section className="carte p-4">
@@ -105,8 +110,8 @@ export default function Reglages({ onJeton }) {
           </div>
         </section>
 
-        {/* Pas de mot de passe en mode découverte : il n'y a pas de passerelle à protéger */}
-        {!MODE_DEMO && (
+        {/* Pas de mot de passe sans passerelle (mode autonome ou découverte) : le téléphone est protégé par son verrouillage */}
+        {!MODE_LOCAL && (
           <form className="carte p-4" onSubmit={changerMotDePasse}>
           <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Picto nom="cadenas" className="h-4 w-4 text-primary" />Mot De Passe D'accès</h2>
           <div className="space-y-3">
@@ -127,26 +132,28 @@ export default function Reglages({ onJeton }) {
         )}
 
         {/* Adresse de la passerelle : définissable AVANT toute connexion (mode découverte), modifiable ou retirable ensuite */}
-        {(pontAndroid || MODE_DEMO) && (
+        {(pontAndroid || MODE_LOCAL) && (
           <section className="carte p-4">
-            <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Picto nom="lien" className="h-4 w-4 text-primary" />Application Android</h2>
+            <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Picto nom="lien" className="h-4 w-4 text-primary" />{MODE_AUTONOME ? "Passerelle (Option Avancée)" : "Application Android"}</h2>
             <p className="mb-3 text-sm text-slate-600">
               {pontAndroid ? `Application version ${pontAndroid.versionApplication()}. ` : ""}
-              {MODE_DEMO
+              {MODE_AUTONOME
+                ? "Vigie fonctionne seule sur ce téléphone : rien d'autre à installer. Une passerelle (un PC du même réseau) ajoute la lecture des plaques, la surveillance en continu et les webcams ; elle se relie ici par son adresse."
+                : MODE_DEMO
                 ? "Mode découverte : les données affichées sont fictives. Définissez l'adresse (IP) de la passerelle pour voir vos vraies caméras."
                 : "Changez l'adresse si la passerelle a été déplacée."}
             </p>
             <div className="flex flex-wrap gap-2">
-              {pontAndroid && <button type="button" className="btn-secondaire" onClick={() => pontAndroid.changerAdresse()}><Picto nom="crayon" />{MODE_DEMO ? "Définir L'adresse De La Passerelle" : "Changer L'adresse De La Passerelle"}</button>}
-              {pontAndroid && !MODE_DEMO && typeof pontAndroid.quitterLaPasserelle === "function" && (
-                <button type="button" className="btn-secondaire" onClick={() => setRetrait(true)}><Picto nom="sortie" />Retirer L'adresse (Mode Découverte)</button>
+              {pontAndroid && <button type="button" className="btn-secondaire" onClick={() => pontAndroid.changerAdresse()}><Picto nom="crayon" />{MODE_AUTONOME ? "Relier Une Passerelle" : MODE_DEMO ? "Définir L'adresse De La Passerelle" : "Changer L'adresse De La Passerelle"}</button>}
+              {pontAndroid && !MODE_LOCAL && typeof pontAndroid.quitterLaPasserelle === "function" && (
+                <button type="button" className="btn-secondaire" onClick={() => setRetrait(true)}><Picto nom="sortie" />Revenir Au Mode Autonome</button>
               )}
             </div>
           </section>
         )}
         {retrait && (
-          <Confirmation titre="Retirer L'adresse" message="Oublier l'adresse de la passerelle et revenir au mode découverte (données fictives) ? Vos caméras ne sont pas supprimées : elles restent sur la passerelle."
-            onConfirmer={() => { setRetrait(false); toast.info("Retour au mode découverte en cours…"); pontAndroid.quitterLaPasserelle(); }} onFermer={() => setRetrait(false)} />
+          <Confirmation titre="Revenir Au Mode Autonome" message="Oublier l'adresse de la passerelle et utiliser Vigie seule sur ce téléphone ? Les caméras de la passerelle ne sont pas supprimées : elles restent sur la passerelle." libelle="Revenir"
+            onConfirmer={() => { setRetrait(false); toast.info("Retour au mode autonome en cours…"); pontAndroid.quitterLaPasserelle(); }} onFermer={() => setRetrait(false)} />
         )}
       </div>
     </>
