@@ -21,9 +21,9 @@ const il_y_a = (minutes) => new Date(maintenant - minutes * 60000).toISOString()
 /** Fabrique l'état initial : 3 caméras d'exemple et un journal de 28 détections réparties sur la journée. */
 export function etatInitial() {
   const cameras = [
-    { id: 1, nom: "Portail Principal", emplacement: "Entrée nord", protocole: "rtsp", fabricant: "Hikvision", hote: "192.168.1.64", port: 554,
+    { id: 1, nom: "Portail Principal", emplacement: "Entrée nord", protocole: "rtsp", fabricant: "Hikvision", hote: "192.0.2.64", port: 554,
       chemin: "/Streaming/Channels/101", securise: false, utilisateur: "admin", mot_de_passe: "x", url: "", detecter_visages: true, detecter_plaques: true, surveillance: true, cadence: 2 },
-    { id: 2, nom: "Parking", emplacement: "Cour arrière", protocole: "onvif", fabricant: "", hote: "192.168.1.70", port: 80,
+    { id: 2, nom: "Parking", emplacement: "Cour arrière", protocole: "onvif", fabricant: "", hote: "192.0.2.70", port: 80,
       chemin: "", securise: false, utilisateur: "admin", mot_de_passe: "x", url: "", detecter_visages: false, detecter_plaques: true, surveillance: false, cadence: 5 },
     { id: 3, nom: "Téléphone Du Salon", emplacement: "Salon", protocole: "telephone", fabricant: "", hote: "", port: null,
       chemin: "", securise: false, utilisateur: "", mot_de_passe: "exemple", url: "", detecter_visages: true, detecter_plaques: false, surveillance: false, cadence: 2 },
@@ -43,6 +43,22 @@ export function etatInitial() {
 }
 
 const etat = etatInitial();
+
+// Appareils d'EXEMPLE de la recherche sur le réseau. Tout est FICTIF et marqué comme tel (`fictif: true`) :
+//   - adresses 192.0.2.x : plage réservée à la documentation, qui n'existe sur AUCUN réseau réel (192.168.1.64, utilisée
+//     avant, est l'adresse d'usine des caméras Hikvision : elle pouvait tomber sur un vrai appareil de l'utilisateur) ;
+//   - adresses MAC 00-00-5E-00-53-xx : plage réservée à la documentation elle aussi.
+export const APPAREILS_FICTIFS = [
+  { ip: "192.0.2.64", mac: "00-00-5E-00-53-64", mac_aleatoire: false, fabricant: "Hangzhou Hikvision Digital Technology Co.,Ltd.", marque: "Hikvision", nom: "", ports: [80, 554], type: "Caméra Hikvision (flux RTSP ouvert)", camera: "oui", fictif: true },
+  { ip: "192.0.2.70", mac: "00-00-5E-00-53-70", mac_aleatoire: false, fabricant: "Zhejiang Dahua Technology Co., Ltd.", marque: "Dahua", nom: "", ports: [80, 554, 37777], type: "Caméra Dahua (flux RTSP ouvert)", camera: "oui", fictif: true },
+  { ip: "192.0.2.65", mac: "00-00-5E-00-53-65", mac_aleatoire: false, fabricant: "XIAOMI Electronics,CO.,LTD", marque: "Xiaomi", nom: "", ports: [], type: "Appareil Xiaomi (caméra possible)", camera: "possible", fictif: true },
+  { ip: "192.0.2.74", mac: "AA-00-5E-00-53-74", mac_aleatoire: true, fabricant: "", marque: "", nom: "", ports: [], type: "Téléphone / tablette (adresse MAC privée)", camera: "non", fictif: true },
+  { ip: "192.0.2.254", mac: "00-00-5E-00-53-FE", mac_aleatoire: false, fabricant: "", marque: "", nom: "box.exemple", ports: [80, 443], type: "Routeur / box", camera: "non", fictif: true },
+];
+export const CAMERAS_ONVIF_FICTIVES = [
+  { hote: "192.0.2.64", port: 80, nom: "Caméra Hikvision", materiel: "DS-2CD2143", fictif: true },
+  { hote: "192.0.2.70", port: 80, nom: "Caméra Dahua", materiel: "IPC-HFW2431", fictif: true },
+];
 
 function texte(valeur) { return (valeur || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
 
@@ -154,9 +170,8 @@ export async function appelDemo(chemin, { methode = "GET", corps } = {}) {
     Object.assign(c, corps, { id: c.id, mot_de_passe: corps.mot_de_passe === null || corps.mot_de_passe === undefined ? c.mot_de_passe : corps.mot_de_passe });
     return fichePublique(c);
   }
-  if (route === "/onvif/decouvrir") {
-    return { cameras: [{ hote: "192.168.1.64", port: 80, nom: "Caméra Hikvision", materiel: "DS-2CD2143" }, { hote: "192.168.1.70", port: 80, nom: "Caméra Dahua", materiel: "IPC-HFW2431" }] };
-  }
+  if (route === "/onvif/decouvrir") return { cameras: CAMERAS_ONVIF_FICTIVES };
+  if (route === "/reseau/sonder") return { reseau: "192.0.2.0/24", ip_locale: "192.0.2.10", routeur: "192.0.2.254", liste_complete: true, fictif: true, appareils: APPAREILS_FICTIFS };
   if (route === "/onvif/flux") {
     return { fabricant: "Hikvision", modele: "DS-2CD2143", profils: [
       { nom: "Flux principal", largeur: 2560, hauteur: 1440, codec: "H264", protocole: "rtsp", hote: corps.hote, port: 554, chemin: "/Streaming/Channels/101" },

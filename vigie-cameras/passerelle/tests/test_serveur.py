@@ -50,7 +50,7 @@ def test_premier_lancement_puis_connexion(client):
 
 def test_rien_sans_connexion(client):
     for methode, adresse in [("get", "/api/cameras"), ("get", "/api/detections"), ("get", "/api/reference"), ("get", "/api/reglages"),
-                             ("post", "/api/billet"), ("post", "/api/onvif/decouvrir"), ("delete", "/api/detections"),
+                             ("post", "/api/billet"), ("post", "/api/onvif/decouvrir"), ("post", "/api/reseau/sonder"), ("delete", "/api/detections"),
                              ("get", "/api/cameras/1/etat")]:
         assert getattr(client, methode)(adresse).status_code == 401, adresse
     # Les adresses d'images exigent un billet valide
@@ -254,3 +254,18 @@ def test_telephone_comme_camera(connecte):
     autre = connecte.post("/api/cameras", json={"nom": "Autre", "protocole": "usb", "chemin": "0"}).json()
     assert connecte.get(f"/api/cameras/{autre['id']}/liaison").status_code == 404
     assert connecte.delete(f"/api/cameras/{identifiant}").status_code == 200
+
+
+def test_sondage_du_reseau(connecte, monkeypatch):
+    # Le sondage lui-même est simulé : aucun paquet ne part pendant les tests
+    import reseau
+    monkeypatch.setattr(reseau, "sonder", lambda dossier: {"reseau": "192.168.1.0/24", "ip_locale": "192.168.1.69", "routeur": "192.168.1.254",
+                                                           "liste_complete": True, "appareils": [{"ip": "192.168.1.65", "camera": "possible"}]})
+    r = connecte.post("/api/reseau/sonder")
+    assert r.status_code == 200 and r.json()["appareils"][0]["ip"] == "192.168.1.65"
+
+    def sans_reseau(dossier):
+        raise reseau.ErreurReseau("Recherche impossible : la passerelle n'a pas d'accès au réseau local.")
+    monkeypatch.setattr(reseau, "sonder", sans_reseau)
+    r = connecte.post("/api/reseau/sonder")
+    assert r.status_code == 502 and "réseau local" in r.json()["detail"]

@@ -66,3 +66,11 @@ L'envoi continue **en arrière-plan et écran éteint** (service de premier plan
 L'application Android s'ouvre **sans adresse de passerelle** : elle affiche le site avec des données fictives (3 caméras, un journal), sans aucun accès réseau, pour découvrir toute l'interface. Réglages → « Définir L'adresse De La Passerelle » (ou le bandeau jaune) enregistre l'adresse IP ; « Retirer L'adresse (Mode Découverte) » y revient.
 
 Fabrication : `cd site && npm run construire-android` construit le site de découverte (`VITE_DEMO=1`, routes par « # ») et le copie dans `android/app/src/main/assets/demo/` (dossier généré, non commité) — à lancer **avant** de construire l'APK. Après toute modification de `passerelle/protocoles.py` : `python passerelle/exporter_reference.py` (un test vérifie la copie des protocoles).
+
+## Recherche de tous les appareils du réseau (version 1.3.0)
+
+« Chercher Sur Le Réseau » réunit deux méthodes : ONVIF (les caméras compatibles répondent d'elles-mêmes) et le **sondage du réseau** de la passerelle, qui liste tous les appareils qui répondent : adresse, adresse MAC **fixe** ou **aléatoire**, fabricant d'après l'adresse MAC, type estimé. Une caméra sans ONVIF (Xiaomi, Tapo…) apparaît donc aussi ; le crayon « Créer la fiche » ouvre « Nouvelle Caméra » avec l'adresse et le fabricant déjà remplis.
+
+- Le type est une **estimation** (fabricant, ports de caméra ouverts) ; le réseau est supposé en /24 (254 adresses, le cas d'une box).
+- La liste des fabricants est téléchargée une fois par la passerelle puis gardée 30 jours ; aucune adresse MAC du réseau n'est envoyée sur Internet. Sans Internet, une liste réduite (fabricants de caméras) livrée avec la passerelle sert seule.
+- En mode découverte, les appareils affichés sont marqués « Exemple fictif » et portent des adresses qui n'existent sur aucun réseau réel (192.0.2.x).
