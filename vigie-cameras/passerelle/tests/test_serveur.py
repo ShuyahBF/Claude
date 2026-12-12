@@ -269,3 +269,12 @@ def test_sondage_du_reseau(connecte, monkeypatch):
     monkeypatch.setattr(reseau, "sonder", sans_reseau)
     r = connecte.post("/api/reseau/sonder")
     assert r.status_code == 502 and "réseau local" in r.json()["detail"]
+
+
+def test_trouver_le_reglage_exige_la_connexion_et_explique_l_echec(client, connecte, monkeypatch):
+    # Sans jeton : refusé
+    assert client.post("/api/cameras/trouver", json={"hote": "192.0.2.9"}, headers={"Authorization": "Bearer faux"}).status_code == 401
+    import serveur
+    monkeypatch.setattr(serveur.modeles, "trouver", lambda *a, **k: {"fiche": None, "essais": 7})
+    r = connecte.post("/api/cameras/trouver", json={"hote": "192.0.2.9", "marque": "Xiaomi"})
+    assert r.status_code == 404 and "Mi Home" in r.json()["detail"] and "7 essais" in r.json()["detail"]
