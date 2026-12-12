@@ -20,8 +20,8 @@ android {
         targetSdk = 35
         // versionCode : nombre entier qui DOIT augmenter de 1 à chaque APK livré ;
         // versionName : numéro affiché à l'utilisateur (et rendu au site par window.VigieAndroid.versionApplication())
-        versionCode = 5
-        versionName = "2.0.0"
+        versionCode = 6
+        versionName = "2.1.0"
         // Seulement les processeurs ARM (tous les téléphones et tablettes Android courants) : sans cela, les bibliothèques natives
         // du repérage des visages seraient embarquées aussi pour les processeurs de PC (x86), et l'application pèserait le double.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
