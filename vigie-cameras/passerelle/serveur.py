@@ -31,6 +31,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
+import modeles
 import onvif
 import reseau
 from detection import Detecteurs
@@ -89,6 +90,15 @@ class DemandeOnvif(BaseModel):
     port: int = Field(default=80, ge=1, le=65535)
     utilisateur: str = Field(default="", max_length=120)
     mot_de_passe: str = Field(default="", max_length=200)
+
+
+class DemandeTrouver(BaseModel):
+    """« Trouver le réglage tout seul » : l'adresse et le mot de passe suffisent."""
+    hote: str = Field(min_length=1, max_length=255)
+    utilisateur: str = Field(default="admin", max_length=120)
+    mot_de_passe: str = Field(default="", max_length=200)
+    marque: str = Field(default="", max_length=80)          # fabricant reconnu par la recherche du réseau (facultatif)
+    ports: list = Field(default_factory=list, max_length=20)  # ports vus ouverts (facultatif)
 
 
 class Reglages(BaseModel):
@@ -343,6 +353,25 @@ def creer_application(dossier_donnees: str = None, dossier_site: str = None, dem
         apercu = cv2.resize(image, (640, int(640 * hauteur / largeur))) if largeur > 640 else image
         jpeg = cv2.imencode(".jpg", apercu, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
         return {"largeur": largeur, "hauteur": hauteur, "adresse": masquer(construire_adresse(fiche)),
+                "image": "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()}
+
+    @app.post("/api/cameras/trouver")
+    def trouver_reglage(saisie: DemandeTrouver, _=Depends(connecte)):
+        """Essaie les réglages usuels (marque reconnue, chemins génériques, ONVIF) jusqu'à obtenir une image.
+        Rend le protocole, le port et le chemin trouvés + un aperçu ; l'utilisateur n'a plus qu'à enregistrer."""
+        conseil = modeles.conseil_pour(saisie.marque)
+        base = {"hote": saisie.hote, "utilisateur": saisie.utilisateur, "mot_de_passe": saisie.mot_de_passe, "nom": "Essai"}
+        ports = [p for p in saisie.ports if isinstance(p, int)]
+        trouve = modeles.trouver(base, lambda fiche: essayer_connexion(fiche, stockage.dossier_videos, delai=6.0), saisie.marque, ports)
+        if not trouve["fiche"]:
+            raise HTTPException(404, (conseil + " " if conseil else "") +
+                                f"Aucun réglage connu n'a fonctionné ({trouve['essais']} essais). Vérifiez l'identifiant et le mot de passe, "
+                                "ou choisissez le protocole à la main.")
+        image = trouve["image"]
+        hauteur, largeur = image.shape[:2]
+        apercu = cv2.resize(image, (640, int(640 * hauteur / largeur))) if largeur > 640 else image
+        jpeg = cv2.imencode(".jpg", apercu, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
+        return {**trouve["fiche"], "essais": trouve["essais"], "largeur": largeur, "hauteur": hauteur,
                 "image": "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()}
 
     # ------------------------------------------------------------ téléphone utilisé comme caméra

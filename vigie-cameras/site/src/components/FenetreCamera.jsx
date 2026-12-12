@@ -47,6 +47,26 @@ export default function FenetreCamera({ camera, reference, onFermer, onEnregistr
     }
   };
 
+  // « Trouver Le Réglage Tout Seul » : la passerelle essaie les réglages usuels (marque, chemins répandus, ONVIF) ;
+  // l'utilisateur n'a que l'adresse et le mot de passe à donner. Le résultat remplit protocole, port et chemin.
+  const [recherche, setRecherche] = useState(false);
+  const trouver = async () => {
+    setRecherche(true);
+    setEssai(null);
+    toast.info("Recherche du réglage de la caméra en cours… (1 minute au plus)");
+    try {
+      const r = await api("/cameras/trouver", { methode: "POST", corps: { hote: fiche.hote, utilisateur: fiche.utilisateur || "admin", mot_de_passe: fiche.mot_de_passe, marque: fiche.fabricant } });
+      setFiche((f) => ({ ...f, protocole: r.protocole, port: r.port, chemin: r.chemin || "" }));
+      setEssai({ image: r.image, largeur: r.largeur, hauteur: r.hauteur, adresse: `${r.protocole}:${r.port}${r.chemin || ""}` });
+      toast.succes(`Réglage trouvé après ${r.essais} essais au plus : protocole ${r.protocole}, port ${r.port}. Vérifiez l'image puis enregistrez.`);
+    } catch (err) {
+      setEssai({ erreur: err.message });
+      toast.erreur(err.message);
+    } finally {
+      setRecherche(false);
+    }
+  };
+
   const enregistrer = async () => {
     setEnregistrement(true);
     try {
@@ -172,6 +192,11 @@ export default function FenetreCamera({ camera, reference, onFermer, onEnregistr
           <button type="button" className="btn-secondaire" onClick={tester} disabled={essaiEnCours || (creation && fiche.protocole === "telephone")}>
             <Picto nom="eclair" />{essaiEnCours ? "Essai En Cours…" : MODE_AUTONOME ? "Tester (Ouvre Le Direct)" : "Tester La Connexion"}
           </button>
+          {!MODE_AUTONOME && fiche.hote.trim() && !["usb", "telephone", "fichier", "url"].includes(fiche.protocole) && (
+            <button type="button" className="btn-secondaire" onClick={trouver} disabled={recherche || essaiEnCours} title="Essaie les réglages usuels jusqu'à obtenir une image : il suffit de donner l'adresse et le mot de passe">
+              <Picto nom="eclair" />{recherche ? "Recherche En Cours…" : "Trouver Le Réglage Tout Seul"}
+            </button>
+          )}
           {essai && essai.erreur && <p className="flex-1 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{essai.erreur}</p>}
           {essai && essai.image && (
             <div className="flex-1">
