@@ -609,3 +609,9 @@ concerné.
 - Chaque saisie du déclaré (Comptant ou Crédit d'un mois) est enregistrée automatiquement dans la table SAC, sur la ligne de sa période (« Janvier 2026 »). Une confirmation s'affiche à l'écran.
 - La table SAC est créée à l'affichage comme au recalcul. Les déclarés mémorisés sont repris à l'affichage et priment sur DosTVA lors d'un recalcul.
 - Fusionnée dans claude/upbeat-cori-kn3l1v (commit ee11ab7). Tests : 1385/1385.
+
+## 12/12/2026 — Loois PR #382 : menu « Récaps/Synthèses », Résumés Journaliers TVA
+- SAC : la case « Recalculer » est alignée au-dessus du champ « Année ». Cause du défaut : un commentaire de la PR #380 neutralisait sa position.
+- Supervision : le bouton « Récap des Arrêts de Caisse » est remplacé par le menu « 📚 Récaps/Synthèses ▾ ». Il contient Supervision (recharge), SAC (Arrêts de Caisse), des Résumés Journaliers TVA, et Récap des Arrêts de Caisse (gardé).
+- Résumés Journaliers TVA : fenêtre du Récap, source grisée « Résumé Mensuel des Dossiers TVA ». Lecture de DosTVA_Jour, avec repli sur DosTVA. Espèces = comptant TTC, Bons = crédit TTC.
+- Fusionnée dans claude/upbeat-cori-kn3l1v (commit ba3db64). Tests : 1390/1390.
