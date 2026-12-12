@@ -615,3 +615,6 @@ concerné.
 - Supervision : le bouton « Récap des Arrêts de Caisse » est remplacé par le menu « 📚 Récaps/Synthèses ▾ ». Il contient Supervision (recharge), SAC (Arrêts de Caisse), des Résumés Journaliers TVA, et Récap des Arrêts de Caisse (gardé).
 - Résumés Journaliers TVA : fenêtre du Récap, source grisée « Résumé Mensuel des Dossiers TVA ». Lecture de DosTVA_Jour, avec repli sur DosTVA. Espèces = comptant TTC, Bons = crédit TTC.
 - Fusionnée dans claude/upbeat-cori-kn3l1v (commit ba3db64). Tests : 1390/1390.
+
+## 12/12/2026 — Loois PR #383 : libellé « des Résumés Dossiers TVA »
+- Le choix « des Résumés Journaliers TVA » du menu Récaps/Synthèses s'appelle désormais « des Résumés Dossiers TVA », titre de la fenêtre compris. « Récap des Arrêts de Caisse » reste dans le menu (accord du propriétaire).
