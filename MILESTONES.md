@@ -591,3 +591,4 @@ concerné.
 - Signalement : chaque alerte WhatsApp (« 👀 Visite sur Paiement Mobile ») affichait l'ancien nom au lieu d'auRor.
 - Cause : le nom vient de la fiche émetteur de la plateforme dans SAWALI (db.liluvine_emetteurs.nom), restée « Paiement Mobile » ; aucun écran ne permettait de le modifier après création.
 - Correctif : renommage au démarrage (idempotent) — journal 20:15:10 « 1 plateforme(s) renommée(s) » ; champ « Nom » modifiable dans la liste des émetteurs (Paramètres → Transmission WA Universelle Liluvine). 3 tests.
+- 12/12/2026 : confirmé par le propriétaire, l'alerte WhatsApp affiche bien « auRor ».
