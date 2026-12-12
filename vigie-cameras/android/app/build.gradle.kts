@@ -20,8 +20,11 @@ android {
         targetSdk = 35
         // versionCode : nombre entier qui DOIT augmenter de 1 à chaque APK livré ;
         // versionName : numéro affiché à l'utilisateur (et rendu au site par window.VigieAndroid.versionApplication())
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "2.0.0"
+        // Seulement les processeurs ARM (tous les téléphones et tablettes Android courants) : sans cela, les bibliothèques natives
+        // du repérage des visages seraient embarquées aussi pour les processeurs de PC (x86), et l'application pèserait le double.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     // ------------------------------------------------------------------------------------------
@@ -111,6 +114,14 @@ dependencies {
     // WebViewAssetLoader : affiche en https://appassets.androidplatform.net/ les fichiers du « mode découverte » embarqués
     // dans l'application (dossier assets/demo), sans jamais ouvrir de fichier « file:// ».
     implementation("androidx.webkit:webkit:1.11.0")
+    // Mode autonome — lecteur vidéo d'Android (Media3 / ExoPlayer) : flux RTSP des caméras IP et flux HLS
+    implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-exoplayer-rtsp:1.4.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
+    // Mode autonome — repérage des visages SUR le téléphone (modèle inclus dans l'application : aucune image envoyée)
+    implementation("com.google.mlkit:face-detection:16.1.7")
+    // Tests des calculs purs (règles du stockage) : gradle :app:testDebugUnitTest
+    testImplementation("junit:junit:4.13.2")
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -121,13 +132,13 @@ dependencies {
 // ---------------------------------------------------------------------------------------------
 val verifierModeDecouverte by tasks.registering {
     // Fichier d'entrée du mode découverte (capturé ici : la tâche ne dépend pas de l'objet « project » à l'exécution)
-    val pageDecouverte = layout.projectDirectory.file("src/main/assets/demo/index.html").asFile
+    val pageDecouverte = layout.projectDirectory.file("src/main/assets/autonome/index.html").asFile
     // Toujours exécutée (jamais « à jour »), pour que l'avertissement s'affiche à chaque compilation
     outputs.upToDateWhen { false }
     doLast {
         if (!pageDecouverte.exists()) {
             logger.warn(
-                "ATTENTION : le mode découverte n'est pas inclus (src/main/assets/demo/index.html est absent). " +
+                "ATTENTION : le site du mode autonome n'est pas inclus (src/main/assets/autonome/index.html est absent). " +
                     "Construisez-le : cd site && npm run construire-android"
             )
         }

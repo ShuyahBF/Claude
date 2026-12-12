@@ -65,7 +65,7 @@ L'envoi continue **en arrière-plan et écran éteint** (service de premier plan
 
 L'application Android s'ouvre **sans adresse de passerelle** : elle affiche le site avec des données fictives (3 caméras, un journal), sans aucun accès réseau, pour découvrir toute l'interface. Réglages → « Définir L'adresse De La Passerelle » (ou le bandeau jaune) enregistre l'adresse IP ; « Retirer L'adresse (Mode Découverte) » y revient.
 
-Fabrication : `cd site && npm run construire-android` construit le site de découverte (`VITE_DEMO=1`, routes par « # ») et le copie dans `android/app/src/main/assets/demo/` (dossier généré, non commité) — à lancer **avant** de construire l'APK. Après toute modification de `passerelle/protocoles.py` : `python passerelle/exporter_reference.py` (un test vérifie la copie des protocoles).
+Depuis la version 2.0.0, l'application n'embarque plus ce site de démonstration : sans passerelle, elle fonctionne en **mode autonome** (voir plus bas). Le site de découverte reste constructible (`npm run construire-demo`, `VITE_DEMO=1`) pour une démonstration. Après toute modification de `passerelle/protocoles.py` : `python passerelle/exporter_reference.py` (un test vérifie la copie des protocoles).
 
 ## Recherche de tous les appareils du réseau (version 1.3.0)
 
@@ -74,3 +74,30 @@ Fabrication : `cd site && npm run construire-android` construit le site de déco
 - Le type est une **estimation** (fabricant, ports de caméra ouverts) ; le réseau est supposé en /24 (254 adresses, le cas d'une box).
 - La liste des fabricants est téléchargée une fois par la passerelle puis gardée 30 jours ; aucune adresse MAC du réseau n'est envoyée sur Internet. Sans Internet, une liste réduite (fabricants de caméras) livrée avec la passerelle sert seule.
 - En mode découverte, les appareils affichés sont marqués « Exemple fictif » et portent des adresses qui n'existent sur aucun réseau réel (192.0.2.x).
+
+## Mode autonome : le téléphone seul, sans passerelle (version 2.0.0)
+
+L'application est téléchargée par tout le monde : installer une passerelle sur un PC n'est plus nécessaire. **Sans adresse de passerelle, le téléphone fait tout lui-même** ; la passerelle devient une option avancée (Réglages → « Passerelle (Option Avancée) » → « Relier Une Passerelle »).
+
+| Fonction | Mode autonome (téléphone) | Avec une passerelle (PC) |
+|---|---|---|
+| Caméras RTSP, ONVIF, HLS, MJPEG, image fixe, adresse complète | oui | oui |
+| Webcam USB, fichier vidéo, RTMP, téléphone comme caméra | non | oui |
+| Recherche sur le réseau | ONVIF + ports de caméra (pas d'adresse MAC ni de fabricant : limite d'Android) | complète |
+| Direct | écran vidéo de l'application (Media3 / ExoPlayer), « Capturer », « Enregistrer » (1 image / 5 s) | dans le site |
+| Visages | repérés pendant que le direct est ouvert (ML Kit, sur le téléphone) | en continu |
+| Plaques | non | oui |
+
+**Stockage sur le téléphone** (Réglages → « Stockage Sur Ce Téléphone ») :
+
+- **emplacement** : mémoire interne ou carte SD (dossier privé de l'application, aucune autorisation ; changer d'emplacement déplace les images) ;
+- **espace réservé à Vigie** (Mo ou Go, 500 Mo par défaut) : les images ne le dépassent jamais ; si le téléphone a moins de place libre, Vigie se limite à ce qui reste ;
+- **alerte** quand il reste moins de X % de cet espace (10 % par défaut) : bandeau en haut de chaque écran, notification Android et ligne de l'écran du direct ;
+- **quand c'est plein** : effacer les images les plus anciennes (par défaut) ou arrêter d'enregistrer ; durée de conservation (30 jours par défaut).
+
+Code : site `src/lib/autonome.js` (passerelle locale : mêmes chemins et réponses que la passerelle), `onvifLocal.js`, `natif.js` (pont `window.VigieAndroid.appeler` → `window.__vigieNatif`), `stockage.js`, `BlocStockage.jsx`, `AlerteStockage.jsx` ; Android `Autonome.kt` (aiguillage), `RechercheReseau.kt`, `DirectActivity.kt`, `Stockage.kt` (journal SQLite, fichiers) et `PolitiqueStockage.kt` (calculs purs).
+Tests : `site/tests/autonome.test.mjs` (faux téléphone) et `gradle :app:testDebugUnitTest` (règles du stockage).
+
+Fabrication : `cd site && npm run construire-android` construit le site autonome (`VITE_AUTONOME=1`, routes par « # ») et le copie dans `android/app/src/main/assets/autonome/` (dossier généré, non commité) — à lancer **avant** de construire l'APK.
+
+Limites connues : la surveillance ne fonctionne que tant que l'écran du direct est ouvert ; les caméras sans flux standard (beaucoup de Xiaomi, Tapo sans RTSP activé) ne sont pas lisibles ; identification HTTP « Digest » non gérée pour MJPEG / image fixe ; ce qui est gardé est une suite d'images, pas une vidéo.

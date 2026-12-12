@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { MODE_DEMO } from "@/lib/api";
+import { MODE_LOCAL } from "@/lib/api";
 import { VERSION } from "@/version";
 
 // Nouvelle version : une page restée ouverte garde l'ancien code après une mise à jour de la passerelle. Toutes les 5 minutes
@@ -12,7 +12,7 @@ export default function MiseAJourSite() {
   const [reportee, setReportee] = useState("");
 
   useEffect(() => {
-    if (MODE_DEMO) return undefined;                       // mode découverte : pas de passerelle à interroger
+    if (MODE_LOCAL) return undefined;                      // site embarqué dans l'application : pas de passerelle à interroger
     let actif = true;
     const verifier = () => fetch("/api/version", { cache: "no-store" }).then((r) => r.json())
       .then((d) => { if (actif && d.version && d.version !== VERSION) setNouvelle(d.version); })

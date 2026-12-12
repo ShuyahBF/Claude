@@ -9,6 +9,9 @@
          CAMERA : seulement pour le « mode caméra » ; elle est demandée à l'utilisateur au moment de l'ouvrir (jamais avant). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Mode autonome, recherche des caméras : recevoir les réponses ONVIF diffusées sur le Wi-Fi (aucune demande à l'utilisateur). -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Envoi en arrière-plan (mode caméra) :
          FOREGROUND_SERVICE + FOREGROUND_SERVICE_CAMERA (Android 14) : service de premier plan de type « caméra » ;
@@ -38,7 +41,7 @@
 
         <!--
           Écran principal (le site dans une fenêtre intégrée). C'est lui qu'ouvre l'icône de l'application ;
-          sans adresse enregistrée, il affiche le « mode découverte » (site local aux données fictives, sans passerelle).
+          sans passerelle reliée, il affiche le « mode autonome » (site local : le téléphone gère lui-même les caméras).
           configChanges : quand on tourne le téléphone, l'écran n'est PAS recréé (la page du site reste où elle en était).
         -->
         <activity
@@ -53,6 +56,14 @@
 
         <!-- Écran de réglage : saisie et vérification de l'adresse de la passerelle (ouvert à la demande, jamais obligatoire).
              adjustResize : l'écran se réduit quand le clavier s'ouvre, le bouton reste visible. -->
+        <!-- Mode autonome : écran du DIRECT d'une caméra (vidéo lue par le téléphone). Ouvert seulement par l'application (exported=false).
+             configChanges : la rotation du téléphone ne recrée pas l'écran (la vidéo continue). -->
+        <activity
+            android:name=".DirectActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+            android:exported="false"
+            android:label="@string/titre_direct" />
+
         <activity
             android:name=".AdresseActivity"
             android:exported="false"

@@ -6,7 +6,7 @@ import FenetreCamera from "@/components/FenetreCamera";
 import Picto from "@/components/Picto";
 import ThTri from "@/components/ThTri";
 import { useToast } from "@/components/Toast";
-import { MODE_DEMO, api } from "@/lib/api";
+import { MODE_AUTONOME, MODE_DEMO, api } from "@/lib/api";
 import { bilanRecherche, ficheDepuisAppareil, fusionner, libelleAppareil, ligneManuelle, selectionnable, trierAppareils } from "@/lib/reseau";
 
 // Recherche des caméras du réseau, en TROIS temps (règle des imports) : 1. chercher, 2. cocher, 3. importer.
@@ -103,6 +103,10 @@ export default function FenetreReseau({ reference, onFermer, onImportees }) {
   return (
     <Fenetre titre="Chercher Les Caméras Du Réseau" picto="radar" largeur="max-w-4xl" onFermer={onFermer} pied={pied}>
       {/* Mode découverte : on le redit ICI, là où des adresses s'affichent, pour qu'aucun exemple ne soit pris pour un vrai appareil */}
+      {/* Mode autonome : la recherche est faite par le téléphone, qui en sait moins qu'un PC (pas d'adresse MAC) */}
+      {MODE_AUTONOME && (
+        <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600" role="note">Recherche faite par ce téléphone sur son réseau Wi-Fi. Android ne donne pas les adresses MAC : le fabricant n'est donc pas reconnu, et le type est estimé d'après les services ouverts sur chaque appareil.</p>
+      )}
       {MODE_DEMO && (
         <div className="flex items-start gap-2 rounded-lg border border-ambre bg-ambre-clair px-3 py-2 text-sm text-amber-900" role="note">
           <Picto nom="alerte" className="mt-0.5 h-5 w-5 shrink-0" />
@@ -113,7 +117,7 @@ export default function FenetreReseau({ reference, onFermer, onImportees }) {
 
       <div className="section border-primary">
         <h3 className="mb-2 text-sm font-semibold text-primary-dark">1. Chercher</h3>
-        <p className="mb-3 text-xs text-slate-600">La passerelle sonde son réseau local : elle liste tous les appareils qui répondent (adresse, fabricant d'après l'adresse MAC, type estimé)
+        <p className="mb-3 text-xs text-slate-600">{MODE_AUTONOME ? "Vigie sonde le réseau Wi-Fi du téléphone : elle liste tous les appareils qui répondent (adresse, type estimé)" : "La passerelle sonde son réseau local : elle liste tous les appareils qui répondent (adresse, fabricant d'après l'adresse MAC, type estimé)"}
           et interroge les caméras compatibles ONVIF. Une caméra sans ONVIF (Xiaomi, Tapo…) apparaît aussi : sa fiche se crée alors à la main.</p>
         <div className="flex flex-wrap items-end gap-2">
           <button type="button" className="btn-primaire" onClick={chercher} disabled={recherche}><Picto nom={trouvees ? "actualiser" : "radar"} />{recherche ? "Recherche En Cours…" : trouvees ? "Actualiser La Recherche" : "Chercher Sur Le Réseau"}</button>
@@ -140,7 +144,7 @@ export default function FenetreReseau({ reference, onFermer, onImportees }) {
           <>
             {infos && (
               <p className="mb-2 text-xs text-slate-600">Réseau sondé : <span className="font-mono">{infos.reseau}</span> · {trouvees.filter((l) => !l.manuelle).length} appareil(s)
-                {!infos.liste_complete && " · fabricants : liste réduite (la passerelle n'a pas pu télécharger la liste complète)"}</p>
+                {!infos.liste_complete && !MODE_AUTONOME && " · fabricants : liste réduite (la passerelle n'a pas pu télécharger la liste complète)"}</p>
             )}
             {/* Le cadre défile de lui-même : le défilement automatique des grands tableaux (règle 24) n'a pas à s'en mêler */}
             <div className="max-h-72 overflow-auto rounded-lg border border-slate-200 bg-white">

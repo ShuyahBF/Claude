@@ -1,15 +1,16 @@
 {
   "name": "vigie-site",
   "private": true,
-  "version": "1.3.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node tests/titreMenu.test.mjs && node tests/formulaire.test.mjs && node tests/version.test.mjs && node tests/demo.test.mjs && node tests/reseau.test.mjs",
+    "test": "node tests/titreMenu.test.mjs && node tests/formulaire.test.mjs && node tests/version.test.mjs && node tests/demo.test.mjs && node tests/reseau.test.mjs && node tests/autonome.test.mjs",
     "preview": "vite preview",
     "construire-demo": "vite build --mode demo",
-    "construire-android": "npm run construire-demo && node scripts/copier-demo.mjs"
+    "construire-autonome": "vite build --mode autonome",
+    "construire-android": "npm run construire-autonome && node scripts/copier-autonome.mjs"
   },
   "dependencies": {
     "react": "^19.2.8",

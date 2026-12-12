@@ -27,6 +27,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.webkit.WebViewAssetLoader
 import java.io.ByteArrayInputStream
+import java.io.FileInputStream
+import org.json.JSONObject
 
 /**
  * ÉCRAN PRINCIPAL : le site de Vigie, affiché en plein écran dans une fenêtre web intégrée (WebView).
@@ -34,10 +36,12 @@ import java.io.ByteArrayInputStream
  * Pour un développeur WinDev : c'est une fenêtre qui ne contient qu'un champ « navigateur ». Deux modes :
  *  - MODE PASSERELLE (une adresse est enregistrée) : le site vient de la passerelle ; il reste toujours à jour,
  *    rien à réinstaller sur le téléphone quand le site change ;
- *  - MODE DÉCOUVERTE (aucune adresse enregistrée) : on affiche le site LOCAL embarqué dans l'application (dossier assets/demo),
- *    construit avec des données fictives. On peut ainsi découvrir toute l'interface et régler les paramètres AVANT de
- *    connaître l'adresse de la passerelle. Ce site est servi sur https://appassets.androidplatform.net (domaine virtuel,
- *    via WebViewAssetLoader) et ne peut joindre AUCUN réseau : toute requête vers un autre domaine est bloquée.
+ *  - MODE AUTONOME (aucune adresse enregistrée : c'est le cas à l'installation) : on affiche le site LOCAL embarqué dans
+ *    l'application (dossier assets/autonome). Le téléphone fait tout lui-même : fiches des caméras, recherche sur le Wi-Fi,
+ *    direct, images gardées et gestion du stockage (voir Autonome, DirectActivity, Stockage). Aucune passerelle à installer.
+ *    Ce site est servi sur https://appassets.androidplatform.net (domaine virtuel, via WebViewAssetLoader) ; il ne peut joindre
+ *    AUCUN réseau lui-même : tout passe par les fonctions de l'application (window.VigieAndroid.appeler).
+ *    (Dans le code, ce mode garde son ancien nom « modeDecouverte » : avant la version 2.0, le site local était une démonstration.)
  *
  * Règles de cet écran :
  *  - une adresse est facultative : « Changer L'adresse » (ou le site, via le pont) ouvre l'écran « Adresse De La Passerelle » ;
@@ -188,6 +192,16 @@ class MainActivity : AppCompatActivity() {
         chargeurAssets = WebViewAssetLoader.Builder()
             .setDomain(Reglages.DOMAINE_DECOUVERTE)
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            // Mode autonome : « /captures/12.jpg » = l'image n° 12 gardée par Vigie (mémoire interne ou carte SD)
+            .addPathHandler("/captures/") { chemin ->
+                val id = Regex("^(\\d{1,18})\\.jpg$").find(chemin)?.groupValues?.get(1)?.toLongOrNull()
+                val fichier = id?.let { Stockage.fichier(applicationContext, it) }
+                if (fichier == null) null else try {
+                    WebResourceResponse("image/jpeg", null, FileInputStream(fichier))
+                } catch (e: Exception) {
+                    null
+                }
+            }
             .build()
 
         // --- Événements de navigation (quelle page charger, erreurs de chargement) ---
@@ -344,6 +358,18 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, R.string.nouvelle_tentative, Toast.LENGTH_SHORT).show()
         nouvelleTentative = true
         web.loadUrl(adresseEnEchec ?: pageAccueil)
+    }
+
+    /**
+     * Rend au site local le résultat d'un appel window.VigieAndroid.appeler (voir PontVigie.appeler) : on exécute dans la page
+     * window.__vigieNatif(numéro, réussi, résultat). Le résultat est passé comme un TEXTE JavaScript échappé (JSONObject.quote),
+     * jamais comme du code. Appelable depuis n'importe quel fil.
+     */
+    fun repondreAuSite(numero: String, reussi: Boolean, resultat: String) {
+        runOnUiThread {
+            if (isFinishing || isDestroyed || !::web.isInitialized || !modeDecouverte || !pageAutorisee) return@runOnUiThread
+            web.evaluateJavascript("window.__vigieNatif&&window.__vigieNatif(${JSONObject.quote(numero)},$reussi,${JSONObject.quote(resultat)})", null)
+        }
     }
 
     /** Ouvre l'écran « Adresse De La Passerelle » (bouton « Changer L'adresse », ou window.VigieAndroid.changerAdresse() depuis le site). */
