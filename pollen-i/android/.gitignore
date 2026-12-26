@@ -5,4 +5,3 @@ local.properties
 *.apk
 *.jks
 *.p12
-app/src/main/assets/site/

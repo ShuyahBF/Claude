@@ -2,6 +2,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("com.google.devtools.ksp")
 }
 
 android {
@@ -35,28 +36,39 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             if (cle != null) signingConfig = signingConfigs.getByName("release")
         }
     }
 
+    buildFeatures { compose = true; buildConfig = true }
+    composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
+    // Les tests dessinent les écrans sur le PC : ils ont besoin des ressources de l'application
+    testOptions { unitTests.isIncludeAndroidResources = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
 }
 
-// Peu de bibliothèques : l'application affiche le site de Pollen-i (dossier assets/site)
 dependencies {
-    implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.fragment:fragment-ktx:1.8.1")
+    // Jetpack Compose : les écrans sont décrits en code
+    val bom = platform("androidx.compose:compose-bom:2024.06.00")
+    implementation(bom)
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.activity:activity-compose:1.9.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.3")
     // Empreinte digitale / visage (la biométrie ne quitte jamais le téléphone)
     implementation("androidx.biometric:biometric:1.1.0")
-    // Sert les fichiers embarqués sous une adresse https locale
-    implementation("androidx.webkit:webkit:1.11.0")
-}
-
-// Sans le site embarqué, l'APK serait vide : la compilation s'arrête avec la marche à suivre
-tasks.named("preBuild") {
-    doFirst {
-        check(file("src/main/assets/site/index.html").exists()) { "Construisez d'abord le site : cd ../web && npm run construire-android" }
-    }
+    implementation("androidx.fragment:fragment-ktx:1.8.1")
+    // Base de données locale Room (au-dessus de SQLite)
+    implementation("androidx.room:room-runtime:2.6.1")
+    implementation("androidx.room:room-ktx:2.6.1")
+    ksp("androidx.room:room-compiler:2.6.1")
+    // Tests : calculs purs et dessin des écrans
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.13")
+    testImplementation("androidx.test:core-ktx:1.6.1")
+    testImplementation(bom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

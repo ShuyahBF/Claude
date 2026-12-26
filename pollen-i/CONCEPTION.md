@@ -59,8 +59,9 @@ L'application peut **proposer** un changement de niveau d'après les scores ; l'
 
 ## 4. Architecture
 
-- **Un seul code pour le web et Android** (comme auRor) : le site en React est l'application ; l'application Android l'embarque et l'affiche, et ajoute l'empreinte et les rappels. Elle fonctionne sans Internet. Sur le web, les rappels viendront avec le serveur.
-- **Données** : sur l'appareil au lot 1 ; synchronisées entre le web et le téléphone à partir du lot 2 (compte en ligne).
+- **Application** : Android natif (Kotlin, Jetpack Compose), base locale Room, fonctionne sans Internet.
+- **Alertes** : Liluvine prévient avant la séance, à l'heure, puis demande à la fin si elle est faite (son, vibration, bandeau), même application fermée. Des notifications envoyées par le serveur pourront s'y ajouter au lot 2.
+- **Version web** : prévue plus tard, après le serveur ; une première maquette est dans `web/`.
 - **Serveur** : Python FastAPI sur Render, base MongoDB Atlas.
 - **IA** : appelée par le serveur seulement (aucune clé dans l'application), avec un quota par formule.
 - **OCR** : lecture des photos par une IA de vision côté serveur (l'écriture manuscrite cursive est mal lue par l'OCR embarqué) ; le texte est toujours relu par l'apprenant.
@@ -95,8 +96,8 @@ Les **prix et les quotas sont réglables par l'administrateur**, dans l'écran d
 
 | Lot | Contenu | Serveur |
 |---|---|---|
-| 1 | Web et Android : compte local (PIN, empreinte), profil, niveau, matières, horaires, planning, rappels | Non |
-| 2 | Mise en ligne du site, compte en ligne et Google, synchronisation web ↔ téléphone, photos de cours, OCR | Oui |
+| 1 | Android : compte local (PIN, empreinte), profil, niveau, matières, horaires, planning, alertes de Liluvine | Non |
+| 2 | Compte en ligne et Google, synchronisation, photos de cours, OCR | Oui |
 | 3 | Questions de Liluvine, corrections, scores, répétition espacée | Oui |
 | 4 | WhatsApp (dépend de SAWALI) | Oui |
 | 5 | Compléments IA, schémas, annotations, programme de l'année, LMD complet | Oui |

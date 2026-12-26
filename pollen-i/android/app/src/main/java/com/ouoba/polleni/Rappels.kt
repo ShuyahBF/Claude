@@ -8,63 +8,119 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import java.time.DayOfWeek
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.os.Build
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.ZoneId
-import java.time.temporal.TemporalAdjusters
-import org.json.JSONArray
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
-// ===== Rappels : une seule alarme à la fois, celle de la prochaine séance ; elle arme la suivante =====
+// ===== Les alertes de Liluvine : sonores, visuelles, même application fermée =====
+// Une seule alarme Android à la fois, à l'heure exacte du prochain moment ; en sonnant, elle arme la suivante.
 object Rappels {
-    const val FICHIER = "rappels"
-    const val LISTE = "liste"
-    private const val CANAL = "seances"
+    private const val CANAL = "liluvine"
+    const val ALERTE = "com.ouoba.polleni.ALERTE"
+    const val FAITE = "com.ouoba.polleni.FAITE"
+    const val MANQUEE = "com.ouoba.polleni.MANQUEE"
+    private const val OPTIONS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
-    /** Prochain rappel d'une séance (jour 1 = lundi, début en minutes) : 10 minutes avant son début. */
-    private fun prochain(jour: Int, debut: Int, maintenant: LocalDateTime): LocalDateTime {
-        var moment = LocalDateTime.of(
-            maintenant.toLocalDate().with(TemporalAdjusters.nextOrSame(DayOfWeek.of(jour))), LocalTime.of(debut / 60, debut % 60)
-        ).minusMinutes(10)
-        while (!moment.isAfter(maintenant)) moment = moment.plusWeeks(1)
-        return moment
-    }
+    private fun millis(t: LocalDateTime) = t.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
-    fun programmer(contexte: Context) {
+    /** Arme la prochaine alarme. « apres » évite de ressonner pour le moment qui vient de sonner. */
+    suspend fun programmer(contexte: Context, apres: LocalDateTime = LocalDateTime.now()) {
         val alarmes = contexte.getSystemService(AlarmManager::class.java)
-        val intention = Intent(contexte, RecepteurRappels::class.java).setAction("com.ouoba.polleni.RAPPEL")
-        val drapeaux = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        alarmes.cancel(PendingIntent.getBroadcast(contexte, 1, intention, drapeaux))
-
-        val json = contexte.getSharedPreferences(FICHIER, Context.MODE_PRIVATE).getString(LISTE, "[]")
-        val liste = JSONArray(json)
-        val maintenant = LocalDateTime.now()
-        val (moment, texte) = (0 until liste.length()).map { liste.getJSONObject(it) }
-            .map { prochain(it.getInt("jour"), it.getInt("debut"), maintenant) to it.getString("texte") }
-            .minByOrNull { it.first } ?: return
-        intention.putExtra("texte", texte)
-        // Alarme « à peu près à l'heure » : ne demande aucune autorisation spéciale
-        alarmes.setAndAllowWhileIdle(
-            AlarmManager.RTC_WAKEUP, moment.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
-            PendingIntent.getBroadcast(contexte, 1, intention, drapeaux)
-        )
+        val base = Base.ouvrir(contexte).acces()
+        val intention = Intent(contexte, RecepteurRappels::class.java).setAction(ALERTE)
+        alarmes.cancel(PendingIntent.getBroadcast(contexte, 1, intention, OPTIONS))
+        val profil = base.lireProfil() ?: return
+        if (!profil.rappels) return
+        val quand = prochainesAlertes(base.lireSeances(), profil.delaiMinutes, profil.alerteFin, apres).firstOrNull()?.quand ?: return
+        intention.putExtra("quand", quand.toString())
+        val action = PendingIntent.getBroadcast(contexte, 1, intention, OPTIONS)
+        // Android 12 : l'autorisation « alarmes exactes » peut être retirée ; on se contente alors d'une alarme approchée
+        if (Build.VERSION.SDK_INT < 31 || alarmes.canScheduleExactAlarms()) {
+            alarmes.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis(quand), action)
+        } else {
+            alarmes.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis(quand), action)
+        }
     }
 
-    fun afficher(contexte: Context, texte: String) {
+    /** Canal « urgent » : bandeau à l'écran, son, vibration, voyant. */
+    private fun canal(gestion: NotificationManager) {
+        val c = NotificationChannel(CANAL, "Alertes De Liluvine", NotificationManager.IMPORTANCE_HIGH)
+        c.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT).build())
+        c.enableVibration(true)
+        c.vibrationPattern = longArrayOf(0, 500, 250, 500)
+        c.enableLights(true)
+        gestion.createNotificationChannel(c)
+    }
+
+    /** Affiche une alerte. Pour la fin d'une séance, deux boutons permettent de la noter sans ouvrir l'application. */
+    fun afficher(contexte: Context, numero: Int, titre: String, texte: String, seanceANoter: Long? = null) {
         val gestion = contexte.getSystemService(NotificationManager::class.java)
-        gestion.createNotificationChannel(NotificationChannel(CANAL, "Rappels De Séances", NotificationManager.IMPORTANCE_DEFAULT))
+        canal(gestion)
         val ouvrir = PendingIntent.getActivity(contexte, 0, Intent(contexte, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        gestion.notify(
-            1, Notification.Builder(contexte, CANAL).setSmallIcon(R.drawable.ic_pollen).setContentTitle("Pollen-i : bientôt l'heure")
-                .setContentText(texte).setContentIntent(ouvrir).setAutoCancel(true).build()
-        )
+        val n = Notification.Builder(contexte, CANAL).setSmallIcon(R.drawable.ic_pollen).setContentTitle(titre).setContentText(texte)
+            .setStyle(Notification.BigTextStyle().bigText(texte)).setContentIntent(ouvrir).setAutoCancel(true)
+            .setCategory(Notification.CATEGORY_REMINDER)
+        if (seanceANoter != null) {
+            listOf(FAITE to "✅ Faite", MANQUEE to "❌ Manquée").forEach { (action, libelle) ->
+                val i = Intent(contexte, RecepteurRappels::class.java).setAction(action).putExtra("seance", seanceANoter).putExtra("numero", numero)
+                val p = PendingIntent.getBroadcast(contexte, numero * 2 + if (action == FAITE) 0 else 1, i, OPTIONS)
+                n.addAction(Notification.Action.Builder(null, libelle, p).build())
+            }
+        }
+        gestion.notify(numero, n.build())
+    }
+
+    /** Affiche les alertes prévues à ce moment-là. */
+    suspend fun sonner(contexte: Context, quand: LocalDateTime) {
+        val base = Base.ouvrir(contexte).acces()
+        val profil = base.lireProfil() ?: return
+        val noms = base.lireMatieres().associate { it.id to it.nom }
+        val prenom = profil.nom.substringAfterLast(' ')                 // « BADINI Awa » → « Awa »
+        prochainesAlertes(base.lireSeances(), profil.delaiMinutes, profil.alerteFin, quand.minusSeconds(1))
+            .filter { it.quand == quand }
+            .forEach { a ->
+                val matiere = noms[a.seance.matiereId] ?: return@forEach
+                val (titre, texte) = when (a.moment) {
+                    Moment.AVANT -> "Liluvine : bientôt l'heure" to "$prenom, $matiere commence à ${heure(a.seance.debut)}. Prépare tes cahiers."
+                    Moment.DEBUT -> "Liluvine : c'est l'heure !" to "$prenom, place à $matiere jusqu'à ${heure(a.seance.fin)}."
+                    Moment.FIN -> "Liluvine : séance terminée ?" to "$matiere : l'as-tu faite ?"
+                }
+                afficher(contexte, a.seance.id.toInt() * 4 + a.moment.ordinal, titre, texte, a.seance.id.takeIf { a.moment == Moment.FIN })
+            }
     }
 }
 
-/** Reçoit l'alarme (affiche le rappel) et le redémarrage du téléphone (réarme l'alarme). */
+/** Reçoit l'alarme, les boutons de la notification, et les redémarrages ou changements d'heure du téléphone. */
 class RecepteurRappels : BroadcastReceiver() {
     override fun onReceive(contexte: Context, intention: Intent) {
-        intention.getStringExtra("texte")?.let { Rappels.afficher(contexte, it) }
-        Rappels.programmer(contexte)
+        val suite = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                var apres = LocalDateTime.now()
+                when (intention.action) {
+                    Rappels.ALERTE -> {
+                        val quand = intention.getStringExtra("quand")?.let { LocalDateTime.parse(it) }
+                        if (quand != null) {
+                            Rappels.sonner(contexte, quand)
+                            apres = maxOf(apres, quand)
+                        }
+                    }
+                    Rappels.FAITE, Rappels.MANQUEE -> {
+                        val statut = if (intention.action == Rappels.FAITE) Statut.FAITE else Statut.MANQUEE
+                        Base.ouvrir(contexte).acces().noter(intention.getLongExtra("seance", 0), statut, semaineDe())
+                        contexte.getSystemService(NotificationManager::class.java).cancel(intention.getIntExtra("numero", 0))
+                    }
+                }
+                Rappels.programmer(contexte, apres)
+            } finally {
+                suite.finish()
+            }
+        }
     }
 }
