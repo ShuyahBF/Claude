@@ -1,0 +1,21 @@
+{
+  "name": "pollen-i-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node tests/planning.test.mjs",
+    "parcours": "node tests/parcours.mjs",
+    "construire-android": "vite build --mode android && rm -rf ../android/app/src/main/assets/site && mkdir -p ../android/app/src/main/assets && cp -r dist-android ../android/app/src/main/assets/site"
+  },
+  "dependencies": { "react": "^19.2.8", "react-dom": "^19.2.8" },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.1.0",
+    "autoprefixer": "^10.5.4",
+    "postcss": "^8.5.26",
+    "tailwindcss": "^3.4.19",
+    "vite": "^8.2.2"
+  }
+}

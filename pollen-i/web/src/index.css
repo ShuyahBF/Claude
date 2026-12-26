@@ -1,0 +1,11 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Fond et couleur de texte de toute la page */
+body { @apply bg-creme text-marine; }
+
+/* Onglets : l'actif, et lui seul, en blanc gras sur bleu marine, avec un trait miel sous son texte */
+.onglet { @apply min-h-11 rounded-xl px-3 py-1 text-xs text-marine; }
+.onglet[aria-selected='true'] { @apply bg-marine font-bold text-white; }
+.onglet[aria-selected='true'] > span:last-child { border-bottom: 3px solid #E9A100; }

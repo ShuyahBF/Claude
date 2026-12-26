@@ -1,0 +1,66 @@
+package com.ouoba.polleni
+
+import android.app.Application
+import android.app.NotificationManager
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.core.app.ApplicationProvider
+import com.ouoba.polleni.ui.Application as Ecrans
+import com.ouoba.polleni.ui.ThemePollen
+import java.time.LocalDateTime
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+// ===== Parcours complet sur le PC : inscription, horaires, matière, planning, profil, puis une alerte =====
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp")
+class EcransTest {
+    @get:Rule val regle = createComposeRule()
+
+    private fun attendre(texte: String) = regle.waitUntil(20_000) {
+        regle.onAllNodesWithText(texte, substring = true).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    @Test fun parcoursCompletEtAlerte() {
+        val application = ApplicationProvider.getApplicationContext<Application>()
+        val modele = Modele(application)
+        regle.setContent { ThemePollen { Ecrans(modele) } }
+
+        attendre("Créez votre compte")
+        modele.creerCompte("BADINI Awa", "Terminale D", "", Niveau.MOYEN, "1234", false)
+        attendre("Mon Planning")
+
+        regle.onNodeWithText("Mes Horaires").performClick()
+        regle.onNodeWithText("Partir de 7h-10h", substring = true).performClick()
+        attendre("Lundi")
+        regle.onNodeWithText("Nouveau").performClick()
+        attendre("Nouvel Horaire")
+        regle.onNodeWithText("Fermer").performClick()
+
+        regle.onNodeWithText("Matières").performClick()
+        // La fenêtre « Nouvelle Matière » n'est pas ouverte ici : sur PC, l'outil de test ne se stabilise jamais sur une
+        // fenêtre contenant un champ de saisie (même sans code de Pollen-i). À essayer sur un téléphone.
+        modele.enregistrer(Matiere(nom = "Mathématiques"))
+        attendre("Mathématiques")
+
+        regle.onNodeWithText("Planning").performClick()
+        regle.onNodeWithText("Générer").performClick()
+        attendre("Régénérer")
+        regle.onNodeWithText("Semaine").performClick()
+        attendre("Horaire")
+
+        regle.onNodeWithText("Profil").performClick()
+        attendre("Alertes De Liluvine")
+
+        // L'alerte du lundi à 7 h produit bien une notification
+        runBlocking { Rappels.sonner(application, LocalDateTime.of(2026, 12, 28, 7, 0)) }
+        val notifications = shadowOf(application.getSystemService(NotificationManager::class.java)).allNotifications
+        assertTrue(notifications.any { it.extras.getString("android.title") == "Liluvine : c'est l'heure !" })
+    }
+}

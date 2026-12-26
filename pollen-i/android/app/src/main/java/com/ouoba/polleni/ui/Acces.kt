@@ -1,0 +1,105 @@
+package com.ouoba.polleni.ui
+
+import android.widget.Toast
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import com.ouoba.polleni.*
+
+// ===== Création du compte et déverrouillage =====
+
+fun biometriePossible(contexte: android.content.Context): Boolean =
+    BiometricManager.from(contexte).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS
+
+/** Demande l'empreinte ou le visage : Android répond seulement « reconnu » ou non. */
+fun demanderBiometrie(activite: FragmentActivity, reussi: () -> Unit) {
+    val rappel = object : BiometricPrompt.AuthenticationCallback() {
+        override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = reussi()
+    }
+    BiometricPrompt(activite, ContextCompat.getMainExecutor(activite), rappel).authenticate(
+        BiometricPrompt.PromptInfo.Builder().setTitle("Ouvrir Pollen-i").setNegativeButtonText("Utiliser le mot de passe")
+            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK).build()
+    )
+}
+
+@Composable
+fun EcranInscription(modele: Modele) {
+    val contexte = LocalContext.current
+    var nom by remember { mutableStateOf("") }
+    var classe by remember { mutableStateOf("") }
+    var whatsapp by remember { mutableStateOf("") }
+    var niveau by remember { mutableStateOf(Niveau.MOYEN) }
+    var passe by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf("") }
+    var biometrie by remember { mutableStateOf(false) }
+    var accord by remember { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Pollen-i", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Text("Créez votre compte. Il reste sur ce téléphone.")
+        Champ(nom, { nom = it }, "Nom et prénom *", Icons.Filled.Person, "BADINI Awa")
+        Champ(classe, { classe = it }, "Classe ou filière *", Icons.Filled.School, "Terminale D, Licence 2 Droit…")
+        Champ(whatsapp, { whatsapp = it }, "Numéro WhatsApp (facultatif)", Icons.Filled.Phone, "70 00 00 00", KeyboardType.Phone)
+        Liste("Niveau de compréhension", niveau, Niveau.entries, { it.libelle }, { niveau = it })
+        ChampMotDePasse(passe, { passe = it }, "Mot de passe ou PIN *")
+        ChampMotDePasse(confirmation, { confirmation = it }, "Confirmer *")
+        if (biometriePossible(contexte)) Coche("Ouvrir aussi avec mon empreinte ou mon visage", biometrie) { biometrie = it }
+        Coche("Je suis majeur(e), ou mon parent / tuteur est d'accord *", accord) { accord = it }
+        Button(modifier = Modifier.fillMaxWidth(), onClick = {
+            val erreur = when {
+                nom.isBlank() || classe.isBlank() -> "Indiquez votre nom et votre classe"
+                passe.length < Securite.LONGUEUR_MIN -> "Mot de passe : ${Securite.LONGUEUR_MIN} caractères au moins"
+                passe != confirmation -> "Les deux saisies sont différentes"
+                !accord -> "L'accord est nécessaire"
+                else -> null
+            }
+            if (erreur != null) Toast.makeText(contexte, erreur, Toast.LENGTH_LONG).show()
+            else modele.creerCompte(nom.trim(), classe.trim(), whatsapp.trim(), niveau, passe, biometrie)
+        }) { Text("Créer mon compte") }
+    }
+}
+
+@Composable
+fun EcranVerrou(modele: Modele, profil: Profil) {
+    val contexte = LocalContext.current
+    val activite = contexte as? FragmentActivity
+    var passe by remember { mutableStateOf("") }
+    var oubli by remember { mutableStateOf(false) }
+    val biometrie = profil.biometrie && activite != null && biometriePossible(contexte)
+
+    LaunchedEffect(Unit) { if (biometrie) demanderBiometrie(activite!!) { modele.ouvrir() } }
+
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
+        Text("Bonjour ${profil.nom}", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        ChampMotDePasse(passe, { passe = it }, "Mot de passe ou PIN")
+        Button(modifier = Modifier.fillMaxWidth(), onClick = {
+            modele.verifier(passe) { bon -> if (!bon) Toast.makeText(contexte, "Mot de passe incorrect", Toast.LENGTH_SHORT).show() }
+        }) { Text("Ouvrir") }
+        if (biometrie) OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { demanderBiometrie(activite!!) { modele.ouvrir() } }) {
+            Icon(Icons.Filled.Fingerprint, null); Spacer(Modifier.width(8.dp)); Text("Empreinte ou visage")
+        }
+        TextButton(onClick = { oubli = true }) { Text("Mot de passe oublié ?") }
+    }
+    if (oubli) AlertDialog(
+        onDismissRequest = { oubli = false },
+        title = { Text("Tout effacer ?") },
+        text = { Text("Sans compte en ligne, le mot de passe ne peut pas être retrouvé. Recommencer efface définitivement votre profil, vos matières, vos créneaux et votre planning.") },
+        confirmButton = { TextButton(onClick = { modele.toutEffacer(); oubli = false }) { Text("Effacer définitivement") } },
+        dismissButton = { TextButton(onClick = { oubli = false }) { Text("Annuler") } },
+    )
+}

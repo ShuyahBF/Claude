@@ -1,0 +1,74 @@
+// Configuration de l'application Pollen-i : identifiant, version, signature et bibliothèques.
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("com.google.devtools.ksp")
+}
+
+android {
+    namespace = "com.ouoba.polleni"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.ouoba.polleni"
+        // Android 8.0 au minimum (dates modernes et canaux de notification)
+        minSdk = 26
+        targetSdk = 35
+        // versionCode : +1 à chaque APK livré
+        versionCode = 1
+        versionName = "1.0.0"
+    }
+
+    // Signature avec la clé PERMANENTE de ShuyahStore, lue dans des variables d'environnement.
+    // Aucune clé dans le dépôt. Sans elles, l'APK de release n'est pas signé (simple vérification de compilation).
+    fun secret(nom: String): String? = System.getenv(nom)?.takeIf { it.isNotBlank() }
+    val cle = secret("ANDROID_KEYSTORE_FILE")?.takeIf { file(it).exists() }
+    if (cle != null) {
+        signingConfigs.create("release") {
+            storeFile = file(cle)
+            storePassword = secret("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias = secret("ANDROID_KEY_ALIAS")
+            keyPassword = secret("ANDROID_KEY_PASSWORD")
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            if (cle != null) signingConfig = signingConfigs.getByName("release")
+        }
+    }
+
+    buildFeatures { compose = true; buildConfig = true }
+    composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
+    // Les tests dessinent les écrans sur le PC : ils ont besoin des ressources de l'application
+    testOptions { unitTests.isIncludeAndroidResources = true }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = "17" }
+}
+
+dependencies {
+    // Jetpack Compose : les écrans sont décrits en code
+    val bom = platform("androidx.compose:compose-bom:2024.06.00")
+    implementation(bom)
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.activity:activity-compose:1.9.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.3")
+    // Empreinte digitale / visage (la biométrie ne quitte jamais le téléphone)
+    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.fragment:fragment-ktx:1.8.1")
+    // Base de données locale Room (au-dessus de SQLite)
+    implementation("androidx.room:room-runtime:2.6.1")
+    implementation("androidx.room:room-ktx:2.6.1")
+    ksp("androidx.room:room-compiler:2.6.1")
+    // Tests : calculs purs et dessin des écrans
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.13")
+    testImplementation("androidx.test:core-ktx:1.6.1")
+    testImplementation(bom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+}

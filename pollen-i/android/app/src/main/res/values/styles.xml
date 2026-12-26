@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Thème de départ (avant que Compose dessine l'écran) et couleur de fond de l'icône. -->
+<resources>
+    <style name="Theme.PolleniApp" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#0A1E3D</item>
+    </style>
+    <color name="fond_icone">#0A1E3D</color>
+</resources>
