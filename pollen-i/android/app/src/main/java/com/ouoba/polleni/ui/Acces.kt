@@ -2,7 +2,6 @@ package com.ouoba.polleni.ui
 
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.layout.*
@@ -70,9 +69,10 @@ fun EcranInscription(modele: Modele) {
                 !accord -> "L'accord est nécessaire"
                 else -> null
             }
-            if (erreur != null) Toast.makeText(contexte, erreur, Toast.LENGTH_LONG).show()
+            if (erreur != null) Avis.montrer(contexte, erreur, true)
             else modele.creerCompte(nom.trim(), classe.trim(), whatsapp.trim(), niveau, passe, biometrie)
         }) { Text("Créer mon compte") }
+        PiedAccueil()
     }
 }
 
@@ -86,11 +86,11 @@ fun EcranVerrou(modele: Modele, profil: Profil) {
 
     LaunchedEffect(Unit) { if (biometrie) demanderBiometrie(activite!!) { modele.ouvrir() } }
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
+    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
         Text("Bonjour ${profil.nom}", fontSize = 24.sp, fontWeight = FontWeight.Bold)
         ChampMotDePasse(passe, { passe = it }, "Mot de passe ou PIN")
         Button(modifier = Modifier.fillMaxWidth(), onClick = {
-            modele.verifier(passe) { bon -> if (!bon) Toast.makeText(contexte, "Mot de passe incorrect", Toast.LENGTH_SHORT).show() }
+            modele.verifier(passe) { bon -> if (!bon) Avis.montrer(contexte, "Mot de passe incorrect", false) }
         }) { Text("Ouvrir") }
         if (biometrie) OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { demanderBiometrie(activite!!) { modele.ouvrir() } }) {
             Icon(Icons.Filled.Fingerprint, null); Spacer(Modifier.width(8.dp)); Text("Empreinte ou visage")
@@ -100,13 +100,14 @@ fun EcranVerrou(modele: Modele, profil: Profil) {
         LaunchedEffect(Unit) { google = CompteEnLigne.googleDisponible(contexte) }
         if (google) OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
             if (CompteEnLigne.identifiant(contexte).isEmpty())
-                Toast.makeText(contexte, "Ouvrez avec votre mot de passe, puis créez votre compte en ligne et liez Google (Plus → Mon Compte En Ligne).", Toast.LENGTH_LONG).show()
+                Avis.montrer(contexte, "Ouvrez avec votre mot de passe, puis créez votre compte en ligne et liez Google (Plus → Mon Compte En Ligne).", true)
             else {
                 CompteEnLigne.demanderDeverrouillage(contexte)
-                runCatching { contexte.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(CompteEnLigne.adresseGoogle()))) }
+                runCatching { contexte.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(CompteEnLigne.adresseGoogle(contexte)))) }
             }
         }) { Icon(Icons.Filled.AccountCircle, null); Spacer(Modifier.width(8.dp)); Text("Ouvrir Avec Google") }
         TextButton(onClick = { oubli = true }) { Text("Mot de passe oublié ?") }
+        PiedAccueil()
     }
     if (oubli) AlertDialog(
         onDismissRequest = { oubli = false },

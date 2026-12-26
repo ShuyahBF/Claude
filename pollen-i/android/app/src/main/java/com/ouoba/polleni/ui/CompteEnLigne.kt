@@ -3,7 +3,6 @@ package com.ouoba.polleni.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -48,7 +47,7 @@ fun EcranCompte() {
     var google by remember { mutableStateOf("") }                  // e-mail Google lié
     var googleDisponible by remember { mutableStateOf(false) }
     var confirmation by remember { mutableStateOf("") }            // « delier » ou « supprimer » : mot de passe redemandé
-    fun message(t: String) = Toast.makeText(contexte, t, Toast.LENGTH_LONG).show()
+    fun message(t: String) = Avis.montrer(contexte, t, true)
 
     fun faire(annonce: String, travail: suspend () -> String) = portee.launch {
         occupe = true
@@ -94,7 +93,7 @@ fun EcranCompte() {
                     if (googleDisponible) {
                         HorizontalDivider()
                         OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !occupe,
-                            onClick = { ouvrirNavigateur(contexte, CompteEnLigne.adresseGoogle()) }) { Icon(Icons.Filled.AccountCircle, null); Text(" Se Connecter Avec Google") }
+                            onClick = { ouvrirNavigateur(contexte, CompteEnLigne.adresseGoogle(contexte)) }) { Icon(Icons.Filled.AccountCircle, null); Text(" Se Connecter Avec Google") }
                         Text("Google fonctionne après l'avoir lié une fois à votre compte Pollen-i.", fontSize = 12.sp)
                     }
                 }

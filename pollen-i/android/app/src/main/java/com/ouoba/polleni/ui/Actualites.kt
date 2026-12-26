@@ -6,7 +6,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.LruCache
-import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -64,7 +63,7 @@ fun EcranActualites(modele: Modele) {
     val vuAvant = remember { derniereVisite(contexte) }       // visite précédente, avant de la remplacer
     val portee = rememberCoroutineScope()
     val liste = rememberLazyListState()
-    fun message(t: String) = Toast.makeText(contexte, t, Toast.LENGTH_LONG).show()
+    fun message(t: String) = Avis.montrer(contexte, t, true)
 
     fun relire() = portee.launch {
         enCours = true
@@ -163,7 +162,7 @@ private fun ouvrir(contexte: android.content.Context, adresse: String) {
     try {
         contexte.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(adresse)))
     } catch (e: ActivityNotFoundException) {
-        Toast.makeText(contexte, "Aucun navigateur sur ce téléphone", Toast.LENGTH_LONG).show()
+        Avis.montrer(contexte, "Aucun navigateur sur ce téléphone", true)
     }
 }
 
@@ -234,7 +233,7 @@ private fun FenetreMedias(modele: Modele, sources: List<Source>, fermer: () -> U
     var aRetirer by remember { mutableStateOf<Source?>(null) }
     var categorieARetirer by remember { mutableStateOf<String?>(null) }
     fun garder(liste: List<Categorie>) { categories = liste; ecrireCategories(contexte, liste) }
-    fun dit(t: String) = Toast.makeText(contexte, t, Toast.LENGTH_SHORT).show()
+    fun dit(t: String) = Avis.montrer(contexte, t, false)
     fun nomPays(code: String) = if (code.isEmpty()) "D'après l'adresse" else "${drapeau(code)} ${PAYS[code]}"
 
     Fenetre("Mes Médias", Icons.Filled.Newspaper, fermer) {

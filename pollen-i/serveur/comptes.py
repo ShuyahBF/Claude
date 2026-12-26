@@ -210,9 +210,11 @@ def monter_comptes(app: FastAPI, base, transport=None):
         return {"disponible": bool(google_config())}
 
     @app.get("/api/google/demarrer")
-    async def demarrer():
+    async def demarrer(indice: str = ""):
         i, s = exiger_google()
-        return RedirectResponse(google_auth.url_demarrage(i, redirection(), google_auth.signer_etat(None, s)), status_code=302)
+        if not re.fullmatch(r"[^@\s]{1,64}@[^@\s]{1,120}", indice):
+            indice = ""
+        return RedirectResponse(google_auth.url_demarrage(i, redirection(), google_auth.signer_etat(None, s), indice), status_code=302)
 
     @app.post("/api/google/lier-url")
     async def lier_url(x_jeton: Optional[str] = Header(None)):

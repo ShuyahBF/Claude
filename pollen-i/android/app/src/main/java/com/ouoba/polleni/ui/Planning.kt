@@ -1,6 +1,5 @@
 package com.ouoba.polleni.ui
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,7 +35,7 @@ fun EcranPlanning(modele: Modele) {
     val noms = matieres.associate { it.id to it.nom }
     val conflits = decouper(creneaux).second
 
-    fun toast(t: String) = Toast.makeText(contexte, t, Toast.LENGTH_LONG).show()
+    fun toast(t: String) = Avis.montrer(contexte, t, true)
     fun generer() { toast("Calcul du planning en cours…"); modele.generer { toast(it) } }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

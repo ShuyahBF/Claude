@@ -6,7 +6,6 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.widget.Toast
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -41,11 +40,11 @@ fun SectionTrajets(modele: Modele, profil: Profil) {
     fun activer() {
         modele.enregistrerProfil(profil.copy(suiviTrajets = true))
         ServiceTrajets.demarrer(contexte)
-        Toast.makeText(contexte, "Enregistrement des trajets activé", Toast.LENGTH_LONG).show()
+        Avis.montrer(contexte, "Enregistrement des trajets activé", true)
     }
     val demande = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         if (r.values.any { it }) activer()
-        else Toast.makeText(contexte, "Sans autorisation de localisation, aucun trajet n'est enregistré", Toast.LENGTH_LONG).show()
+        else Avis.montrer(contexte, "Sans autorisation de localisation, aucun trajet n'est enregistré", true)
     }
 
     // « Toujours autoriser » : nécessaire pour reprendre après un redémarrage
@@ -59,7 +58,7 @@ fun SectionTrajets(modele: Modele, profil: Profil) {
             modele.enregistrerProfil(profil.copy(suiviTrajets = false))
             ServiceTrajets.arreter(contexte)
             if (Suivi.actif(contexte)) portee.launch {
-                Toast.makeText(contexte, if (Suivi.arreter(contexte)) "Suivi du parent arrêté" else "Serveur injoignable : arrêtez aussi le suivi ci-dessous", Toast.LENGTH_LONG).show()
+                Avis.montrer(contexte, if (Suivi.arreter(contexte)) "Suivi du parent arrêté" else "Serveur injoignable : arrêtez aussi le suivi ci-dessous", true)
             }
         }
     }
@@ -105,7 +104,7 @@ private fun SuiviParent(enregistrement: Boolean, nom: String) {
     var numero by remember { mutableStateOf("") }
     var enCours by remember { mutableStateOf(false) }
     var remise by remember { mutableStateOf(Suivi.remise(contexte)) }
-    fun message(t: String) = Toast.makeText(contexte, t, Toast.LENGTH_LONG).show()
+    fun message(t: String) = Avis.montrer(contexte, t, true)
     fun relu() { actif = Suivi.actif(contexte); parent = Suivi.acceptePar(contexte); remise = Suivi.remise(contexte) }
     // À l'ouverture de l'écran, on relit l'état (accord du parent, invitation remise ou non)
     LaunchedEffect(Unit) { if (actif) { runCatching { Suivi.synchroniser(contexte) }; relu() } }
@@ -224,7 +223,7 @@ private fun FenetreTrajets(modele: Modele, fermer: () -> Unit) {
     val liste = parJour[choisi].orEmpty().let { if (croissant) it.sortedBy { p -> p.quand } else it.sortedByDescending { p -> p.quand } }
 
     fun ouvrir(i: Intent) = try { contexte.startActivity(i) }
-    catch (e: ActivityNotFoundException) { Toast.makeText(contexte, "Aucune application pour ouvrir la carte", Toast.LENGTH_LONG).show() }
+    catch (e: ActivityNotFoundException) { Avis.montrer(contexte, "Aucune application pour ouvrir la carte", true) }
 
     Fenetre("Mes Trajets", Icons.Filled.Place, fermer) {
         if (positions.isEmpty()) Text("Aucun point enregistré pour le moment.")

@@ -1,7 +1,6 @@
 package com.ouoba.polleni.ui
 
 import android.app.TimePickerDialog
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -67,7 +66,7 @@ private fun FenetreCreneau(origine: Creneau, modele: Modele, fermer: () -> Unit)
 
     Fenetre(if (origine.id == 0L) "Nouvel Horaire" else "Modifier L'horaire", Icons.Filled.Schedule, fermer,
         valider = {
-            if (fin - debut < 30) Toast.makeText(contexte, "Un horaire dure au moins 30 minutes", Toast.LENGTH_LONG).show()
+            if (fin - debut < 30) Avis.montrer(contexte, "Un horaire dure au moins 30 minutes", true)
             else { modele.enregistrer(nouveau); fermer() }
         },
         modifie = nouveau != origine,

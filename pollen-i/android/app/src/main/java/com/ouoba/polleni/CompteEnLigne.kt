@@ -222,10 +222,15 @@ object CompteEnLigne {
         ouvrir
     }
 
-    suspend fun moi(c: Context): JSONObject = withContext(Dispatchers.IO) { exiger(appeler(c, "GET", "/api/comptes/moi")) }
+    suspend fun moi(c: Context): JSONObject = withContext(Dispatchers.IO) {
+        exiger(appeler(c, "GET", "/api/comptes/moi")).also { retenirGoogle(c, it) }
+    }
+    /** L'e-mail Google lié est retenu : à l'ouverture, Google ne redemande plus de choisir le compte. */
+    private fun retenirGoogle(c: Context, moi: JSONObject) = memoire(c).edit().putString("google", moi.optString("google")).apply()
 
     suspend fun googleDisponible(c: Context) = withContext(Dispatchers.IO) { runCatching { appeler(c, "GET", "/api/google/config").second.optBoolean("disponible") }.getOrDefault(false) }
-    fun adresseGoogle() = "${BuildConfig.API_SUIVI}/api/google/demarrer"
+    fun adresseGoogle(c: Context): String = "${BuildConfig.API_SUIVI}/api/google/demarrer" +
+        (memoire(c).getString("google", "")!!.let { if (it.isEmpty()) "" else "?indice=" + java.net.URLEncoder.encode(it, "UTF-8") })
     suspend fun adresseLiaisonGoogle(c: Context): String = withContext(Dispatchers.IO) { exiger(appeler(c, "POST", "/api/google/lier-url")).getString("url") }
 
     private fun preuve(c: Context, motDePasse: String) = JSONObject().put("preuve", Chiffre.preuve(identifiant(c), motDePasse))
@@ -248,7 +253,7 @@ object CompteEnLigne {
             val base = Base.ouvrir(c)
             val export = Donnees.exporter(base)
             val signature = MessageDigest.getInstance("SHA-256").digest(export.toByteArray()).joinToString("") { "%02x".format(it) }
-            val serveur = exiger(appeler(c, "GET", "/api/comptes/moi")).getInt("version")
+            val serveur = exiger(appeler(c, "GET", "/api/comptes/moi")).also { retenirGoogle(c, it) }.getInt("version")
             val action = choix ?: decider(m.getInt("version", 0), serveur, signature != m.getString("signature", ""), Donnees.vide(export))
             fun noter(version: Int, s: String) = m.edit().putInt("version", version).putString("signature", s)
                 .putLong("derniere", System.currentTimeMillis()).putBoolean("conflit", false).apply()
