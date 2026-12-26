@@ -32,6 +32,14 @@ class Modele(application: Application) : AndroidViewModel(application) {
     val cours = acces.cours().stateIn(viewModelScope, partage, emptyList())
     val positions = acces.positions().stateIn(viewModelScope, partage, emptyList())
 
+    val echeances = acces.echeances().stateIn(viewModelScope, partage, emptyList())
+    val sources = acces.sources().stateIn(viewModelScope, partage, emptyList())
+    val articles = acces.articles().stateIn(viewModelScope, partage, emptyList())
+
+    val medicaments = acces.medicaments().stateIn(viewModelScope, partage, emptyList())
+    val prises = acces.prises(LocalDate.now().toEpochDay()).stateIn(viewModelScope, partage, emptyList())
+    val journal = acces.journal().stateIn(viewModelScope, partage, emptyList())
+
     // Verrouillage : l'application redemande le mot de passe après 5 minutes passées en arrière-plan
     var ouvert by mutableStateOf(false)
         private set
@@ -63,6 +71,8 @@ class Modele(application: Application) : AndroidViewModel(application) {
     /** « Mot de passe oublié » : sans serveur, la seule issue est de tout effacer. */
     fun toutEffacer() = viewModelScope.launch {
         ServiceTrajets.arreter(getApplication())
+        getApplication<Application>().getSharedPreferences("presse", 0).edit().clear().apply()
+        getApplication<Application>().getSharedPreferences("meteo", 0).edit().clear().apply()
         withContext(Dispatchers.IO) {
             Base.ouvrir(getApplication()).clearAllTables()
             dossierCours(getApplication()).deleteRecursively()
@@ -105,6 +115,23 @@ class Modele(application: Application) : AndroidViewModel(application) {
         withContext(Dispatchers.IO) { File(dossierCours(getApplication()), c.fichier).delete() }
     }
     fun effacerTrajets() = viewModelScope.launch { acces.viderPositions() }
+
+    fun enregistrer(e: Echeance) = viewModelScope.launch { acces.enregistrer(e); rearmer() }
+    fun supprimer(e: Echeance) = viewModelScope.launch { acces.supprimer(e); rearmer() }
+    /** « C'est fait » : une échéance qui revient passe à la période suivante, les autres sont terminées. */
+    fun faite(e: Echeance) = enregistrer(
+        Frequence.valueOf(e.frequence).let { f ->
+            if (f == Frequence.UNE_FOIS) e.copy(terminee = true)
+            else e.copy(jour = echeanceSuivante(LocalDate.ofEpochDay(e.jour), f, e.jourRef, LocalDate.now()).toEpochDay())
+        })
+    fun enregistrer(s: Source) = viewModelScope.launch { acces.enregistrer(s) }
+    fun supprimer(s: Source) = viewModelScope.launch { acces.viderArticles(s.id); acces.supprimer(s) }
+
+    fun enregistrer(m: Medicament) = viewModelScope.launch { acces.enregistrer(m); rearmer() }
+    fun supprimer(m: Medicament) = viewModelScope.launch { acces.viderPrises(m.id); acces.supprimer(m); rearmer() }
+    fun cocher(p: Prise, pris: Boolean) = viewModelScope.launch { if (pris) acces.cocher(p) else acces.decocher(p) }
+    fun enregistrer(e: Entree) = viewModelScope.launch { acces.enregistrer(e) }
+    fun supprimer(e: Entree) = viewModelScope.launch { acces.supprimer(e) }
 
     fun noter(s: Seance, statut: Statut) = viewModelScope.launch { acces.noter(s.id, statut, semaineDe()) }
 

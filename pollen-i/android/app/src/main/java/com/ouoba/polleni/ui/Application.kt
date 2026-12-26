@@ -2,6 +2,7 @@ package com.ouoba.polleni.ui
 
 import android.Manifest
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -22,16 +23,41 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.WindowInsets
 import com.ouoba.polleni.Modele
 
-// ===== Aiguillage : inscription, verrou, puis les quatre onglets =====
+// ===== Aiguillage : inscription, verrou, puis les onglets. La barre « Pollen-i » reste sur tous les écrans. =====
 
-enum class Onglet(val libelle: String, val picto: ImageVector) {
-    PLANNING("Planning", Icons.Filled.CalendarMonth),
-    MATIERES("Matières", Icons.Filled.MenuBook),
-    COURS("Cours", Icons.Filled.PhotoCamera),
-    CRENEAUX("Horaires", Icons.Filled.Schedule),
-    PROFIL("Profil", Icons.Filled.Person),
+enum class Onglet(val libelle: String, val picto: ImageVector, val enBas: Boolean = false, val dansPlus: Boolean = false) {
+    PLANNING("Planning", Icons.Filled.CalendarMonth, enBas = true),
+    MATIERES("Matières", Icons.Filled.MenuBook, enBas = true),
+    COURS("Cours", Icons.Filled.PhotoCamera, enBas = true),
+    ECHEANCES("Échéances", Icons.Filled.Event, enBas = true),
+    PLUS("Plus", Icons.Filled.Apps, enBas = true),
+    ACTUALITES("Actualités", Icons.Filled.Newspaper, dansPlus = true),
+    MEDICAMENTS("Mes Médicaments", Icons.Filled.Medication, dansPlus = true),
+    METEO("Météo", Icons.Filled.WbSunny, dansPlus = true),
+    JOURNAL("Journal Intime", Icons.Filled.AutoStories, dansPlus = true),
+    CRENEAUX("Mes Horaires", Icons.Filled.Schedule),       // dans la barre du haut
+    PROFIL("Mon Profil", Icons.Filled.Person),             // dans la barre du haut
+}
+
+/** Barre horizontale en haut de chaque écran : le nom de l'application, puis les raccourcis. */
+@Composable
+private fun BarreAppli(actions: @Composable RowScope.() -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().background(Marine).statusBarsPadding().height(56.dp).padding(start = 16.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text("Pollen-i", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        actions()
+    }
+}
+
+@Composable
+private fun SousLaBarre(actions: @Composable RowScope.() -> Unit = {}, contenu: @Composable BoxScope.() -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        BarreAppli(actions)
+        Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.statusBars), content = contenu)
+    }
 }
 
 @Composable
@@ -40,9 +66,9 @@ fun Application(modele: Modele) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         val profil = lu?.profil
         when {
-            lu == null -> Unit                                   // lecture de la base en cours
-            profil == null -> EcranInscription(modele)
-            !modele.ouvert -> EcranVerrou(modele, profil)
+            lu == null -> SousLaBarre {}                         // lecture de la base en cours
+            profil == null -> SousLaBarre { EcranInscription(modele) }
+            !modele.ouvert -> SousLaBarre { EcranVerrou(modele, profil) }
             else -> Principal(modele, profil.rappels)
         }
     }
@@ -55,14 +81,47 @@ private fun Principal(modele: Modele, rappels: Boolean) {
     val demande = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(rappels) { if (rappels && Build.VERSION.SDK_INT >= 33) demande.launch(Manifest.permission.POST_NOTIFICATIONS) }
 
-    Scaffold(bottomBar = { BarreOnglets(onglet) { onglet = it } }) { marges ->
-        Box(Modifier.fillMaxSize().padding(marges)) {
-            when (onglet) {
-                Onglet.PLANNING -> EcranPlanning(modele)
-                Onglet.MATIERES -> EcranMatieres(modele)
-                Onglet.COURS -> EcranCours(modele)
-                Onglet.CRENEAUX -> EcranCreneaux(modele)
-                Onglet.PROFIL -> EcranProfil(modele)
+    SousLaBarre({
+        listOf(Onglet.CRENEAUX, Onglet.PROFIL).forEach { o ->
+            IconButton(onClick = { onglet = o }, modifier = Modifier.semantics { selected = o == onglet }) {
+                Icon(o.picto, o.libelle, tint = if (o == onglet) Miel else Color.White)
+            }
+        }
+    }) {
+        // Depuis un écran du menu « Plus », la touche Retour ramène au menu
+        BackHandler(onglet.dansPlus) { onglet = Onglet.PLUS }
+        Scaffold(bottomBar = { BarreOnglets(if (onglet.dansPlus) Onglet.PLUS else onglet) { onglet = it } }) { marges ->
+            Box(Modifier.fillMaxSize().padding(marges)) {
+                when (onglet) {
+                    Onglet.PLANNING -> EcranPlanning(modele)
+                    Onglet.MATIERES -> EcranMatieres(modele)
+                    Onglet.COURS -> EcranCours(modele)
+                    Onglet.ECHEANCES -> EcranEcheances(modele)
+                    Onglet.PLUS -> EcranPlus { onglet = it }
+                    Onglet.ACTUALITES -> EcranActualites(modele)
+                    Onglet.MEDICAMENTS -> EcranMedicaments(modele)
+                    Onglet.METEO -> EcranMeteo()
+                    Onglet.JOURNAL -> EcranJournal(modele)
+                    Onglet.CRENEAUX -> EcranCreneaux(modele)
+                    Onglet.PROFIL -> EcranProfil(modele)
+                }
+            }
+        }
+    }
+}
+
+/** Le menu « Plus » : les autres services de Pollen-i. */
+@Composable
+private fun EcranPlus(ouvrir: (Onglet) -> Unit) {
+    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Plus De Services", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Onglet.entries.filter { it.dansPlus }.forEach { o ->
+            Card(Modifier.fillMaxWidth().clickable { ouvrir(o) }) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(o.picto, null, tint = Feuille)
+                    Spacer(Modifier.width(12.dp))
+                    Text(o.libelle, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
@@ -72,7 +131,7 @@ private fun Principal(modele: Modele, rappels: Boolean) {
 @Composable
 private fun BarreOnglets(actif: Onglet, choisir: (Onglet) -> Unit) {
     Row(Modifier.fillMaxWidth().background(Color.White).navigationBarsPadding().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Onglet.entries.forEach { o ->
+        Onglet.entries.filter { it.enBas }.forEach { o ->
             val choisi = o == actif
             val couleur = if (choisi) Color.White else Marine
             Column(
@@ -82,7 +141,7 @@ private fun BarreOnglets(actif: Onglet, choisir: (Onglet) -> Unit) {
             ) {
                 Icon(o.picto, null, tint = couleur)
                 Column(Modifier.width(IntrinsicSize.Max), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(o.libelle, color = couleur, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 1,
+                    Text(o.libelle, color = couleur, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 1,
                         fontWeight = if (choisi) FontWeight.Bold else FontWeight.Normal)
                     Box(Modifier.fillMaxWidth().height(3.dp).background(if (choisi) Miel else Color.Transparent))
                 }

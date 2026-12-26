@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Seul le dossier des cours est partagé avec l'appareil photo, et seulement le temps de la prise de vue. -->
+<!-- Partagés seulement à la demande : le dossier des cours (appareil photo) et la copie de l'application (« Partager »). -->
 <paths>
     <files-path name="cours" path="cours/" />
+    <cache-path name="partage" path="partage/" />
 </paths>

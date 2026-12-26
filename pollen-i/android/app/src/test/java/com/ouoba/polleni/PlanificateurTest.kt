@@ -82,4 +82,39 @@ class PlanificateurTest {
         assertEquals(0L, limiteConservation(30 * 86_400_000L))
         assertEquals("https://maps.google.com/?q=12.371400,-1.519700", lienCarte(12.3714, -1.5197))
     }
+
+    @Test fun uneEcheanceQuiRevientNeTombeJamaisDansLePasse() {
+        val d = java.time.LocalDate.of(2026, 1, 31)
+        assertEquals(java.time.LocalDate.of(2026, 2, 28), echeanceSuivante(d, Frequence.MENSUELLE, 31, d))
+        assertEquals(java.time.LocalDate.of(2026, 12, 31), echeanceSuivante(d, Frequence.MENSUELLE, 31, java.time.LocalDate.of(2026, 12, 1)))
+    }
+
+    @Test fun alerteAvantLEcheancePuisLeJourMeme() {
+        val jour = java.time.LocalDate.of(2026, 12, 31)
+        val e = Echeance(titre = "Frais", jour = jour.toEpochDay(), joursAvant = 3)
+        assertEquals(jour.minusDays(3).atTime(8, 0), prochainesEcheances(listOf(e), jour.minusDays(10).atTime(0, 0)).single().first)
+        assertEquals(jour.atTime(8, 0), prochainesEcheances(listOf(e), jour.minusDays(3).atTime(8, 0)).single().first)
+        assertTrue(prochainesEcheances(listOf(e.copy(terminee = true)), jour.minusDays(10).atTime(0, 0)).isEmpty())
+    }
+
+    @Test fun lectureDUnFluxRssEtDUnFluxAtom() {
+        val rss = """<?xml version="1.0" encoding="UTF-8"?><rss><channel><item><title>Résultats du bac</title><link>https://exemple.bf/bac</link>
+            <description><![CDATA[<p>Les   résultats sont <b>affichés</b>.</p>]]></description><pubDate>Mon, 28 Dec 2026 08:00:00 +0000</pubDate></item></channel></rss>"""
+        val a = lireFlux(rss.toByteArray()).single()
+        assertEquals("Résultats du bac", a.titre)
+        assertEquals("Les résultats sont affichés .", a.resume)
+        assertTrue(a.publieLe > 0)
+        val atom = """<feed><entry><title>Concours</title><link rel="alternate" href="https://exemple.bf/c"/><summary>Ouvert</summary></entry></feed>"""
+        assertEquals("https://exemple.bf/c", lireFlux(atom.toByteArray()).single().lien)
+    }
+
+    @Test fun leRappelDeMedicamentRespecteLesDatesDuTraitement() {
+        val jour = java.time.LocalDate.of(2026, 12, 28)
+        val m = Medicament(nom = "Traitement", heures = "20:00,08:00", debut = jour.toEpochDay(), fin = jour.toEpochDay())
+        assertEquals(jour.atTime(8, 0), prochainesPrises(listOf(m), jour.minusDays(2).atTime(0, 0)).single().first)
+        assertEquals(jour.atTime(20, 0), prochainesPrises(listOf(m), jour.atTime(8, 0)).single().first)
+        assertTrue(prochainesPrises(listOf(m), jour.atTime(20, 0)).isEmpty())
+        assertEquals("08:00,20:30", heuresPropres("20h30 8:00, 08:00"))
+        assertNull(heuresPropres("25:00"))
+    }
 }

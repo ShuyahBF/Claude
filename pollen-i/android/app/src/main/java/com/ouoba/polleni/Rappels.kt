@@ -11,11 +11,15 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+
+/** Date écrite à la française. */
+fun dateFr(jour: Long): String = LocalDate.ofEpochDay(jour).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
 
 // ===== Les alertes de Liluvine : sonores, visuelles, même application fermée =====
 // Une seule alarme Android à la fois, à l'heure exacte du prochain moment ; en sonnant, elle arme la suivante.
@@ -36,7 +40,12 @@ object Rappels {
         alarmes.cancel(PendingIntent.getBroadcast(contexte, 1, intention, OPTIONS))
         val profil = base.lireProfil() ?: return
         if (!profil.rappels) return
-        val quand = prochainesAlertes(base.lireSeances(), profil.delaiMinutes, profil.alerteFin, apres).firstOrNull()?.quand ?: return
+        // La prochaine alarme est la plus proche des deux : une séance du planning ou une échéance
+        val quand = listOfNotNull(
+            prochainesAlertes(base.lireSeances(), profil.delaiMinutes, profil.alerteFin, apres).firstOrNull()?.quand,
+            prochainesEcheances(base.lireEcheances(), apres).firstOrNull()?.first,
+            prochainesPrises(base.lireMedicaments(), apres).firstOrNull()?.first,
+        ).minOrNull() ?: return
         intention.putExtra("quand", quand.toString())
         val action = PendingIntent.getBroadcast(contexte, 1, intention, OPTIONS)
         // Android 12 : l'autorisation « alarmes exactes » peut être retirée ; on se contente alors d'une alarme approchée
@@ -114,6 +123,14 @@ object Rappels {
         val profil = base.lireProfil() ?: return
         val noms = base.lireMatieres().associate { it.id to it.nom }
         val prenom = profil.nom.substringAfterLast(' ')                 // « BADINI Awa » → « Awa »
+        prochainesPrises(base.lireMedicaments(), quand.minusSeconds(1)).filter { it.first == quand }.forEach { (_, m) ->
+            alerter(contexte, 600_000 + m.id.toInt(), "Liluvine : l'heure de ton médicament",
+                "$prenom, ${m.nom}${if (m.dose.isBlank()) "" else " (${m.dose})"} à ${heure(quand.hour * 60 + quand.minute)}.")
+        }
+        prochainesEcheances(base.lireEcheances(), quand.minusSeconds(1)).filter { it.first == quand }.forEach { (_, e) ->
+            alerter(contexte, 500_000 + e.id.toInt(), "Liluvine : échéance ${delaiEnClair(LocalDate.ofEpochDay(e.jour), quand.toLocalDate())}",
+                "$prenom, ${e.titre} — le ${dateFr(e.jour)}.")
+        }
         prochainesAlertes(base.lireSeances(), profil.delaiMinutes, profil.alerteFin, quand.minusSeconds(1))
             .filter { it.quand == quand }
             .forEach { a ->

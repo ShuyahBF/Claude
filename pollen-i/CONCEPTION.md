@@ -53,6 +53,15 @@ Le calcul du planning se fait sur le téléphone, sans IA ni Internet : résulta
 - **Trajets** : désactivés par défaut ; notification visible tant que c'est actif ; points gardés 30 jours sur le téléphone ; partage seulement à la demande. Le suivi en direct par un parent demandera le serveur et l'accord explicite de l'apprenant et du parent.
 - **Photos des cours** : avancées au lot 1 (matière, chapitre, note). La lecture du texte (OCR) reste au lot 2.
 
+### Ajouts de la version 1.2
+
+- **Barre « Pollen-i »** sur tous les écrans ; **Partager** (fichier d'installation) depuis le profil.
+- **Échéances** : rappels avant et le jour même, répétition, montant facultatif.
+- **Actualités** : flux RSS lus directement par le téléphone, médias modifiables.
+- **Médicaments** : heures de prise, cases à cocher, rappels ; aucun conseil médical.
+- **Météo** : Open-Meteo (gratuit pour un usage non commercial seulement : à revoir avant de vendre des abonnements).
+- **Journal intime** : chiffré sur le téléphone. La conversation avec Liluvine, coach, attend le serveur (lot 2).
+
 ## 3. Niveau de compréhension
 
 | Niveau | Questions | Explications |

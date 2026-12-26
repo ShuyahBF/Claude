@@ -45,6 +45,67 @@ data class Cours(
     val ajouteLe: Long,           // date et heure en millisecondes
 )
 
+/** Une échéance à ne pas manquer. « jour » = numéro du jour (LocalDate.toEpochDay). */
+@Entity
+data class Echeance(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val titre: String,
+    val categorie: String = "",
+    val jour: Long,
+    val minute: Int = 8 * 60,
+    val frequence: String = "UNE_FOIS",
+    val jourRef: Int = 1,
+    val joursAvant: Int = 3,
+    val montant: Long = 0,
+    val note: String = "",
+    val terminee: Boolean = false,
+)
+
+/** Un média suivi (flux RSS ou Atom). */
+@Entity
+data class Source(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val nom: String,
+    val adresse: String,
+    val categorie: String = "",
+    val actif: Boolean = true,
+)
+
+/** Un article lu, gardé pour la lecture hors connexion. */
+@Entity
+data class Article(
+    @PrimaryKey val lien: String,
+    val sourceId: Long,
+    val titre: String,
+    val resume: String,
+    val publieLe: Long,
+)
+
+/** Un traitement : « heures » = liste « 08:00,20:00 » ; « fin » = 0 quand il n'y a pas de date de fin. */
+@Entity
+data class Medicament(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val nom: String,
+    val dose: String = "",
+    val heures: String,
+    val debut: Long,
+    val fin: Long = 0,
+    val note: String = "",
+)
+
+/** Une prise cochée (une ligne par médicament, jour et heure). */
+@Entity(primaryKeys = ["medicamentId", "jour", "heure"])
+data class Prise(val medicamentId: Long, val jour: Long, val heure: String)
+
+/** Une page du journal intime : « contenu » est CHIFFRÉ (voir Coffre). */
+@Entity
+data class Entree(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val quand: Long,
+    val humeur: String = "",
+    val contenu: String,
+)
+
 /** Un point d'un trajet. */
 @Entity
 data class Position(
@@ -133,6 +194,34 @@ interface Acces {
     @Query("DELETE FROM Position WHERE quand < :limite") suspend fun purgerPositions(limite: Long)
     @Query("DELETE FROM Position") suspend fun viderPositions()
 
+    @Query("SELECT * FROM Echeance ORDER BY jour, minute") fun echeances(): Flow<List<Echeance>>
+    @Query("SELECT * FROM Echeance") suspend fun lireEcheances(): List<Echeance>
+    @Upsert suspend fun enregistrer(e: Echeance)
+    @Delete suspend fun supprimer(e: Echeance)
+
+    @Query("SELECT * FROM Source ORDER BY categorie, nom") fun sources(): Flow<List<Source>>
+    @Query("SELECT * FROM Source") suspend fun lireSources(): List<Source>
+    @Upsert suspend fun enregistrer(s: Source)
+    @Delete suspend fun supprimer(s: Source)
+
+    @Query("SELECT * FROM Article ORDER BY publieLe DESC") fun articles(): Flow<List<Article>>
+    @Query("DELETE FROM Article WHERE sourceId = :source") suspend fun viderArticles(source: Long)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun ajouterArticles(a: List<Article>)
+    @Transaction suspend fun remplacerArticles(source: Long, a: List<Article>) { viderArticles(source); ajouterArticles(a) }
+
+    @Query("SELECT * FROM Medicament ORDER BY nom") fun medicaments(): Flow<List<Medicament>>
+    @Query("SELECT * FROM Medicament") suspend fun lireMedicaments(): List<Medicament>
+    @Upsert suspend fun enregistrer(m: Medicament)
+    @Delete suspend fun supprimer(m: Medicament)
+    @Query("SELECT * FROM Prise WHERE jour >= :depuis") fun prises(depuis: Long): Flow<List<Prise>>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun cocher(p: Prise)
+    @Delete suspend fun decocher(p: Prise)
+    @Query("DELETE FROM Prise WHERE medicamentId = :medicament") suspend fun viderPrises(medicament: Long)
+
+    @Query("SELECT * FROM Entree ORDER BY quand DESC") fun journal(): Flow<List<Entree>>
+    @Upsert suspend fun enregistrer(e: Entree)
+    @Delete suspend fun supprimer(e: Entree)
+
     /** Remplace tout le planning d'un seul bloc (transaction : tout ou rien). */
     @Transaction suspend fun remplacerPlanning(s: List<Seance>) { viderSeances(); ajouterSeances(s) }
 
@@ -145,7 +234,7 @@ interface Acces {
 }
 
 /** La base de données du téléphone. */
-@Database(entities = [Profil::class, Matiere::class, Creneau::class, Seance::class, Cours::class, Position::class], version = 2, exportSchema = false)
+@Database(entities = [Profil::class, Matiere::class, Creneau::class, Seance::class, Cours::class, Position::class, Echeance::class, Source::class, Article::class, Medicament::class, Prise::class, Entree::class], version = 3, exportSchema = false)
 abstract class Base : RoomDatabase() {
     abstract fun acces(): Acces
 
@@ -163,9 +252,21 @@ abstract class Base : RoomDatabase() {
             }
         }
 
+        /** Version 3 : échéances, actualités, médicaments et journal. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `Echeance` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `titre` TEXT NOT NULL, `categorie` TEXT NOT NULL, `jour` INTEGER NOT NULL, `minute` INTEGER NOT NULL, `frequence` TEXT NOT NULL, `jourRef` INTEGER NOT NULL, `joursAvant` INTEGER NOT NULL, `montant` INTEGER NOT NULL, `note` TEXT NOT NULL, `terminee` INTEGER NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `Source` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `nom` TEXT NOT NULL, `adresse` TEXT NOT NULL, `categorie` TEXT NOT NULL, `actif` INTEGER NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `Article` (`lien` TEXT NOT NULL, `sourceId` INTEGER NOT NULL, `titre` TEXT NOT NULL, `resume` TEXT NOT NULL, `publieLe` INTEGER NOT NULL, PRIMARY KEY(`lien`))")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `Medicament` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `nom` TEXT NOT NULL, `dose` TEXT NOT NULL, `heures` TEXT NOT NULL, `debut` INTEGER NOT NULL, `fin` INTEGER NOT NULL, `note` TEXT NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `Prise` (`medicamentId` INTEGER NOT NULL, `jour` INTEGER NOT NULL, `heure` TEXT NOT NULL, PRIMARY KEY(`medicamentId`, `jour`, `heure`))")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `Entree` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `quand` INTEGER NOT NULL, `humeur` TEXT NOT NULL, `contenu` TEXT NOT NULL)")
+            }
+        }
+
         /** Une seule connexion ouverte pour toute l'application. */
         fun ouvrir(contexte: Context): Base = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(contexte.applicationContext, Base::class.java, "polleni.db").addMigrations(MIGRATION_1_2).build().also { instance = it }
+            instance ?: Room.databaseBuilder(contexte.applicationContext, Base::class.java, "polleni.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
         }
     }
 }
