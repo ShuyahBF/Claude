@@ -28,6 +28,7 @@ fun EcranProfil(modele: Modele) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Mon Profil", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        BoutonPartager()
         Champ(p.nom, { p = p.copy(nom = it) }, "Nom et prénom", Icons.Filled.Person, "BADINI Awa")
         Champ(p.classe, { p = p.copy(classe = it) }, "Classe ou filière", Icons.Filled.School)
         Champ(p.whatsapp, { p = p.copy(whatsapp = it) }, "Numéro WhatsApp", Icons.Filled.Phone, "70 00 00 00", KeyboardType.Phone)

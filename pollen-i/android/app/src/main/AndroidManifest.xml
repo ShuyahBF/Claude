@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Fiche d'identité de l'application : autorisations, écran principal et récepteur des rappels. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Alertes de Liluvine : notifications, heure exacte, vibration, reprise après redémarrage. Aucun accès à Internet. -->
+    <!-- Alertes de Liluvine : notifications, heure exacte, vibration, reprise après redémarrage. Internet : uniquement pour lire les actualités. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />

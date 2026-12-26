@@ -29,5 +29,6 @@ class MigrationTest {
         assertEquals("BADINI Awa", p.nom)
         assertEquals(80, p.volume)
         assertFalse(p.suiviTrajets)
+        assertTrue(runBlocking { Base.ouvrir(application).acces().lireEcheances() }.isEmpty())
     }
 }

@@ -50,7 +50,7 @@ fun EcranInscription(modele: Modele) {
     var accord by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Pollen-i", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Text("Bienvenue", fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text("Créez votre compte. Il reste sur ce téléphone.")
         Champ(nom, { nom = it }, "Nom et prénom *", Icons.Filled.Person, "BADINI Awa")
         Champ(classe, { classe = it }, "Classe ou filière *", Icons.Filled.School, "Terminale D, Licence 2 Droit…")
