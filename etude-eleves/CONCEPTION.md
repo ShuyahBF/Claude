@@ -1,0 +1,104 @@
+# Plateforme d'aide aux études — dossier de conception (v0.1)
+
+Nom provisoire : **« Mon Répétiteur »**. Public : élèves, étudiants (dont LMD), candidats libres.
+
+## 1. Fonctions
+
+| Domaine | Contenu |
+|---|---|
+| Compte | Nom et prénom (ex. « BADINI Awa »), classe ou filière, numéro WhatsApp, connexion par mot de passe / PIN, biométrie ou Google |
+| Niveau | Simple / Moyen / Avancé, modifiable à tout moment, global ou par matière |
+| Matières | Coefficient facultatif (1 par défaut) ; LMD : Semestre → UE → ECUE avec crédits |
+| Cours et sujets | Photos du cahier, OCR, relecture et correction par l'apprenant, classement par matière et chapitre |
+| Programme de l'année | Saisi ou photographié ; suivi « vu / à revoir / maîtrisé » par chapitre |
+| Planning | Semaine et jour, par heure et période (matin, après-midi, soir), rappels |
+| Liluvine | Questions au niveau choisi, explications, rappels, bilan hebdomadaire (application et WhatsApp) |
+| IA | Complément de cours, schémas, corrections, annotations |
+| Suivi | Notes de révision, progression par matière, points faibles, régularité |
+
+Ajouts proposés :
+
+- **Répétition espacée** : une notion revient à J+1, J+3, J+7, J+21 ; une notion ratée revient plus tôt.
+- **Compte à rebours des examens** et mode « examen blanc » chronométré.
+- **Hors connexion** : planning, cours et fiches lisibles sans Internet.
+- **Espace parent ou tuteur** (facultatif) : assiduité et progression seulement.
+- **Export PDF** du planning et des fiches.
+
+## 2. Planning : l'exemple fourni
+
+| Horaire | Lundi | Mardi | Mercredi | Jeudi | Vendredi | Samedi | Dimanche |
+|---|---|---|---|---|---|---|---|
+| 7h-10h | Mathématiques | Français | Physique-chimie | Philosophie | SVT | Histoire-géographie | |
+| 15h-17h | Mathématiques | Français | Culture générale | Philosophie | Psychotechnique | Histoire-géographie | |
+| 19h-20h | Économie / Droit | | Culture générale | | | | |
+
+Sport : mercredi soir et dimanche soir. Total : 32 h d'étude.
+
+À signaler par l'application sur cet exemple : **mercredi soir**, la culture générale (19h-20h) et le sport se chevauchent peut-être.
+
+### Règle de génération
+
+1. L'apprenant indique ses créneaux libres et ses activités bloquées (sport, cours, repos).
+2. Poids d'une matière = coefficient (ou crédits) × facteur de difficulté (de 1 à 1,5 selon les scores).
+3. Heures d'une matière = heures disponibles × poids / somme des poids, arrondies à l'heure, avec au moins 1 h par matière.
+4. Placement : matières exigeantes aux heures où l'apprenant est le plus efficace ; pas plus d'un bloc de la même matière par jour quand c'est possible.
+5. Les 20 dernières minutes d'un bloc long servent à revoir une notion ancienne.
+6. Le planning reste modifiable à la main ; un créneau manqué est reporté.
+
+Le calcul du planning se fait sur le téléphone, sans IA ni Internet : résultat immédiat, gratuit et vérifiable.
+
+## 3. Niveau de compréhension
+
+| Niveau | Questions | Explications |
+|---|---|---|
+| Simple | QCM, vrai / faux, une étape à la fois | Mots courants, exemples concrets |
+| Moyen | Réponses courtes, petits exercices | Définitions et méthode |
+| Avancé | Problèmes, dissertations, sujets types | Raisonnement complet, rigueur |
+
+L'application peut **proposer** un changement de niveau d'après les scores ; l'apprenant décide.
+
+## 4. Architecture
+
+- **Application** : Android natif (Kotlin, Jetpack Compose), base locale Room, fonctionne d'abord hors connexion.
+- **Serveur** : Python FastAPI sur Render, base MongoDB Atlas.
+- **IA** : appelée par le serveur seulement (aucune clé dans l'application), avec un quota par formule.
+- **OCR** : lecture des photos par une IA de vision côté serveur (l'écriture manuscrite cursive est mal lue par l'OCR embarqué) ; le texte est toujours relu par l'apprenant.
+- **WhatsApp** : Liluvine via SAWALI. L'envoi signé existe déjà dans auRor. La **réception des réponses** des apprenants demande un lot côté SAWALI.
+
+## 5. Données principales
+
+`Apprenant`, `Matiere` (coefficient ou crédits, UE, semestre), `Chapitre` (programme), `Document` (photos, texte OCR), `Annotation` (auteur : IA ou apprenant), `Creneau` (disponibilité), `Seance` (planning, fait / manqué), `Question`, `Reponse` (correction, note), `Abonnement`.
+
+## 6. Sécurité et vie privée
+
+- Public souvent mineur : accord d'un parent ou tuteur à l'inscription, données minimales, suppression du compte possible.
+- La biométrie reste dans le téléphone : l'application ne reçoit que « reconnu / refusé ».
+- Mot de passe et PIN avec pictogramme œil.
+- WhatsApp : numéro vérifié par code, accord explicite, STOP respecté. WhatsApp limite les messages envoyés hors des 24 h suivant un message de l'apprenant : les rappels quotidiens passent donc par les notifications de l'application.
+- Toute correction ou tout complément d'IA est marqué comme tel, peut être contesté, et ne remplace pas le cours du professeur.
+
+## 7. Formules d'abonnement (proposition, prix à fixer)
+
+| | Gratuit | Essentiel | Premium |
+|---|---|---|---|
+| Matières, planning, rappels | ✔ | ✔ | ✔ |
+| Pages OCR par mois | 20 | 200 | 600 |
+| Questions et corrections IA | 10 par semaine | 20 par jour | 60 par jour |
+| Cours complétés et schémas | ✘ | limité | ✔ |
+| Liluvine sur WhatsApp | ✘ | ✔ | ✔ |
+| Espace parent, examen blanc | ✘ | ✘ | ✔ |
+
+Les quotas seront ajustés au coût réel de l'IA mesuré pendant l'essai.
+
+## 8. Lots de réalisation
+
+| Lot | Contenu | Serveur |
+|---|---|---|
+| 1 | Compte local (PIN, biométrie), profil, niveau, matières, disponibilités, planning, rappels | Non |
+| 2 | Compte en ligne et Google, synchronisation, photos de cours, OCR | Oui |
+| 3 | Questions de Liluvine, corrections, scores, répétition espacée | Oui |
+| 4 | WhatsApp (dépend de SAWALI) | Oui |
+| 5 | Compléments IA, schémas, annotations, programme de l'année, LMD complet | Oui |
+| 6 | Abonnements par mobile money, espace parent, publication | Oui |
+
+La structure LMD est prévue dans les données dès le lot 1.
