@@ -111,7 +111,7 @@ private fun SuiviParent(enregistrement: Boolean, nom: String) {
     LaunchedEffect(Unit) { if (actif) { runCatching { Suivi.synchroniser(contexte) }; relu() } }
 
     fun envoyerLien(lien: String) = contexte.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-        .putExtra(Intent.EXTRA_TEXT, "Suis mes trajets avec Pollen-i. Ouvre ce lien et accepte (ne le partage pas) : $lien"), "Envoyer à mon parent"))
+        .putExtra(Intent.EXTRA_TEXT, "Suis mes trajets avec Pollen-i. Ouvre ce lien et accepte (ne le partage pas) :\n\n👤 *${nom.trim()}*\n$lien"), "Envoyer à mon parent"))
 
     /** Exécute une action réseau avec les messages « en cours » puis résultat. */
     fun action(annonce: String, travail: suspend () -> String) = portee.launch {

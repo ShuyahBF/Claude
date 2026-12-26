@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,7 +95,7 @@ fun EcranCours(modele: Modele) {
             items(pages, key = { it.id }) { c ->
                 Column(Modifier.clickable { ouvert = c }) {
                     Vignette(c.fichier, 220, Modifier.fillMaxWidth().aspectRatio(0.75f), ContentScale.Crop)
-                    Text(c.chapitre.ifBlank { "Sans chapitre" }, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text((if (c.texte.isBlank()) "" else "📝 ") + c.chapitre.ifBlank { "Sans chapitre" }, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -124,7 +126,29 @@ private fun FenetrePage(origine: Cours, matieres: List<Matiere>, modele: Modele,
     var decalageX by remember { mutableFloatStateOf(0f) }
     var decalageY by remember { mutableFloatStateOf(0f) }
     var confirmer by remember { mutableStateOf(false) }
-    val nouvelle = origine.copy(chapitre = chapitre.trim(), note = note.trim(), matiereId = matiere)
+    var base by remember { mutableStateOf(origine) }              // dernière version enregistrée
+    var texte by remember { mutableStateOf(origine.texte) }
+    var lecture by remember { mutableStateOf(false) }
+    val contexte = LocalContext.current
+    val portee = rememberCoroutineScope()
+    val pressePapiers = LocalClipboardManager.current
+    val nouvelle = base.copy(chapitre = chapitre.trim(), note = note.trim(), matiereId = matiere, texte = texte.trim())
+
+    // La photo part au serveur ; le texte reçu est enregistré aussitôt (annoncé), puis relu et corrigé par l'apprenant
+    fun lire() = portee.launch {
+        lecture = true
+        Toast.makeText(contexte, "Lecture de la page en cours…", Toast.LENGTH_SHORT).show()
+        val message = runCatching { Ocr.lire(contexte, File(dossierCours(contexte), origine.fichier)) }.fold({ lu ->
+            if (lu.isBlank()) "Aucun texte trouvé sur cette photo." else {
+                texte = lu
+                base = base.copy(texte = lu)
+                modele.enregistrer(base)
+                "✓ Texte lu et enregistré : relisez-le."
+            }
+        }, { if (it is IllegalStateException) it.message ?: "Lecture impossible." else "Impossible : vérifiez la connexion Internet." })
+        Toast.makeText(contexte, message, Toast.LENGTH_LONG).show()
+        lecture = false
+    }
 
     Fenetre("Page De Cours", Icons.Filled.MenuBook, fermer, valider = { modele.enregistrer(nouvelle); fermer() }, modifie = nouvelle != origine) {
         Box(Modifier.fillMaxWidth().height(320.dp).clipToBounds().pointerInput(Unit) {
@@ -141,7 +165,21 @@ private fun FenetrePage(origine: Cours, matieres: List<Matiere>, modele: Modele,
         Liste("Matière", matiere, matieres.map { it.id }, { id -> matieres.firstOrNull { it.id == id }?.nom ?: "Sans matière" }, { matiere = it })
         Champ(chapitre, { chapitre = it }, "Chapitre", Icons.Filled.Bookmark)
         Champ(note, { note = it }, "Ma note", Icons.Filled.Edit)
-        TextButton(onClick = { if (confirmer) { modele.supprimer(origine); fermer() } else confirmer = true }) {
+        Button(enabled = !lecture, onClick = { lire() }) {
+            Icon(Icons.Filled.DocumentScanner, null); Spacer(Modifier.width(6.dp))
+            Text(if (lecture) "Lecture en cours…" else if (texte.isBlank()) "Lire Le Texte (IA)" else "Relire Avec L'IA")
+        }
+        if (lecture) LinearProgressIndicator(Modifier.fillMaxWidth())
+        Text("La photo est envoyée au serveur pour être lue, elle n'y est pas gardée.", fontSize = 12.sp)
+        if (texte.isNotBlank()) {
+            OutlinedTextField(texte, { texte = it }, Modifier.fillMaxWidth().heightIn(max = 260.dp),
+                label = { Text("Texte lu par l'IA : à relire") }, leadingIcon = { Icon(Icons.Filled.Notes, null) })
+            TextButton(onClick = {
+                pressePapiers.setText(AnnotatedString(texte))
+                Toast.makeText(contexte, "Texte copié", Toast.LENGTH_SHORT).show()
+            }) { Icon(Icons.Filled.ContentCopy, null); Text(" Copier le texte") }
+        }
+        TextButton(onClick = { if (confirmer) { modele.supprimer(base); fermer() } else confirmer = true }) {
             Icon(Icons.Filled.Delete, null); Text(if (confirmer) "Toucher encore pour supprimer définitivement" else "Supprimer cette page")
         }
     }

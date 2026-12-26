@@ -27,6 +27,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field
 
 from depot import DepotMongo
+from ocr import monter_ocr
 from presse import monter_presse
 from publicites import monter_publicites
 from whatsapp import envoyer_invitation, normaliser_numero, retour_authentique
@@ -87,6 +88,7 @@ def creer_application(depot=None, transport=None) -> FastAPI:
         return depot
 
     monter_presse(app, base)
+    monter_ocr(app, base, transport)
 
     async def fiche_de(id_: str, jeton: str, roles):
         """Rend la fiche et le rôle (« apprenant » ou « parent ») si le jeton est bon."""

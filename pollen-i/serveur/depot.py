@@ -55,6 +55,19 @@ class DepotMemoire:
         self.fiches.pop(id_, None)
 
     presse = None                                            # dernier passage des actualités
+    compteurs = None
+
+    async def compter(self, nom, maxi, expire):
+        """Rang de la nouvelle utilisation, ou 0 si le maximum est atteint."""
+        if self.compteurs is None:
+            self.compteurs = {}
+        if self.compteurs.get(nom, 0) >= maxi:
+            return 0
+        self.compteurs[nom] = self.compteurs.get(nom, 0) + 1
+        return self.compteurs[nom]
+
+    async def rendre(self, nom):
+        self.compteurs[nom] -= 1
 
     async def lire_presse(self):
         return self.presse
@@ -71,9 +84,11 @@ class DepotMongo:
         bd = AsyncIOMotorClient(adresse, tz_aware=True)[base]
         self.table = bd["suivis"]
         self.presse = bd["presse"]                           # une seule fiche : le dernier passage des actualités
+        self.compteurs = bd["compteurs"]                     # quotas (lecture des pages)
 
     async def preparer(self):
         await self.table.create_index("expire", expireAfterSeconds=0)
+        await self.compteurs.create_index("expire", expireAfterSeconds=0)
 
     async def creer(self, fiche):
         await self.table.insert_one(fiche)
@@ -110,3 +125,16 @@ class DepotMongo:
 
     async def ecrire_presse(self, donnees):
         await self.presse.replace_one({"_id": "dernier"}, donnees, upsert=True)
+
+    async def compter(self, nom, maxi, expire):
+        from pymongo import ReturnDocument
+        from pymongo.errors import DuplicateKeyError
+        try:
+            f = await self.compteurs.find_one_and_update({"_id": nom, "n": {"$lt": maxi}}, {"$inc": {"n": 1}, "$set": {"expire": expire}},
+                                                         upsert=True, return_document=ReturnDocument.AFTER)
+        except DuplicateKeyError:                            # la fiche existe et le maximum est atteint
+            return 0
+        return f["n"]
+
+    async def rendre(self, nom):
+        await self.compteurs.update_one({"_id": nom}, {"$inc": {"n": -1}})

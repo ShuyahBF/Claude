@@ -43,6 +43,7 @@ data class Cours(
     val fichier: String,          // nom du fichier image dans le dossier « cours » de l'application
     val note: String = "",
     val ajouteLe: Long,           // date et heure en millisecondes
+    @ColumnInfo(defaultValue = "") val texte: String = "",       // texte de la page, lu par l'IA puis relu par l'apprenant
 )
 
 /** Une échéance à ne pas manquer. « jour » = numéro du jour (LocalDate.toEpochDay). */
@@ -243,7 +244,7 @@ interface Acces {
 }
 
 /** La base de données du téléphone. */
-@Database(entities = [Profil::class, Matiere::class, Creneau::class, Seance::class, Cours::class, Position::class, Echeance::class, Source::class, Article::class, Medicament::class, Prise::class, Entree::class], version = 4, exportSchema = false)
+@Database(entities = [Profil::class, Matiere::class, Creneau::class, Seance::class, Cours::class, Position::class, Echeance::class, Source::class, Article::class, Medicament::class, Prise::class, Entree::class], version = 5, exportSchema = false)
 abstract class Base : RoomDatabase() {
     abstract fun acces(): Acces
 
@@ -259,6 +260,11 @@ abstract class Base : RoomDatabase() {
                 db.execSQL("CREATE TABLE IF NOT EXISTS `Cours` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `matiereId` INTEGER NOT NULL, `chapitre` TEXT NOT NULL, `fichier` TEXT NOT NULL, `note` TEXT NOT NULL, `ajouteLe` INTEGER NOT NULL)")
                 db.execSQL("CREATE TABLE IF NOT EXISTS `Position` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `quand` INTEGER NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `precisionMetres` INTEGER NOT NULL)")
             }
+        }
+
+        /** Version 5 : texte des pages de cours (lecture par l'IA) ; les pages existantes sont gardées. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE Cours ADD COLUMN texte TEXT NOT NULL DEFAULT ''")
         }
 
         /** Version 4 : actualités comme sur auRor (pays, illustration, nouveauté, résumé par l'IA). */
@@ -285,7 +291,7 @@ abstract class Base : RoomDatabase() {
 
         /** Une seule connexion ouverte pour toute l'application. */
         fun ouvrir(contexte: Context): Base = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(contexte.applicationContext, Base::class.java, "polleni.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
+            instance ?: Room.databaseBuilder(contexte.applicationContext, Base::class.java, "polleni.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
         }
     }
 }
