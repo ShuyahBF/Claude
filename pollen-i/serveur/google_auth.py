@@ -47,9 +47,12 @@ def lire_etat(etat: str, secret: str, maintenant=None):
         return None
 
 
-def url_demarrage(client_id: str, redirect_uri: str, etat: str) -> str:
-    return f"{URL_AUTORISATION}?" + urlencode({"client_id": client_id, "redirect_uri": redirect_uri, "response_type": "code",
-                                              "scope": "openid email profile", "state": etat, "prompt": "select_account", "access_type": "online"})
+def url_demarrage(client_id: str, redirect_uri: str, etat: str, indice: str = "") -> str:
+    """« indice » = e-mail déjà lié : Google le reprend sans redemander le choix du compte."""
+    parametres = {"client_id": client_id, "redirect_uri": redirect_uri, "response_type": "code",
+                  "scope": "openid email profile", "state": etat, "access_type": "online"}
+    parametres.update({"login_hint": indice} if indice else {"prompt": "select_account"})
+    return f"{URL_AUTORISATION}?" + urlencode(parametres)
 
 
 def identite_depuis_jeton(id_token: str, client_id: str, maintenant=None):

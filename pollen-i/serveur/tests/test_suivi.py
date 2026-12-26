@@ -41,7 +41,7 @@ def test_page_parent_et_sante(monkeypatch):
     monkeypatch.delenv("MONGO_URL", raising=False)
     c = TestClient(creer_application())
     assert "Accepter Le Suivi" in c.get("/suivre").text
-    assert c.get("/api/sante").json() == {"ok": True, "base": False}
+    assert c.get("/api/sante").json() == {"ok": True, "base": False, "ip": "testclient"}
     assert c.post("/api/suivis").status_code == 503
 
 

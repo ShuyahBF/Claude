@@ -2,7 +2,6 @@ package com.ouoba.polleni.ui
 
 import android.content.Intent
 import android.provider.Settings
-import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -58,7 +57,7 @@ fun EcranProfil(modele: Modele) {
         if (p != origine) Text("Modifié, non enregistré", fontSize = 12.sp)
         Button(modifier = Modifier.fillMaxWidth(), enabled = p != origine && p.nom.isNotBlank(), onClick = {
             modele.enregistrerProfil(p)
-            Toast.makeText(contexte, "Profil enregistré", Toast.LENGTH_SHORT).show()
+            Avis.montrer(contexte, "Profil enregistré", false)
         }) { Text("Enregistrer") }
         Text("Version ${BuildConfig.VERSION_NAME}", fontSize = 12.sp)
     }

@@ -2,7 +2,6 @@ package com.ouoba.polleni
 
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.fragment.app.FragmentActivity
@@ -29,7 +28,7 @@ class MainActivity : FragmentActivity() {
     /** Retour du navigateur après Google : « polleni://google?code=… » (ou lie=1, erreur=…). */
     private fun retourGoogle(intention: Intent?) {
         val adresse = intention?.data?.takeIf { it.scheme == "polleni" && it.host == "google" } ?: return
-        fun dire(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
+        fun dire(t: String) = Avis.montrer(this, t, true)
         adresse.getQueryParameter("lie")?.let { dire("✓ Compte Google lié.") }
         adresse.getQueryParameter("erreur")?.let {
             dire(mapOf("aucun_compte" to "Aucun compte Pollen-i n'est lié à ce compte Google : connectez-vous avec votre mot de passe, puis liez Google.",

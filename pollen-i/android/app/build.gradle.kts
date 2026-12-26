@@ -1,4 +1,8 @@
 // Configuration de l'application Pollen-i : identifiant, version, signature et bibliothèques.
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -15,9 +19,11 @@ android {
         minSdk = 26
         targetSdk = 35
         // versionCode : +1 à chaque APK livré
-        versionCode = 11
-        versionName = "1.10.0"
+        versionCode = 12
+        versionName = "1.11.0"
         // Adresse du serveur de suivi (pollen-i/serveur, hébergé sur Render)
+        // Date et heure de fabrication de l'APK (heure du Burkina Faso = UTC), affichées avec la version
+        buildConfigField("String", "DEPLOYE_LE", "\"${LocalDateTime.now(ZoneOffset.UTC).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))}\"")
         buildConfigField("String", "API_SUIVI", "\"https://polleni-api.onrender.com\"")
     }
 

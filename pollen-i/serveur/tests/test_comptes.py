@@ -61,6 +61,9 @@ def test_google(monkeypatch):
         return parse_qs(urlparse(re.search(r'href="(polleni://[^"]+)"', page).group(1).replace("&amp;", "&")).query)
 
     depart = c.get("/api/google/demarrer", follow_redirects=False).headers["location"]
+    assert "prompt=select_account" in depart
+    suggere = c.get("/api/google/demarrer", params={"indice": "awa.badini@gmail.com"}, follow_redirects=False).headers["location"]
+    assert "login_hint=awa.badini%40gmail.com" in suggere and "prompt=" not in suggere
     assert revenir(depart) == {"erreur": ["aucun_compte"]}                                # aucun compte créé tout seul
     h = {"X-Jeton": c.post("/api/comptes", json={"identifiant": "awa.badini@gmail.com", "preuve": PREUVE, "accord_parent": True}).json()["jeton"]}
     assert revenir(c.post("/api/google/lier-url", headers=h).json()["url"]) == {"lie": ["1"]}

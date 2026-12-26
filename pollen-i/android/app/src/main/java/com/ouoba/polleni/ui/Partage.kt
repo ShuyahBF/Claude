@@ -1,9 +1,9 @@
 package com.ouoba.polleni.ui
 
+import com.ouoba.polleni.Avis
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
@@ -39,9 +39,9 @@ fun BoutonPartager() {
     val portee = rememberCoroutineScope()
     OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
         portee.launch {
-            Toast.makeText(contexte, "Préparation du partage en cours…", Toast.LENGTH_SHORT).show()
+            Avis.montrer(contexte, "Préparation du partage en cours…", false)
             try { partagerApplication(contexte) }
-            catch (e: Exception) { Toast.makeText(contexte, "Partage impossible sur ce téléphone", Toast.LENGTH_LONG).show() }
+            catch (e: Exception) { Avis.montrer(contexte, "Partage impossible sur ce téléphone", true) }
         }
     }) { Icon(Icons.Filled.Share, null); Spacer(Modifier.width(8.dp)); Text("Partager Pollen-i") }
 }

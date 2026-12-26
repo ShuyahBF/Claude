@@ -1,7 +1,6 @@
 package com.ouoba.polleni.ui
 
 import android.content.ActivityNotFoundException
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -64,10 +63,10 @@ fun EcranCours(modele: Modele) {
     }
     val galerie = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { adresses ->
         if (adresses.isNotEmpty()) portee.launch {
-            Toast.makeText(contexte, "Importation en cours…", Toast.LENGTH_SHORT).show()
+            Avis.montrer(contexte, "Importation en cours…", false)
             val noms = withContext(Dispatchers.IO) { adresses.mapNotNull { importer(contexte, it) } }
             noms.forEach { ajouter(it) }
-            Toast.makeText(contexte, "${noms.size} page(s) ajoutée(s)", Toast.LENGTH_SHORT).show()
+            Avis.montrer(contexte, "${noms.size} page(s) ajoutée(s)", false)
         }
     }
 
@@ -83,7 +82,7 @@ fun EcranCours(modele: Modele) {
             Button(enabled = matiere > 0, onClick = {
                 enCours = nouveauNom()
                 try { photo.launch(adressePhoto(contexte, enCours)) }
-                catch (e: ActivityNotFoundException) { Toast.makeText(contexte, "Aucun appareil photo disponible", Toast.LENGTH_LONG).show() }
+                catch (e: ActivityNotFoundException) { Avis.montrer(contexte, "Aucun appareil photo disponible", true) }
             }) { Icon(Icons.Filled.PhotoCamera, null); Spacer(Modifier.width(6.dp)); Text("Photographier") }
             OutlinedButton(enabled = matiere > 0, onClick = {
                 galerie.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -142,7 +141,7 @@ private fun FenetrePage(origine: Cours, matieres: List<Matiere>, modele: Modele,
     // La photo part au serveur ; le texte reçu est enregistré aussitôt (annoncé), puis relu et corrigé par l'apprenant
     fun lire() = portee.launch {
         lecture = true
-        Toast.makeText(contexte, "Lecture de la page en cours…", Toast.LENGTH_SHORT).show()
+        Avis.montrer(contexte, "Lecture de la page en cours…", false)
         val message = runCatching { Ocr.lire(contexte, File(dossierCours(contexte), origine.fichier)) }.fold({ lu ->
             if (lu.isBlank()) "Aucun texte trouvé sur cette photo." else {
                 texte = lu
@@ -151,7 +150,7 @@ private fun FenetrePage(origine: Cours, matieres: List<Matiere>, modele: Modele,
                 "✓ Texte lu et enregistré : relisez-le."
             }
         }, { if (it is IllegalStateException) it.message ?: "Lecture impossible." else "Impossible : vérifiez la connexion Internet." })
-        Toast.makeText(contexte, message, Toast.LENGTH_LONG).show()
+        Avis.montrer(contexte, message, true)
         lecture = false
     }
 
@@ -172,7 +171,7 @@ private fun FenetrePage(origine: Cours, matieres: List<Matiere>, modele: Modele,
                 label = { Text("Texte lu par l'IA : à relire") }, leadingIcon = { Icon(Icons.Filled.Notes, null) })
             TextButton(onClick = {
                 pressePapiers.setText(AnnotatedString(texte))
-                Toast.makeText(contexte, "Texte copié", Toast.LENGTH_SHORT).show()
+                Avis.montrer(contexte, "Texte copié", false)
             }) { Icon(Icons.Filled.ContentCopy, null); Text(" Copier le texte") }
         }
         Button(enabled = !lecture, onClick = { lire() }) {

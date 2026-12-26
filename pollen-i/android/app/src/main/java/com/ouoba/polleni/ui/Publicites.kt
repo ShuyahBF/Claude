@@ -10,8 +10,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.*
@@ -86,9 +89,11 @@ fun BanniereAccueil() {
         annonces = withContext(Dispatchers.IO) { demander("/api/publicites")?.let { lireAnnonces(String(it)) } ?: emptyList() }
     }
     if (annonces.isEmpty()) return
-    val a = annonces[rang % annonces.size]
+    val a = annonces[rang.mod(annonces.size)]
     LaunchedEffect(a.id) { withContext(Dispatchers.IO) { demander("/api/publicites/${a.id}/impression", geste = true) } }
-    LaunchedEffect(annonces.size) { while (annonces.size > 1) { delay(5_000); rang++ } }
+    // Son activé : on ne coupe pas la vidéo en cours
+    LaunchedEffect(annonces.size, son) { while (annonces.size > 1 && !son) { delay(5_000); rang++ } }
+    val courant = rang.mod(annonces.size)
 
     Column {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 6f).clip(RoundedCornerShape(12.dp)).background(Color(0xFFEFEFEF))
@@ -106,11 +111,23 @@ fun BanniereAccueil() {
                     image?.let { Image(it.asImageBitmap(), "Annonce ${a.annonceur}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                 }
             }
-            if (a.video) IconButton(onClick = { son = !son }, modifier = Modifier.align(Alignment.BottomEnd)) {
-                Icon(if (son) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff, if (son) "Couper le son" else "Activer le son", tint = Color.White)
+            Text("ANNONCE" + if (a.annonceur.isBlank()) "" else " · ${a.annonceur}", fontSize = 10.sp, color = Color.White,
+                modifier = Modifier.align(Alignment.TopStart).padding(8.dp).background(Color(0x8C000000), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+            if (a.video) IconButton(onClick = { son = !son }, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).background(Color(0x8C000000), CircleShape)) {
+                Icon(if (son) Icons.Filled.VolumeUp else Icons.Filled.VolumeOff, if (son) "Couper le son de l'annonce" else "Activer le son de l'annonce", tint = Color.White)
+            }
+            if (annonces.size > 1) {
+                IconButton(onClick = { rang-- }, modifier = Modifier.align(Alignment.CenterStart).background(Color(0x66000000), CircleShape)) {
+                    Icon(Icons.Filled.ChevronLeft, "Annonce précédente", tint = Color.White) }
+                IconButton(onClick = { rang++ }, modifier = Modifier.align(Alignment.CenterEnd).background(Color(0x66000000), CircleShape)) {
+                    Icon(Icons.Filled.ChevronRight, "Annonce suivante", tint = Color.White) }
+                Row(Modifier.align(Alignment.BottomCenter).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    annonces.indices.forEach { i ->
+                        Box(Modifier.size(8.dp).background(if (i == courant) Color.White else Color(0x80FFFFFF), CircleShape).clickable { rang = i })
+                    }
+                }
             }
         }
-        Text("Annonce" + if (a.annonceur.isBlank()) "" else " · ${a.annonceur}", fontSize = 11.sp, color = Color.Gray)
     }
 }
 

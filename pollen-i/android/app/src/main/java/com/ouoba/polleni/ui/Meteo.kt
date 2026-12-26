@@ -1,7 +1,6 @@
 package com.ouoba.polleni.ui
 
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -35,14 +34,14 @@ fun EcranMeteo() {
 
     fun relire() = portee.launch {
         enCours = true
-        Toast.makeText(contexte, "Météo en cours de lecture…", Toast.LENGTH_SHORT).show()
+        Avis.montrer(contexte, "Météo en cours de lecture…", false)
         val resultat = withContext(Dispatchers.IO) { runCatching { chercherMeteo(ville.trim()) } }
         resultat.onSuccess { (nom, json) ->
             ville = nom; reponse = json
             lu = java.time.LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM 'à' HH:mm"))
             memoire.edit().putString("ville", nom).putString("reponse", json).putString("lu", lu).apply()
-            Toast.makeText(contexte, "Météo de $nom mise à jour", Toast.LENGTH_SHORT).show()
-        }.onFailure { Toast.makeText(contexte, "Météo indisponible : vérifiez la ville et la connexion", Toast.LENGTH_LONG).show() }
+            Avis.montrer(contexte, "Météo de $nom mise à jour", false)
+        }.onFailure { Avis.montrer(contexte, "Météo indisponible : vérifiez la ville et la connexion", true) }
         enCours = false
     }
 

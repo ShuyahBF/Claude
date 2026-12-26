@@ -1,6 +1,5 @@
 package com.ouoba.polleni.ui
 
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -79,7 +78,7 @@ private fun FenetreEntree(origine: Entree, modele: Modele, fermer: () -> Unit) {
         if (texte.isNotBlank()) {
             runCatching { Coffre.chiffrer(texte) }
                 .onSuccess { modele.enregistrer(origine.copy(humeur = humeur, contenu = it)); fermer() }
-                .onFailure { Toast.makeText(contexte, "Ce téléphone refuse le chiffrement : page non enregistrée", Toast.LENGTH_LONG).show() }
+                .onFailure { Avis.montrer(contexte, "Ce téléphone refuse le chiffrement : page non enregistrée", true) }
         }
     }) {
         Liste("Mon humeur", humeur, HUMEURS, { it.ifBlank { "Choisir…" } }, { humeur = it })
