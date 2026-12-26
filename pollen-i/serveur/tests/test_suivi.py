@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import json
 import sys
+import time
 from pathlib import Path
 
 import httpx
@@ -64,7 +65,7 @@ def test_invitation_par_liluvine_signee_et_limitee(monkeypatch):
     assert c.post(url, json={**demande, "telephone": "123456789"}, headers=jeton).status_code == 422
     assert c.post(url, json=demande, headers=jeton).status_code == 200
     assert recus[0]["to"] == "+22670000000"
-    assert f"/suivre#{s['id']}.{s['invitation']}." in recus[0]["message"]
+    assert f"/suivre#{s['id']}.{s['invitation']}." in recus[0]["invitation"]["lien"]
     assert c.post(url, json=demande, headers={"X-Jeton": "faux"}).status_code == 404
     assert c.post(url, json=demande, headers=jeton).status_code == 200
     assert c.post(url, json=demande, headers=jeton).status_code == 200   # la 3e : encore permise
@@ -87,3 +88,27 @@ def test_publicites_relayees(monkeypatch):
     assert c.post("/api/publicites/a1/clic").json()["url"] == "https://exemple.bf"
     assert c.post("/api/publicites/inconnue/clic").status_code == 404
     assert "placement=polleni" in appels[0]
+
+
+def test_accord_par_le_bouton_whatsapp(monkeypatch):
+    monkeypatch.setenv("LILUVINE_WA_HMAC", "cle-d-essai")
+    c = TestClient(creer_application(DepotMemoire()))
+    s = c.post("/api/suivis").json()
+    url = f"/api/suivis/{s['id']}"
+    assert c.post(url + "/ouvrir", json={"invitation": s["invitation"]}).status_code == 409     # pas encore accepté
+
+    def retour(choix, cle="cle-d-essai"):
+        brut = json.dumps({"type": "invitation", "id": f"polleni-{s['id']}-1", "de": "+22670001234", "choix": choix})
+        ts = str(int(time.time()))
+        return c.post("/api/webhooks/liluvine-retour", content=brut, headers={
+            "X-Timestamp": ts, "X-Signature": hmac.new(cle.encode(), f"{ts}.{brut}".encode(), hashlib.sha256).hexdigest()})
+
+    jeton = {"X-Jeton": s["jeton"]}
+    assert retour("accepter", cle="autre").status_code == 401
+    assert retour("plus_tard").status_code == 200
+    assert c.get(url, headers=jeton).json() == {"accepte_par": None, "reponse": "plus_tard"}
+    assert retour("accepter").status_code == 200
+    assert c.get(url, headers=jeton).json()["accepte_par"] == "votre parent (WhatsApp …1234)"
+    parent = c.post(url + "/ouvrir", json={"invitation": s["invitation"]}).json()["jeton"]
+    assert c.get(url, headers={"X-Jeton": parent}).json()["points"] == []
+    assert c.post(url + "/ouvrir", json={"invitation": s["invitation"]}).status_code == 409     # une seule fois

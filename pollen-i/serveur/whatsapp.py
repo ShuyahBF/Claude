@@ -22,13 +22,23 @@ def normaliser_numero(brut: str):
     return n if re.fullmatch(r"\+\d{10,15}", n) else (("+" + n) if re.fullmatch(r"\d{10,15}", n) else None)
 
 
+def retour_authentique(brut: bytes, horodatage: str, signature: str) -> bool:
+    """Vrai si le message vient bien de SAWALI (même clé, moins de 5 minutes)."""
+    cle = os.environ.get("LILUVINE_WA_HMAC", "").strip()
+    if not cle or not (horodatage or "").isdigit() or abs(time.time() - int(horodatage)) > 300:
+        return False
+    attendu = hmac.new(cle.encode(), horodatage.encode() + b"." + brut, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(attendu, signature or "")
+
+
 async def envoyer_invitation(identifiant: str, numero: str, nom: str, lien: str, transport=None):
     cle = os.environ.get("LILUVINE_WA_HMAC", "").strip()
     if not cle:
         raise HTTPException(503, "L'envoi par Liluvine n'est pas encore activé. Utilisez « Envoyer le lien moi-même ».")
-    message = (f"{nom} vous propose de suivre ses trajets avec Pollen-i, pour sa sécurité. "
-               f"Ouvrez ce lien pour accepter (ne le partagez pas) : {lien}")
-    corps = json.dumps({"id": identifiant, "to": numero, "source": f"Pollen-i — {nom}"[:60], "message": message}, ensure_ascii=False)
+    # SAWALI envoie son modèle à 2 boutons « Accepter » / « Plus tard » ; le texte sert de résumé
+    corps = json.dumps({"id": identifiant, "to": numero, "source": f"Pollen-i — {nom}"[:60],
+                        "message": f"Invitation de {nom} à suivre ses trajets", "invitation": {"nom": nom, "lien": lien}},
+                       ensure_ascii=False)
     ts = str(int(time.time()))
     entetes = {"Content-Type": "application/json", "X-Emetteur": "polleni", "X-Timestamp": ts,
                "X-Signature": hmac.new(cle.encode(), f"{ts}.{corps}".encode(), hashlib.sha256).hexdigest()}

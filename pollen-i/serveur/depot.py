@@ -27,6 +27,17 @@ class DepotMemoire:
         f.update(champs)
         return True
 
+    async def ouvrir(self, id_, jeton_empreinte):
+        """Vrai une seule fois, pour un suivi accepté qui n'a pas encore de jeton de parent."""
+        f = self.fiches.get(id_)
+        if f is None or not f.get("parent") or f.get("parent_empreinte"):
+            return False
+        f["parent_empreinte"] = jeton_empreinte
+        return True
+
+    async def noter(self, id_, champs):
+        self.fiches[id_].update(champs)
+
     async def compter_invitation(self, id_, maxi):
         """Rang de la nouvelle invitation, ou 0 si le maximum est atteint."""
         f = self.fiches[id_]
@@ -63,6 +74,14 @@ class DepotMongo:
     async def accepter(self, id_, champs):
         r = await self.table.update_one({"_id": id_, "parent": None}, {"$set": champs})
         return r.modified_count == 1
+
+    async def ouvrir(self, id_, jeton_empreinte):
+        r = await self.table.update_one({"_id": id_, "parent": {"$ne": None}, "parent_empreinte": {"$exists": False}},
+                                        {"$set": {"parent_empreinte": jeton_empreinte}})
+        return r.modified_count == 1
+
+    async def noter(self, id_, champs):
+        await self.table.update_one({"_id": id_}, {"$set": champs})
 
     async def compter_invitation(self, id_, maxi):
         from pymongo import ReturnDocument

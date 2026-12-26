@@ -81,6 +81,14 @@ Le calcul du planning se fait sur le téléphone, sans IA ni Internet : résulta
 - **À activer** : dans SAWALI, créer l'émetteur `polleni` et saisir sa clé sur Render (service polleni-api) ; dans la
   régie, créer les bannières à l'emplacement « Pollen-i ».
 
+## Version 1.5 — le parent répond par deux boutons WhatsApp
+
+- SAWALI (lot 627) envoie le modèle Meta « invitation_suivi » : « Accepter » / « Plus tard ».
+- « Accepter » (depuis le numéro invité seulement) : SAWALI prévient Pollen-i (retour signé), le suivi commence ; le lien du
+  message sert ensuite à voir les trajets (un seul navigateur). « Plus tard » : rien n'est activé, l'apprenant le voit.
+- **À activer** : créer le modèle dans SAWALI (Paramètres → Transmission WA Universelle), attendre l'approbation de Meta, et
+  saisir l'URL de retour de l'émetteur `polleni` : `https://polleni-api.onrender.com/api/webhooks/liluvine-retour`.
+
 ## 3. Niveau de compréhension
 
 | Niveau | Questions | Explications |
