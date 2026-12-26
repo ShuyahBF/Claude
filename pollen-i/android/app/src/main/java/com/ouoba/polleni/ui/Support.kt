@@ -2,6 +2,7 @@ package com.ouoba.polleni.ui
 
 import android.content.Context
 import android.media.RingtoneManager
+import androidx.compose.animation.animateColor
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -72,7 +73,9 @@ class EtatSupport(val ouvertSurLeProfil: Boolean) {
 
     suspend fun lire(c: Context, nom: String) {
         val deploye = ouvert && !reduit
-        val id = SupportSawali.identifiant(c, ouvertSurLeProfil)
+        val id = SupportSawali.identifiant(c)
+        // Page verrouillée : seulement ce qui est arrivé après la dernière lecture faite avec le profil ouvert
+        if (!ouvertSurLeProfil && dernier.isEmpty()) dernier = SupportSawali.masque(c)
         try {
             val fil = withContext(Dispatchers.IO) { SupportSawali.fil(id, nom, dernier, deploye) }
             if (deploye) {
@@ -87,6 +90,7 @@ class EtatSupport(val ouvertSurLeProfil: Boolean) {
                 if (fil.nonLus > nonLus) sonner(c)
                 nonLus = fil.nonLus
             }
+            if (ouvertSurLeProfil && fil.messages.isNotEmpty()) SupportSawali.masquer(c, fil.messages.last().le)
             erreur = ""
         } catch (e: Exception) {
             if (deploye) erreur = (e as? IllegalStateException)?.message ?: "Support SAWALI injoignable : réessayez dans un instant."
@@ -119,6 +123,15 @@ fun rememberSupport(ouvertSurLeProfil: Boolean, nomProfil: String): EtatSupport 
     return etat
 }
 
+/** Cadre de la fenêtre : marine au repos ; à l'arrivée d'un message, un mince filet rouge clignote (le fond reste blanc). */
+@Composable
+private fun filet(clignote: Boolean): BorderStroke {
+    if (!clignote) return BorderStroke(1.dp, Marine)
+    val rouge by rememberInfiniteTransition(label = "filet").animateColor(Color(0xFFDC2626), Color(0x22DC2626),
+        infiniteRepeatable(tween(500), RepeatMode.Reverse), label = "rouge")
+    return BorderStroke(2.dp, rouge)
+}
+
 @Composable
 private fun clignotement(actif: Boolean): Modifier {
     if (!actif) return Modifier
@@ -146,9 +159,8 @@ fun BoxScope.FenetreSupport(nomProfil: String, numeroProfil: String) {
     if (support.reduit) {
         Surface(
             onClick = { support.reduit = false }, shape = RoundedCornerShape(50), shadowElevation = 8.dp, color = Color.White,
-            border = BorderStroke(1.dp, Marine),
-            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 8.dp, bottom = 76.dp)
-                .then(clignotement(support.nonLus > 0)),
+            border = filet(support.nonLus > 0),
+            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 8.dp, bottom = 76.dp),
         ) {
             Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.HeadsetMic, null, tint = Marine)
@@ -182,7 +194,7 @@ fun BoxScope.FenetreSupport(nomProfil: String, numeroProfil: String) {
         portee.launch {
             try {
                 SupportSawali.retenir(contexte, nom, numero)
-                val id = SupportSawali.identifiant(contexte, support.ouvertSurLeProfil)
+                val id = SupportSawali.identifiant(contexte)
                 withContext(Dispatchers.IO) { SupportSawali.envoyer(id, nom, complet, support.ouvertSurLeProfil, t) }
                 texte = ""
                 support.lire(contexte, nom)
@@ -194,9 +206,9 @@ fun BoxScope.FenetreSupport(nomProfil: String, numeroProfil: String) {
     }
 
     Surface(
-        shape = RoundedCornerShape(16.dp), shadowElevation = 12.dp, color = Color.White, border = BorderStroke(1.dp, Marine),
+        shape = RoundedCornerShape(16.dp), shadowElevation = 12.dp, color = Color.White, border = filet(support.nouveau),
         modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().imePadding().padding(8.dp)
-            .widthIn(max = 288.dp).heightIn(max = 460.dp).fillMaxHeight(0.7f).then(clignotement(support.nouveau))
+            .widthIn(max = 288.dp).heightIn(max = 460.dp).fillMaxHeight(0.7f)
             .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false); support.nouveau = false } },
     ) {
         Column {

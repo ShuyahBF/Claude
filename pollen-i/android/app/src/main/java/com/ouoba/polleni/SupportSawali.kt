@@ -3,6 +3,7 @@ package com.ouoba.polleni
 import android.content.Context
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.Instant
 import java.util.UUID
 import org.json.JSONObject
 
@@ -43,13 +44,22 @@ object SupportSawali {
     private fun memoire(c: Context) = c.getSharedPreferences("support", Context.MODE_PRIVATE)
 
     /**
-     * Identifiant aléatoire de la discussion. Deux discussions distinctes, comme sur auRor :
-     * celle de la page d'ouverture, et celle du profil ouvert (invisible tant que l'application est verrouillée).
+     * Identifiant aléatoire de LA discussion de ce téléphone : un seul fil côté support, avant comme après l'ouverture.
+     * Version 1.12.0 (deux fils) : celui du profil est conservé, et son passé reste caché sur la page verrouillée.
      */
-    fun identifiant(c: Context, ouvert: Boolean): String {
-        val cle = if (ouvert) "id_compte" else "id_visiteur"
-        return memoire(c).getString(cle, null) ?: UUID.randomUUID().toString().replace("-", "").also { memoire(c).edit().putString(cle, it).apply() }
+    @Synchronized
+    fun identifiant(c: Context): String {
+        memoire(c).getString("id", null)?.let { return it }
+        val duProfil = memoire(c).getString("id_compte", null)
+        val id = duProfil ?: memoire(c).getString("id_visiteur", null) ?: UUID.randomUUID().toString().replace("-", "")
+        memoire(c).edit().putString("id", id).apply()
+        if (duProfil != null) masquer(c, Instant.now().toString())
+        return id
     }
+
+    // Ce qui a été lu avec le profil ouvert ne s'affiche plus sur la page verrouillée (date du dernier de ces messages)
+    fun masque(c: Context) = memoire(c).getString("masque", "")!!
+    fun masquer(c: Context, jusquAu: String) = memoire(c).edit().putString("masque", jusquAu).apply()
 
     // Nom et numéro saisis, retenus pour la prochaine fois
     fun nom(c: Context) = memoire(c).getString("nom", "")!!
