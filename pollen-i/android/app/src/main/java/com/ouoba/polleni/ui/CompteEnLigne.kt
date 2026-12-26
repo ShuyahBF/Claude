@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -11,7 +13,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,6 +43,8 @@ fun EcranCompte() {
     var identifiant by remember { mutableStateOf("") }
     var motDePasse by remember { mutableStateOf("") }
     var accord by remember { mutableStateOf(false) }
+    var nouveau by remember { mutableStateOf(false) }              // onglet « Nouveau Compte »
+    var confirmationPasse by remember { mutableStateOf("") }
     var google by remember { mutableStateOf("") }                  // e-mail Google lié
     var googleDisponible by remember { mutableStateOf(false) }
     var confirmation by remember { mutableStateOf("") }            // « delier » ou « supprimer » : mot de passe redemandé
@@ -66,21 +75,38 @@ fun EcranCompte() {
             if (occupe) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (!CompteEnLigne.connecte(contexte)) {
                 Text("Gardez vos cours, votre planning et votre journal en ligne, chiffrés, et retrouvez-les sur un autre téléphone.")
-                Champ(identifiant, { identifiant = it }, "E-mail ou numéro de téléphone", Icons.Filled.Person, "awa.badini@gmail.com")
-                ChampMotDePasse(motDePasse, { motDePasse = it }, "Mot de passe (8 caractères au moins)")
-                Text("Ce mot de passe chiffre vos données : s'il est perdu, personne ne peut les relire.", fontSize = 12.sp)
-                Button(modifier = Modifier.fillMaxWidth(), enabled = !occupe, onClick = {
-                    faire("Connexion en cours…") { CompteEnLigne.entrer(contexte, identifiant, motDePasse, false, false); CompteEnLigne.synchroniser(contexte) }
-                }) { Icon(Icons.Filled.Login, null); Text(" Me Connecter") }
-                Coche("Mon parent ou tuteur est d'accord pour ce compte", accord) { accord = it }
-                OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !occupe && accord, onClick = {
-                    faire("Création du compte en cours…") { CompteEnLigne.entrer(contexte, identifiant, motDePasse, true, accord); CompteEnLigne.synchroniser(contexte) }
-                }) { Icon(Icons.Filled.PersonAdd, null); Text(" Créer Mon Compte") }
-                if (googleDisponible) OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !occupe,
-                    onClick = { ouvrirNavigateur(contexte, CompteEnLigne.adresseGoogle()) }) { Icon(Icons.Filled.AccountCircle, null); Text(" Se Connecter Avec Google") }
+                OngletsCompte(nouveau) { nouveau = it }
+                Champ(identifiant, { identifiant = it }, "Identifiant Pollen-i : téléphone ou e-mail", Icons.Filled.Badge, "70 00 00 00")
+                Text("Il sert seulement à vous reconnaître. Aucun message n'est envoyé et ce n'est pas une connexion à Gmail.", fontSize = 12.sp)
+                ChampMotDePasse(motDePasse, { motDePasse = it }, "Mot de passe Pollen-i (8 caractères au moins)")
+                if (nouveau) {
+                    ChampMotDePasse(confirmationPasse, { confirmationPasse = it }, "Confirmer le mot de passe")
+                    Text("Choisissez un mot de passe propre à Pollen-i, pas celui de Gmail. S'il est perdu, personne ne peut relire vos données.", fontSize = 12.sp)
+                    Coche("Mon parent ou tuteur est d'accord pour ce compte", accord) { accord = it }
+                    Button(modifier = Modifier.fillMaxWidth(), enabled = !occupe && accord, onClick = {
+                        if (motDePasse != confirmationPasse) message("Les deux mots de passe sont différents.")
+                        else faire("Création du compte en cours…") { CompteEnLigne.entrer(contexte, identifiant, motDePasse, true, accord); CompteEnLigne.synchroniser(contexte) }
+                    }) { Icon(Icons.Filled.PersonAdd, null); Text(" Créer Mon Compte") }
+                } else {
+                    Button(modifier = Modifier.fillMaxWidth(), enabled = !occupe, onClick = {
+                        faire("Connexion en cours…") { CompteEnLigne.entrer(contexte, identifiant, motDePasse, false, false); CompteEnLigne.synchroniser(contexte) }
+                    }) { Icon(Icons.Filled.Login, null); Text(" Me Connecter") }
+                    if (googleDisponible) {
+                        HorizontalDivider()
+                        OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !occupe,
+                            onClick = { ouvrirNavigateur(contexte, CompteEnLigne.adresseGoogle()) }) { Icon(Icons.Filled.AccountCircle, null); Text(" Se Connecter Avec Google") }
+                        Text("Google fonctionne après l'avoir lié une fois à votre compte Pollen-i.", fontSize = 12.sp)
+                    }
+                }
                 return@Column
             }
-            Text("👤 ${CompteEnLigne.identifiant(contexte)}", fontWeight = FontWeight.Bold)
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("👤 Connecté : ${CompteEnLigne.identifiant(contexte)}", fontWeight = FontWeight.Bold)
+                    OutlinedButton(onClick = { CompteEnLigne.deconnecter(contexte); tour++; message("Déconnecté. Vos données restent sur ce téléphone.") }) {
+                        Icon(Icons.Filled.Logout, null); Text(" Me Déconnecter") }
+                }
+            }
             if (!CompteEnLigne.cleConnue(contexte)) {
                 // Connexion par Google sur un nouveau téléphone : le mot de passe est nécessaire pour déchiffrer
                 ChampMotDePasse(motDePasse, { motDePasse = it }, "Mot de passe du compte, pour lire vos données")
@@ -109,8 +135,6 @@ fun EcranCompte() {
                     runCatching { ouvrirNavigateur(contexte, CompteEnLigne.adresseLiaisonGoogle(contexte)) }.onFailure { message("Impossible d'ouvrir Google.") }
                 }
             }) { Icon(Icons.Filled.Link, null); Text(" Lier Mon Compte Google") }
-            OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { CompteEnLigne.deconnecter(contexte); tour++; message("Déconnecté. Vos données restent sur ce téléphone.") }) {
-                Icon(Icons.Filled.Logout, null); Text(" Me Déconnecter") }
             TextButton(onClick = { confirmation = "supprimer" }) { Icon(Icons.Filled.DeleteForever, null); Text(" Supprimer Mon Compte En Ligne") }
             if (confirmation.isNotEmpty()) {
                 ChampMotDePasse(motDePasse, { motDePasse = it }, "Mot de passe, pour confirmer")
@@ -123,6 +147,23 @@ fun EcranCompte() {
                         }
                     }) { Icon(Icons.Filled.Check, null); Text(" Confirmer") }
                     OutlinedButton(onClick = { confirmation = ""; motDePasse = "" }) { Icon(Icons.Filled.Close, null); Text(" Annuler") }
+                }
+            }
+        }
+    }
+}
+
+/** Deux onglets : l'actif est en blanc gras sur bleu marine, avec un petit trait sous son texte. */
+@Composable
+private fun OngletsCompte(nouveau: Boolean, choisir: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(false to "J'ai Un Compte", true to "Nouveau Compte").forEach { (valeur, libelle) ->
+            val actif = valeur == nouveau
+            Column(Modifier.weight(1f).background(if (actif) Marine else Color.Transparent, MaterialTheme.shapes.medium)
+                .clickable(role = Role.Tab) { choisir(valeur) }.semantics { selected = actif }.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.width(IntrinsicSize.Max), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(libelle, color = if (actif) Color.White else Marine, fontWeight = if (actif) FontWeight.Bold else FontWeight.Normal)
+                    Box(Modifier.fillMaxWidth().height(3.dp).background(if (actif) Miel else Color.Transparent))
                 }
             }
         }

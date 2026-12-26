@@ -1,5 +1,7 @@
 package com.ouoba.polleni.ui
 
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -93,6 +95,17 @@ fun EcranVerrou(modele: Modele, profil: Profil) {
         if (biometrie) OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { demanderBiometrie(activite!!) { modele.ouvrir() } }) {
             Icon(Icons.Filled.Fingerprint, null); Spacer(Modifier.width(8.dp)); Text("Empreinte ou visage")
         }
+        // Google ouvre l'application seulement s'il a été lié au compte en ligne de ce téléphone
+        var google by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { google = CompteEnLigne.googleDisponible(contexte) }
+        if (google) OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
+            if (CompteEnLigne.identifiant(contexte).isEmpty())
+                Toast.makeText(contexte, "Ouvrez avec votre mot de passe, puis créez votre compte en ligne et liez Google (Plus → Mon Compte En Ligne).", Toast.LENGTH_LONG).show()
+            else {
+                CompteEnLigne.demanderDeverrouillage(contexte)
+                runCatching { contexte.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(CompteEnLigne.adresseGoogle()))) }
+            }
+        }) { Icon(Icons.Filled.AccountCircle, null); Spacer(Modifier.width(8.dp)); Text("Ouvrir Avec Google") }
         TextButton(onClick = { oubli = true }) { Text("Mot de passe oublié ?") }
     }
     if (oubli) AlertDialog(

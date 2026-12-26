@@ -9,9 +9,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -91,11 +90,17 @@ fun EcranCours(modele: Modele) {
             }) { Icon(Icons.Filled.Image, null); Spacer(Modifier.width(6.dp)); Text("Importer") }
         }
         Text("${pages.size} page(s)", fontSize = 12.sp)
-        LazyVerticalGrid(GridCells.Adaptive(110.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(pages, key = { it.id }) { c ->
-                Column(Modifier.clickable { ouvert = c }) {
-                    Vignette(c.fichier, 220, Modifier.fillMaxWidth().aspectRatio(0.75f), ContentScale.Crop)
-                    Text((if (c.texte.isBlank()) "" else "📝 ") + c.chapitre.ifBlank { "Sans chapitre" }, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Card(Modifier.fillMaxWidth().clickable { ouvert = c }) {
+                    Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Vignette(c.fichier, 220, Modifier.width(110.dp).aspectRatio(0.75f), ContentScale.Crop)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(c.chapitre.ifBlank { "Sans chapitre" }, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(c.texte.ifBlank { "Texte pas encore lu : touchez la page puis « Lire Le Texte (IA) »." },
+                                fontSize = 12.sp, maxLines = 8, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                 }
             }
         }
@@ -151,7 +156,7 @@ private fun FenetrePage(origine: Cours, matieres: List<Matiere>, modele: Modele,
     }
 
     Fenetre("Page De Cours", Icons.Filled.MenuBook, fermer, valider = { modele.enregistrer(nouvelle); fermer() }, modifie = nouvelle != origine) {
-        Box(Modifier.fillMaxWidth().height(320.dp).clipToBounds().pointerInput(Unit) {
+        Box(Modifier.fillMaxWidth().height(if (texte.isBlank()) 320.dp else 220.dp).clipToBounds().pointerInput(Unit) {
             detectTransformGestures { _, deplacement, facteur, _ ->
                 zoom = (zoom * facteur).coerceIn(1f, 5f)
                 decalageX = if (zoom == 1f) 0f else decalageX + deplacement.x
@@ -162,15 +167,6 @@ private fun FenetrePage(origine: Cours, matieres: List<Matiere>, modele: Modele,
                 scaleX = zoom; scaleY = zoom; translationX = decalageX; translationY = decalageY
             }, ContentScale.Fit)
         }
-        Liste("Matière", matiere, matieres.map { it.id }, { id -> matieres.firstOrNull { it.id == id }?.nom ?: "Sans matière" }, { matiere = it })
-        Champ(chapitre, { chapitre = it }, "Chapitre", Icons.Filled.Bookmark)
-        Champ(note, { note = it }, "Ma note", Icons.Filled.Edit)
-        Button(enabled = !lecture, onClick = { lire() }) {
-            Icon(Icons.Filled.DocumentScanner, null); Spacer(Modifier.width(6.dp))
-            Text(if (lecture) "Lecture en cours…" else if (texte.isBlank()) "Lire Le Texte (IA)" else "Relire Avec L'IA")
-        }
-        if (lecture) LinearProgressIndicator(Modifier.fillMaxWidth())
-        Text("La photo est envoyée au serveur pour être lue, elle n'y est pas gardée.", fontSize = 12.sp)
         if (texte.isNotBlank()) {
             OutlinedTextField(texte, { texte = it }, Modifier.fillMaxWidth().heightIn(max = 260.dp),
                 label = { Text("Texte lu par l'IA : à relire") }, leadingIcon = { Icon(Icons.Filled.Notes, null) })
@@ -179,6 +175,15 @@ private fun FenetrePage(origine: Cours, matieres: List<Matiere>, modele: Modele,
                 Toast.makeText(contexte, "Texte copié", Toast.LENGTH_SHORT).show()
             }) { Icon(Icons.Filled.ContentCopy, null); Text(" Copier le texte") }
         }
+        Button(enabled = !lecture, onClick = { lire() }) {
+            Icon(Icons.Filled.DocumentScanner, null); Spacer(Modifier.width(6.dp))
+            Text(if (lecture) "Lecture en cours…" else if (texte.isBlank()) "Lire Le Texte (IA)" else "Relire Avec L'IA")
+        }
+        if (lecture) LinearProgressIndicator(Modifier.fillMaxWidth())
+        Text("La photo est envoyée au serveur pour être lue, elle n'y est pas gardée.", fontSize = 12.sp)
+        Liste("Matière", matiere, matieres.map { it.id }, { id -> matieres.firstOrNull { it.id == id }?.nom ?: "Sans matière" }, { matiere = it })
+        Champ(chapitre, { chapitre = it }, "Chapitre", Icons.Filled.Bookmark)
+        Champ(note, { note = it }, "Ma note", Icons.Filled.Edit)
         TextButton(onClick = { if (confirmer) { modele.supprimer(base); fermer() } else confirmer = true }) {
             Icon(Icons.Filled.Delete, null); Text(if (confirmer) "Toucher encore pour supprimer définitivement" else "Supprimer cette page")
         }

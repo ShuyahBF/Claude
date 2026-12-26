@@ -206,9 +206,20 @@ object CompteEnLigne {
         memoire(c).edit().putString("cle", Coffre.chiffrer(Base64.encodeToString(Chiffre.cle(id, motDePasse), Base64.NO_WRAP))).apply()
     }
 
-    /** Code à usage unique reçu au retour de Google. La clé des données, elle, vient toujours du mot de passe. */
-    suspend fun entrerParGoogle(c: Context, code: String) = withContext(Dispatchers.IO) {
-        ouvrirSession(c, exiger(appeler(c, "POST", "/api/google/echange", JSONObject().put("code", code))))
+    /** « Ouvrir Avec Google » demandé depuis la page d'ouverture (retenu 5 minutes : le navigateur passe devant). */
+    fun demanderDeverrouillage(c: Context) = memoire(c).edit().putLong("deverrouiller", System.currentTimeMillis()).apply()
+
+    /**
+     * Code à usage unique reçu au retour de Google. La clé des données, elle, vient toujours du mot de passe.
+     * Rend vrai s'il faut ouvrir l'application : seulement avec le compte déjà présent sur ce téléphone.
+     */
+    suspend fun entrerParGoogle(c: Context, code: String): Boolean = withContext(Dispatchers.IO) {
+        val ouvrir = System.currentTimeMillis() - memoire(c).getLong("deverrouiller", 0) < 5 * 60_000
+        memoire(c).edit().remove("deverrouiller").apply()
+        val r = exiger(appeler(c, "POST", "/api/google/echange", JSONObject().put("code", code)))
+        check(!ouvrir || r.getString("identifiant") == identifiant(c)) { "Ce compte Google n'est pas celui de ce téléphone." }
+        ouvrirSession(c, r)
+        ouvrir
     }
 
     suspend fun moi(c: Context): JSONObject = withContext(Dispatchers.IO) { exiger(appeler(c, "GET", "/api/comptes/moi")) }

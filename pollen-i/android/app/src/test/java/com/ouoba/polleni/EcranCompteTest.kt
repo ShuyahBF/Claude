@@ -3,6 +3,7 @@ package com.ouoba.polleni
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.ouoba.polleni.ui.EcranCompte
 import com.ouoba.polleni.ui.ThemePollen
 import org.junit.Rule
@@ -20,6 +21,7 @@ class EcranCompteTest {
     @Test fun lEcranSAffiche() {
         regle.setContent { ThemePollen { EcranCompte() } }
         regle.onNodeWithText("Me Connecter", substring = true).assertExists()
+        regle.onNodeWithText("Nouveau Compte").performClick()
         regle.onNodeWithText("Créer Mon Compte", substring = true).assertIsNotEnabled()
     }
 }

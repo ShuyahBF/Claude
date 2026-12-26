@@ -39,7 +39,7 @@ class MainActivity : FragmentActivity() {
             lifecycleScope.launch {
                 dire("Connexion Google en cours…")
                 runCatching { CompteEnLigne.entrerParGoogle(applicationContext, code) }
-                    .onSuccess { dire("✓ Connecté avec Google."); if (CompteEnLigne.cleConnue(applicationContext)) runCatching { CompteEnLigne.synchroniser(applicationContext) } }
+                    .onSuccess { ouvrirApplication -> if (ouvrirApplication) modele.ouvrir(); dire("✓ Connecté avec Google."); if (CompteEnLigne.cleConnue(applicationContext)) runCatching { CompteEnLigne.synchroniser(applicationContext) } }
                     .onFailure { dire(if (it is IllegalStateException) it.message ?: "Connexion impossible." else "Impossible : vérifiez la connexion Internet.") }
             }
         }

@@ -45,6 +45,7 @@ class Modele(application: Application) : AndroidViewModel(application) {
         private set
     private var quitteeA = 0L
     fun ouvrir() { ouvert = true }
+    fun verrouiller() { ouvert = false }
     fun enArrierePlan() { quitteeA = SystemClock.elapsedRealtime() }
     fun auRetour() { if (quitteeA > 0 && SystemClock.elapsedRealtime() - quitteeA > 5 * 60_000) ouvert = false }
 
