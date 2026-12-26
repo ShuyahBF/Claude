@@ -58,6 +58,9 @@ class EcransTest {
         regle.onNodeWithText("Cours").performClick()
         attendre("Photographier")
 
+        regle.onNodeWithText("Eval").performClick()
+        attendre("Générer Des Questions")
+        regle.onNodeWithText("Plus").performClick()
         regle.onNodeWithText("Échéances").performClick()
         attendre("Nouvelle Échéance")
         regle.onNodeWithText("Plus").performClick()
