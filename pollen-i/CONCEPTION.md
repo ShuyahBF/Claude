@@ -1,6 +1,6 @@
-# Plateforme d'aide aux études — dossier de conception (v0.1)
+# Pollen-i — plateforme d’aide aux études : dossier de conception (v0.2)
 
-Nom provisoire : **« Mon Répétiteur »**. Public : élèves, étudiants (dont LMD), candidats libres.
+Nom : **Pollen-i**. Public : élèves, étudiants (dont LMD), candidats libres.
 
 ## 1. Fonctions
 
@@ -59,7 +59,8 @@ L'application peut **proposer** un changement de niveau d'après les scores ; l'
 
 ## 4. Architecture
 
-- **Application** : Android natif (Kotlin, Jetpack Compose), base locale Room, fonctionne d'abord hors connexion.
+- **Un seul code pour le web et Android** (comme auRor) : le site en React est l'application ; l'application Android l'embarque et l'affiche, et ajoute l'empreinte et les rappels. Elle fonctionne sans Internet. Sur le web, les rappels viendront avec le serveur.
+- **Données** : sur l'appareil au lot 1 ; synchronisées entre le web et le téléphone à partir du lot 2 (compte en ligne).
 - **Serveur** : Python FastAPI sur Render, base MongoDB Atlas.
 - **IA** : appelée par le serveur seulement (aucune clé dans l'application), avec un quota par formule.
 - **OCR** : lecture des photos par une IA de vision côté serveur (l'écriture manuscrite cursive est mal lue par l'OCR embarqué) ; le texte est toujours relu par l'apprenant.
@@ -77,7 +78,7 @@ L'application peut **proposer** un changement de niveau d'après les scores ; l'
 - WhatsApp : numéro vérifié par code, accord explicite, STOP respecté. WhatsApp limite les messages envoyés hors des 24 h suivant un message de l'apprenant : les rappels quotidiens passent donc par les notifications de l'application.
 - Toute correction ou tout complément d'IA est marqué comme tel, peut être contesté, et ne remplace pas le cours du professeur.
 
-## 7. Formules d'abonnement (proposition, prix à fixer)
+## 7. Formules d'abonnement (retenues ; prix réglables)
 
 | | Gratuit | Essentiel | Premium |
 |---|---|---|---|
@@ -88,17 +89,17 @@ L'application peut **proposer** un changement de niveau d'après les scores ; l'
 | Liluvine sur WhatsApp | ✘ | ✔ | ✔ |
 | Espace parent, examen blanc | ✘ | ✘ | ✔ |
 
-Les quotas seront ajustés au coût réel de l'IA mesuré pendant l'essai.
+Les **prix et les quotas sont réglables par l'administrateur**, dans l'écran d'administration du serveur Pollen-i, sans nouvelle version de l'application et **sans dépendre de SAWALI** (qui ne sert qu'à WhatsApp). Les chiffres ci-dessus sont les valeurs de départ. L'essai vise les trois publics : lycéens, candidats aux concours, étudiants LMD.
 
 ## 8. Lots de réalisation
 
 | Lot | Contenu | Serveur |
 |---|---|---|
-| 1 | Compte local (PIN, biométrie), profil, niveau, matières, disponibilités, planning, rappels | Non |
-| 2 | Compte en ligne et Google, synchronisation, photos de cours, OCR | Oui |
+| 1 | Web et Android : compte local (PIN, empreinte), profil, niveau, matières, horaires, planning, rappels | Non |
+| 2 | Mise en ligne du site, compte en ligne et Google, synchronisation web ↔ téléphone, photos de cours, OCR | Oui |
 | 3 | Questions de Liluvine, corrections, scores, répétition espacée | Oui |
 | 4 | WhatsApp (dépend de SAWALI) | Oui |
 | 5 | Compléments IA, schémas, annotations, programme de l'année, LMD complet | Oui |
 | 6 | Abonnements par mobile money, espace parent, publication | Oui |
 
-La structure LMD est prévue dans les données dès le lot 1.
+Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.

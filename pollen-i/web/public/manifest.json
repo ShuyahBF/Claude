@@ -1,0 +1,1 @@
+{ "name": "Pollen-i", "short_name": "Pollen-i", "start_url": ".", "display": "standalone", "background_color": "#FFF9EC", "theme_color": "#0A1E3D", "icons": [{ "src": "icone.svg", "sizes": "any", "type": "image/svg+xml" }] }
