@@ -62,6 +62,13 @@ Le calcul du planning se fait sur le téléphone, sans IA ni Internet : résulta
 - **Météo** : Open-Meteo (gratuit pour un usage non commercial seulement : à revoir avant de vendre des abonnements).
 - **Journal intime** : chiffré sur le téléphone. La conversation avec Liluvine, coach, attend le serveur (lot 2).
 
+### Version 1.3 : suivi par un parent
+
+- L'apprenant invite (lien), le parent accepte sur une page web ; chacun peut arrêter et effacer.
+- Positions chiffrées par le téléphone (la clé est dans le lien, jamais sur le serveur) ; effacement après 7 jours sans envoi.
+- Reprise après redémarrage si la localisation est « toujours autorisée ».
+- Serveur `serveur/` (FastAPI, Render « polleni-api »), variable `MONGO_URL` (MongoDB Atlas).
+
 ## 3. Niveau de compréhension
 
 | Niveau | Questions | Explications |

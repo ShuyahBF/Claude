@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,6 +24,7 @@ import com.ouoba.polleni.*
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.launch
 
 // ===== Sécurité : enregistrement des trajets =====
 @Composable
@@ -30,6 +32,7 @@ fun SectionTrajets(modele: Modele, profil: Profil) {
     val contexte = LocalContext.current
     var expliquer by remember { mutableStateOf(false) }
     var voir by remember { mutableStateOf(false) }
+    val portee = rememberCoroutineScope()
 
     fun activer() {
         modele.enregistrerProfil(profil.copy(suiviTrajets = true))
@@ -41,14 +44,28 @@ fun SectionTrajets(modele: Modele, profil: Profil) {
         else Toast.makeText(contexte, "Sans autorisation de localisation, aucun trajet n'est enregistré", Toast.LENGTH_LONG).show()
     }
 
+    // « Toujours autoriser » : nécessaire pour reprendre après un redémarrage
+    var enFond by remember { mutableStateOf(ServiceTrajets.autoriseEnFond(contexte)) }
+    val demandeFond = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { enFond = it }
+
     Text("Ma Sécurité", fontWeight = FontWeight.Bold, color = Feuille)
     Coche("Enregistrer mes trajets", profil.suiviTrajets) { veut ->
         if (veut) expliquer = true
         else {
             modele.enregistrerProfil(profil.copy(suiviTrajets = false))
             ServiceTrajets.arreter(contexte)
+            if (Suivi.actif(contexte)) portee.launch {
+                Toast.makeText(contexte, if (Suivi.arreter(contexte)) "Suivi du parent arrêté" else "Serveur injoignable : arrêtez aussi le suivi ci-dessous", Toast.LENGTH_LONG).show()
+            }
         }
     }
+    if (profil.suiviTrajets && !enFond && Build.VERSION.SDK_INT >= 29) {
+        Text("Pour reprendre tout seul après un redémarrage, choisissez « Toujours autoriser ».", fontSize = 12.sp)
+        OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { demandeFond.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION) }) {
+            Icon(Icons.Filled.RestartAlt, null); Spacer(Modifier.width(8.dp)); Text("Reprendre Après Redémarrage")
+        }
+    }
+    SuiviParent(profil.suiviTrajets)
     OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { voir = true }) {
         Icon(Icons.Filled.Place, null); Spacer(Modifier.width(8.dp)); Text("Voir et partager mes trajets")
     }
@@ -70,6 +87,69 @@ fun SectionTrajets(modele: Modele, profil: Profil) {
         dismissButton = { TextButton(onClick = { expliquer = false }) { Text("Annuler") } },
     )
     if (voir) FenetreTrajets(modele) { voir = false }
+}
+
+/** Inviter un parent, voir s'il a accepté, arrêter. */
+@Composable
+private fun SuiviParent(enregistrement: Boolean) {
+    val contexte = LocalContext.current
+    val portee = rememberCoroutineScope()
+    var actif by remember { mutableStateOf(Suivi.actif(contexte)) }
+    var parent by remember { mutableStateOf(Suivi.acceptePar(contexte)) }
+    var expliquer by remember { mutableStateOf(false) }
+    var enCours by remember { mutableStateOf(false) }
+    fun message(t: String) = Toast.makeText(contexte, t, Toast.LENGTH_LONG).show()
+    fun relu() { actif = Suivi.actif(contexte); parent = Suivi.acceptePar(contexte) }
+
+    fun envoyerLien(lien: String) = contexte.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+        .putExtra(Intent.EXTRA_TEXT, "Suis mes trajets avec Pollen-i. Ouvre ce lien et accepte (ne le partage pas) : $lien"), "Envoyer à mon parent"))
+
+    /** Exécute une action réseau avec les messages « en cours » puis résultat. */
+    fun action(annonce: String, travail: suspend () -> String) = portee.launch {
+        enCours = true
+        message(annonce)
+        message(runCatching { travail() }.getOrElse { "Impossible : vérifiez la connexion Internet." })
+        relu(); enCours = false
+    }
+
+    Text("Suivi par un parent", fontWeight = FontWeight.Bold)
+    if (!actif) {
+        OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = enregistrement && !enCours, onClick = { expliquer = true }) {
+            Icon(Icons.Filled.FamilyRestroom, null); Spacer(Modifier.width(8.dp)); Text("Inviter Un Parent")
+        }
+        if (!enregistrement) Text("Activez d'abord « Enregistrer mes trajets ».", fontSize = 12.sp)
+    } else {
+        Text(if (parent.isEmpty()) "En attente de l'accord de votre parent." else "Suivi accepté par $parent.")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(enabled = !enCours, onClick = {
+                action("Actualisation en cours…") {
+                    Suivi.synchroniser(contexte)
+                    if (!Suivi.actif(contexte)) "Le suivi a été arrêté."
+                    else if (Suivi.acceptePar(contexte).isEmpty()) "Pas encore accepté." else "Suivi actif, positions envoyées."
+                }
+            }) { Icon(Icons.Filled.Refresh, null); Text(" Actualiser") }
+            if (parent.isEmpty()) OutlinedButton(onClick = { envoyerLien(Suivi.lien(contexte)) }) { Icon(Icons.Filled.Send, null); Text(" Le lien") }
+        }
+        TextButton(enabled = !enCours, onClick = {
+            action("Arrêt du suivi en cours…") { if (Suivi.arreter(contexte)) "Suivi arrêté, positions effacées du serveur." else "Serveur injoignable : réessayez pour effacer." }
+        }) { Icon(Icons.Filled.LinkOff, null); Text(" Arrêter le suivi") }
+    }
+
+    if (expliquer) AlertDialog(
+        onDismissRequest = { expliquer = false },
+        title = { Text("Inviter un parent ?") },
+        text = {
+            Text("Après son accord, votre parent verra vos positions pendant vos déplacements. Elles partent chiffrées : seul son lien permet de les lire. " +
+                "Elles s'effacent du serveur après 7 jours sans envoi, et vous pouvez arrêter à tout moment.")
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                expliquer = false
+                action("Création du lien en cours…") { envoyerLien(Suivi.creer(contexte)); "Lien créé : envoyez-le à votre parent." }
+            }) { Text("J'accepte") }
+        },
+        dismissButton = { TextButton(onClick = { expliquer = false }) { Text("Annuler") } },
+    )
 }
 
 /** Les points d'une journée : un toucher ouvre la carte ; on peut envoyer la dernière position à un proche. */

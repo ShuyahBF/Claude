@@ -191,6 +191,7 @@ interface Acces {
 
     @Query("SELECT * FROM Position ORDER BY quand DESC") fun positions(): Flow<List<Position>>
     @Insert suspend fun ajouter(p: Position)
+    @Query("SELECT * FROM Position WHERE quand > :depuis ORDER BY quand LIMIT 50") suspend fun positionsDepuis(depuis: Long): List<Position>
     @Query("DELETE FROM Position WHERE quand < :limite") suspend fun purgerPositions(limite: Long)
     @Query("DELETE FROM Position") suspend fun viderPositions()
 

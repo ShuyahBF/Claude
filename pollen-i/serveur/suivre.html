@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<!-- Page du parent : accord, puis positions déchiffrées DANS LE NAVIGATEUR (la clé est après le « # » du lien). -->
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pollen-i — Suivi Des Trajets</title>
+<style>
+  body{font-family:sans-serif;margin:0;background:#fffaf0;color:#0a1e3d}
+  header{background:#0a1e3d;color:#fff;padding:14px 16px;font-size:20px;font-weight:bold}
+  main{padding:16px;max-width:560px;margin:auto}
+  input[type=text]{width:100%;box-sizing:border-box;padding:12px;font-size:16px;margin:6px 0}
+  button{padding:12px 16px;font-size:16px;border:0;border-radius:8px;background:#0a1e3d;color:#fff;margin:4px 0}
+  table{width:100%;border-collapse:collapse;margin-top:10px}
+  th,td{padding:10px 6px;border-bottom:1px solid #ddd;text-align:left}
+  th{cursor:pointer}
+</style>
+</head>
+<body>
+<header>Pollen-i</header>
+<main>
+  <p id="message">Chargement…</p>
+  <section id="accord" hidden>
+    <p>Un apprenant vous propose de suivre ses trajets. Les positions sont chiffrées : seul ce lien permet de les lire.
+       Gardez-le pour vous. Vous pouvez arrêter quand vous voulez.</p>
+    <input type="text" id="nom" placeholder="Votre nom, ex. BADINI Awa" maxlength="60">
+    <p><label><input type="checkbox" id="oui"> Je suis son parent ou tuteur et j'accepte.</label></p>
+    <button id="accepter">Accepter Le Suivi</button>
+  </section>
+  <section id="suivi" hidden>
+    <button id="actualiser">🔄 Actualiser</button> <button id="arreter">Arrêter Le Suivi</button>
+    <table><thead><tr><th id="tri">Date et heure ▼</th><th>Carte</th></tr></thead><tbody id="lignes"></tbody></table>
+  </section>
+</main>
+<script>
+const [id, invitation, cle] = location.hash.slice(1).split('.');
+const memoire = 'polleni-' + id;
+const el = (i) => document.getElementById(i);
+let croissant = false, liste = [];
+const octets = (b64) => Uint8Array.from(atob(b64.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+
+async function appeler(chemin, options = {}) {
+  const r = await fetch('/api/suivis/' + encodeURIComponent(id) + chemin, {
+    ...options, headers: { 'Content-Type': 'application/json', 'X-Jeton': localStorage.getItem(memoire) || '' } });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'Demande refusée.');
+  return d;
+}
+
+function dessiner() {
+  liste.sort((a, b) => (croissant ? a.quand - b.quand : b.quand - a.quand));
+  el('tri').textContent = 'Date et heure ' + (croissant ? '▲' : '▼');
+  el('lignes').replaceChildren(...liste.map((p) => {
+    const tr = document.createElement('tr');
+    const lien = Object.assign(document.createElement('a'), {
+      href: 'https://maps.google.com/?q=' + p.lat + ',' + p.lon, target: '_blank', rel: 'noreferrer', textContent: '📍 ± ' + p.precision + ' m' });
+    tr.insertCell().textContent = new Date(p.quand).toLocaleString('fr-FR');
+    tr.insertCell().append(lien);
+    return tr;
+  }));
+}
+
+async function lire() {
+  el('message').textContent = 'Actualisation en cours…';
+  const d = await appeler('');
+  const k = await crypto.subtle.importKey('raw', octets(cle), 'AES-GCM', false, ['decrypt']);
+  liste = await Promise.all(d.points.map(async (p) => {
+    const b = octets(p.donnees);
+    const clair = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12));
+    const [lat, lon, precision] = new TextDecoder().decode(clair).split(';');
+    return { quand: p.quand, lat: Number(lat), lon: Number(lon), precision: Number(precision) };
+  }));
+  dessiner();
+  el('accord').hidden = true; el('suivi').hidden = false;
+  el('message').textContent = liste.length ? liste.length + ' position(s), relues à ' + new Date().toLocaleTimeString('fr-FR') : 'Accord enregistré. Aucune position reçue pour le moment.';
+}
+
+const erreur = (e) => { el('message').textContent = e.message; };
+el('tri').onclick = () => { croissant = !croissant; dessiner(); };
+el('actualiser').onclick = () => lire().catch(erreur);
+el('arreter').onclick = () => {
+  if (!confirm('Arrêter le suivi et effacer les positions ?')) return;
+  appeler('', { method: 'DELETE' }).then(() => { localStorage.removeItem(memoire); el('suivi').hidden = true; el('message').textContent = 'Suivi arrêté.'; }).catch(erreur);
+};
+el('accepter').onclick = () => {
+  appeler('/accepter', { method: 'POST', body: JSON.stringify({ invitation, nom: el('nom').value, accord: el('oui').checked }) })
+    .then((d) => { localStorage.setItem(memoire, d.jeton); return lire(); }).catch(erreur);
+};
+
+if (!id || !invitation || !cle) erreur(new Error('Lien incomplet : ouvrez le lien reçu en entier.'));
+else if (localStorage.getItem(memoire)) lire().catch(erreur);
+else { el('message').textContent = ''; el('accord').hidden = false; }
+</script>
+</body>
+</html>

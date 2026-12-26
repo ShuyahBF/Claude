@@ -71,6 +71,8 @@ class Modele(application: Application) : AndroidViewModel(application) {
     /** « Mot de passe oublié » : sans serveur, la seule issue est de tout effacer. */
     fun toutEffacer() = viewModelScope.launch {
         ServiceTrajets.arreter(getApplication())
+        Suivi.arreter(getApplication())
+        getApplication<Application>().getSharedPreferences("suivi", 0).edit().clear().apply()
         getApplication<Application>().getSharedPreferences("presse", 0).edit().clear().apply()
         getApplication<Application>().getSharedPreferences("meteo", 0).edit().clear().apply()
         withContext(Dispatchers.IO) {

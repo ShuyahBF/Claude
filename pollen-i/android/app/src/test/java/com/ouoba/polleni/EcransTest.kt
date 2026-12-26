@@ -76,6 +76,7 @@ class EcransTest {
         regle.onNodeWithContentDescription("Mon Profil").performClick()
         attendre("Alertes De Liluvine")
         attendre("Volume : 80 %")
+        attendre("Inviter Un Parent")
         attendre("Partager Pollen-i")
         attendre("Pollen-i")
         regle.onNodeWithText("Voir et partager mes trajets").performScrollTo().performClick()
