@@ -54,13 +54,23 @@ class DepotMemoire:
     async def supprimer(self, id_):
         self.fiches.pop(id_, None)
 
+    presse = None                                            # dernier passage des actualités
+
+    async def lire_presse(self):
+        return self.presse
+
+    async def ecrire_presse(self, donnees):
+        self.presse = donnees
+
 
 class DepotMongo:
     """Collection « suivis » : MongoDB efface tout seul les fiches expirées (index TTL)."""
 
     def __init__(self, adresse, base="polleni"):
         from motor.motor_asyncio import AsyncIOMotorClient
-        self.table = AsyncIOMotorClient(adresse, tz_aware=True)[base]["suivis"]
+        bd = AsyncIOMotorClient(adresse, tz_aware=True)[base]
+        self.table = bd["suivis"]
+        self.presse = bd["presse"]                           # une seule fiche : le dernier passage des actualités
 
     async def preparer(self):
         await self.table.create_index("expire", expireAfterSeconds=0)
@@ -94,3 +104,9 @@ class DepotMongo:
 
     async def supprimer(self, id_):
         await self.table.delete_one({"_id": id_})
+
+    async def lire_presse(self):
+        return await self.presse.find_one({"_id": "dernier"}, {"_id": 0})
+
+    async def ecrire_presse(self, donnees):
+        await self.presse.replace_one({"_id": "dernier"}, donnees, upsert=True)

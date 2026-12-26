@@ -69,6 +69,9 @@ data class Source(
     val adresse: String,
     val categorie: String = "",
     val actif: Boolean = true,
+    val pays: String = "",       // code à 2 lettres (drapeau) ; vide = deviné d'après l'adresse
+    val majLe: Long = 0,         // dernière lecture réussie
+    val erreur: String = "",     // raison du dernier échec, vide si tout va bien
 )
 
 /** Un article lu, gardé pour la lecture hors connexion. */
@@ -79,6 +82,10 @@ data class Article(
     val titre: String,
     val resume: String,
     val publieLe: Long,
+    val image: String = "",      // adresse de l'illustration (hébergée par le média, jamais une vidéo)
+    val premierVu: Long = 0,     // première apparition sur ce téléphone (pastille « Nouveau »)
+    val ia: Boolean = false,     // résumé écrit par l'IA (sinon : début de l'article)
+    val traduit: Boolean = false, // article anglais résumé en français
 )
 
 /** Un traitement : « heures » = liste « 08:00,20:00 » ; « fin » = 0 quand il n'y a pas de date de fin. */
@@ -207,6 +214,7 @@ interface Acces {
 
     @Query("SELECT * FROM Article ORDER BY publieLe DESC") fun articles(): Flow<List<Article>>
     @Query("DELETE FROM Article WHERE sourceId = :source") suspend fun viderArticles(source: Long)
+    @Query("SELECT * FROM Article") suspend fun lireArticles(): List<Article>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun ajouterArticles(a: List<Article>)
     @Transaction suspend fun remplacerArticles(source: Long, a: List<Article>) { viderArticles(source); ajouterArticles(a) }
 
@@ -235,7 +243,7 @@ interface Acces {
 }
 
 /** La base de données du téléphone. */
-@Database(entities = [Profil::class, Matiere::class, Creneau::class, Seance::class, Cours::class, Position::class, Echeance::class, Source::class, Article::class, Medicament::class, Prise::class, Entree::class], version = 3, exportSchema = false)
+@Database(entities = [Profil::class, Matiere::class, Creneau::class, Seance::class, Cours::class, Position::class, Echeance::class, Source::class, Article::class, Medicament::class, Prise::class, Entree::class], version = 4, exportSchema = false)
 abstract class Base : RoomDatabase() {
     abstract fun acces(): Acces
 
@@ -253,6 +261,16 @@ abstract class Base : RoomDatabase() {
             }
         }
 
+        /** Version 4 : actualités comme sur auRor (pays, illustration, nouveauté, résumé par l'IA). */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                listOf("pays TEXT NOT NULL DEFAULT ''", "majLe INTEGER NOT NULL DEFAULT 0", "erreur TEXT NOT NULL DEFAULT ''")
+                    .forEach { db.execSQL("ALTER TABLE Source ADD COLUMN $it") }
+                listOf("image TEXT NOT NULL DEFAULT ''", "premierVu INTEGER NOT NULL DEFAULT 0", "ia INTEGER NOT NULL DEFAULT 0",
+                    "traduit INTEGER NOT NULL DEFAULT 0").forEach { db.execSQL("ALTER TABLE Article ADD COLUMN $it") }
+            }
+        }
+
         /** Version 3 : échéances, actualités, médicaments et journal. */
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -267,7 +285,7 @@ abstract class Base : RoomDatabase() {
 
         /** Une seule connexion ouverte pour toute l'application. */
         fun ouvrir(contexte: Context): Base = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(contexte.applicationContext, Base::class.java, "polleni.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
+            instance ?: Room.databaseBuilder(contexte.applicationContext, Base::class.java, "polleni.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
         }
     }
 }
