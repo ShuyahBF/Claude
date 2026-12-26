@@ -15,8 +15,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // versionCode : +1 à chaque APK livré
-        versionCode = 7
-        versionName = "1.6.0"
+        versionCode = 8
+        versionName = "1.7.0"
         // Adresse du serveur de suivi (pollen-i/serveur, hébergé sur Render)
         buildConfigField("String", "API_SUIVI", "\"https://polleni-api.onrender.com\"")
     }

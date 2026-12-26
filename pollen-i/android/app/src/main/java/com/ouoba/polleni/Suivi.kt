@@ -9,6 +9,7 @@ import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -36,6 +37,9 @@ object Suivi {
     fun acceptePar(c: Context): String = memoire(c).getString("parent", "")!!
     /** Vrai si le parent a touché « Plus tard » sur WhatsApp. */
     fun plusTard(c: Context) = memoire(c).getString("reponse", "") == "plus_tard"
+
+    /** « non_remise » : WhatsApp a refusé de remettre l'invitation ; « remise » : arrivée ; vide : pas encore su. */
+    fun remise(c: Context): String = memoire(c).getString("remise", "")!!
 
     fun lien(c: Context): String = memoire(c).run {
         "${BuildConfig.API_SUIVI}/suivre#${getString("id", "")}.${getString("invitation", "")}.${getString("cle", "")}"
@@ -79,8 +83,24 @@ object Suivi {
         val corps = JSONObject().put("telephone", telephone).put("nom", nom.take(40))
             .put("invitation", m.getString("invitation", "")).put("cle", m.getString("cle", ""))
         val (code, r) = appeler("POST", "/api/suivis/${m.getString("id", "")}/inviter", m.getString("jeton", "")!!, corps.toString())
-        if (code == 200) "Liluvine a envoyé l'invitation sur le WhatsApp de votre parent."
-        else (r.opt("detail") as? String) ?: "Envoi impossible ($code). Utilisez « Le lien »."
+        if (code == 200) {
+            m.edit().putString("remise", "").apply()
+            suiteEnvoi { synchroniser(c); remise(c) }
+        } else (r.opt("detail") as? String) ?: "Envoi impossible ($code). Utilisez « Le lien »."
+    }
+
+    const val NON_REMISE = "non_remise"
+
+    /** Après l'envoi, le refus de WhatsApp arrive en quelques secondes : on le guette avant d'annoncer le résultat. */
+    suspend fun suiteEnvoi(essais: Int = 3, pause: Long = 4_000, lire: suspend () -> String): String {
+        repeat(essais) {
+            delay(pause)
+            when (runCatching { lire() }.getOrDefault("")) {
+                NON_REMISE -> return "Invitation NON REMISE : WhatsApp a refusé de la livrer à votre parent."
+                "remise" -> return "Invitation remise sur le WhatsApp de votre parent."
+            }
+        }
+        return "Invitation envoyée. Remise pas encore confirmée : touchez « Actualiser » dans un instant."
     }
 
     /** Relit l'accord du parent, puis envoie les positions pas encore parties. */
@@ -93,7 +113,8 @@ object Suivi {
             if (code == 404) { m.edit().clear().apply(); return@withLock }   // le parent a arrêté
             if (code != 200) return@withLock
             val parent = if (r.isNull("accepte_par")) "" else r.getString("accepte_par")
-            m.edit().putString("parent", parent).putString("reponse", if (r.isNull("reponse")) "" else r.optString("reponse")).apply()
+            m.edit().putString("parent", parent).putString("reponse", if (r.isNull("reponse")) "" else r.optString("reponse"))
+                .putString("remise", r.optString("remise")).apply()
             if (parent.isEmpty()) return@withLock
             val aEnvoyer = Base.ouvrir(c).acces().positionsDepuis(m.getLong("dernier", Long.MAX_VALUE))
             if (aEnvoyer.isEmpty()) return@withLock

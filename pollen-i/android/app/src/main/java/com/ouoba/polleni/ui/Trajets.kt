@@ -1,5 +1,6 @@
 package com.ouoba.polleni.ui
 
+import androidx.compose.ui.graphics.Color
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -103,8 +104,11 @@ private fun SuiviParent(enregistrement: Boolean, nom: String) {
     var parWhatsApp by remember { mutableStateOf(false) }         // fenêtre « numéro du parent » d'un suivi déjà créé
     var numero by remember { mutableStateOf("") }
     var enCours by remember { mutableStateOf(false) }
+    var remise by remember { mutableStateOf(Suivi.remise(contexte)) }
     fun message(t: String) = Toast.makeText(contexte, t, Toast.LENGTH_LONG).show()
-    fun relu() { actif = Suivi.actif(contexte); parent = Suivi.acceptePar(contexte) }
+    fun relu() { actif = Suivi.actif(contexte); parent = Suivi.acceptePar(contexte); remise = Suivi.remise(contexte) }
+    // À l'ouverture de l'écran, on relit l'état (accord du parent, invitation remise ou non)
+    LaunchedEffect(Unit) { if (actif) { runCatching { Suivi.synchroniser(contexte) }; relu() } }
 
     fun envoyerLien(lien: String) = contexte.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
         .putExtra(Intent.EXTRA_TEXT, "Suis mes trajets avec Pollen-i. Ouvre ce lien et accepte (ne le partage pas) : $lien"), "Envoyer à mon parent"))
@@ -126,7 +130,9 @@ private fun SuiviParent(enregistrement: Boolean, nom: String) {
     } else {
         Text(if (parent.isNotEmpty()) "Suivi accepté par $parent."
             else if (Suivi.plusTard(contexte)) "Votre parent a répondu « Plus tard »."
+            else if (remise == "remise") "Invitation remise. En attente de l'accord de votre parent."
             else "En attente de l'accord de votre parent.")
+        if (parent.isEmpty() && remise == Suivi.NON_REMISE) AlerteNonRemise()
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(enabled = !enCours, onClick = {
                 action("Actualisation en cours…") {
@@ -186,6 +192,20 @@ private fun SuiviParent(enregistrement: Boolean, nom: String) {
         },
         dismissButton = { TextButton(onClick = { parWhatsApp = false }) { Text("Annuler") } },
     )
+}
+
+/** Alerte : WhatsApp n'a pas livré l'invitation, avec ce qu'il faut faire. */
+@Composable
+internal fun AlerteNonRemise() = Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFFFDECEA))) {
+    Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(Icons.Filled.Warning, "Alerte", tint = Color(0xFFC62828))
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Invitation non remise", fontWeight = FontWeight.Bold, color = Color(0xFF8E1B1B))
+            Text("Votre parent n'a rien reçu : WhatsApp a refusé de livrer le message.", fontSize = 13.sp)
+            Text("Demandez-lui d'écrire « bonjour » à Liluvine sur WhatsApp, puis renvoyez l'invitation dans les 24 heures. " +
+                "Ou envoyez-lui le lien vous-même avec « Le lien ».", fontSize = 13.sp)
+        }
+    }
 }
 
 /** Les points d'une journée : un toucher ouvre la carte ; on peut envoyer la dernière position à un proche. */
