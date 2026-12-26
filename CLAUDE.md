@@ -213,3 +213,10 @@ Les règles générales (livraison, version et lot, tableaux, HFSQL, chargement 
 - Mise en œuvre globale, une seule fois par plateforme : web = feuille de style générale (onglet actif = `aria-selected="true"` ou `data-state="active"` sur `role="tab"`) ;
   WinForms = dessin de l'onglet par le programme (modèle : Loois `FormControleVentes.StyliserOnglets`, 14/12/2026). Modèle web : ALBARKA (`ShuyahBF/albarka-portal`) `frontend/src/index.css` (lot 134).
 - Tout écran créé ou retouché applique la règle ; les écrans existants suivent lot par lot.
+
+## Reproduire un module d'une autre plateforme : TOUT reprendre (règle du propriétaire, 26/12/2026)
+- Quand on reproduit un module ou des fonctionnalités d'une autre plateforme, TOUS les éléments qui existent dans la source sont reproduits et adaptés
+  (écrans, boutons, filtres, pictogrammes, barres, réglages, états, messages, droits). « Sinon on a perdu du temps pour rien. »
+- L'interface peut changer selon la charge graphique de la destination ; les éléments et les fonctionnalités, eux, doivent tous y être.
+- Méthode : lire le code de la source AVANT d'écrire, dresser la liste de ses éléments, la cocher un à un dans la cible, et donner cette liste
+  dans le compte rendu. Un élément impossible à reprendre est signalé au propriétaire avant la livraison, jamais retiré en silence.

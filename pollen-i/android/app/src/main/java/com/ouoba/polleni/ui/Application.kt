@@ -16,6 +16,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -25,6 +28,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.WindowInsets
 import com.ouoba.polleni.Modele
+import com.ouoba.polleni.actualiser
+import com.ouoba.polleni.dernierPassage
+import com.ouoba.polleni.derniereVisite
+import com.ouoba.polleni.heurePassage
+import com.ouoba.polleni.nouveautes
+import com.ouoba.polleni.passageDu
 
 // ===== Aiguillage : inscription, verrou, puis les onglets. La barre « Pollen-i » reste sur tous les écrans. =====
 
@@ -81,6 +90,17 @@ private fun Principal(modele: Modele, rappels: Boolean) {
     val demande = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(rappels) { if (rappels && Build.VERSION.SDK_INT >= 33) demande.launch(Manifest.permission.POST_NOTIFICATIONS) }
 
+    // Pastille des actualités : articles apparus depuis la dernière visite ; relecture du jour si elle est due
+    val contexte = LocalContext.current
+    val sources by modele.sources.collectAsState()
+    val articles by modele.articles.collectAsState()
+    var vu by remember { mutableLongStateOf(derniereVisite(contexte)) }
+    LaunchedEffect(Unit) {
+        if (dernierPassage(contexte) > 0 && passageDu(dernierPassage(contexte), heurePassage(contexte))) actualiser(contexte)
+    }
+    LaunchedEffect(onglet) { vu = derniereVisite(contexte) }
+    val nouveaux = if (onglet == Onglet.ACTUALITES) 0 else nouveautes(articles, sources, vu)
+
     SousLaBarre({
         listOf(Onglet.CRENEAUX, Onglet.PROFIL).forEach { o ->
             IconButton(onClick = { onglet = o }, modifier = Modifier.semantics { selected = o == onglet }) {
@@ -90,14 +110,14 @@ private fun Principal(modele: Modele, rappels: Boolean) {
     }) {
         // Depuis un écran du menu « Plus », la touche Retour ramène au menu
         BackHandler(onglet.dansPlus) { onglet = Onglet.PLUS }
-        Scaffold(bottomBar = { BarreOnglets(if (onglet.dansPlus) Onglet.PLUS else onglet) { onglet = it } }) { marges ->
+        Scaffold(bottomBar = { BarreOnglets(if (onglet.dansPlus) Onglet.PLUS else onglet, nouveaux) { onglet = it } }) { marges ->
             Box(Modifier.fillMaxSize().padding(marges)) {
                 when (onglet) {
                     Onglet.PLANNING -> EcranPlanning(modele)
                     Onglet.MATIERES -> EcranMatieres(modele)
                     Onglet.COURS -> EcranCours(modele)
                     Onglet.ECHEANCES -> EcranEcheances(modele)
-                    Onglet.PLUS -> EcranPlus { onglet = it }
+                    Onglet.PLUS -> EcranPlus(nouveaux) { onglet = it }
                     Onglet.ACTUALITES -> EcranActualites(modele)
                     Onglet.MEDICAMENTS -> EcranMedicaments(modele)
                     Onglet.METEO -> EcranMeteo()
@@ -112,7 +132,7 @@ private fun Principal(modele: Modele, rappels: Boolean) {
 
 /** Le menu « Plus » : les autres services de Pollen-i. */
 @Composable
-private fun EcranPlus(ouvrir: (Onglet) -> Unit) {
+private fun EcranPlus(nouveaux: Int, ouvrir: (Onglet) -> Unit) {
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Plus De Services", fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Onglet.entries.filter { it.dansPlus }.forEach { o ->
@@ -121,6 +141,7 @@ private fun EcranPlus(ouvrir: (Onglet) -> Unit) {
                     Icon(o.picto, null, tint = Feuille)
                     Spacer(Modifier.width(12.dp))
                     Text(o.libelle, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    if (o == Onglet.ACTUALITES && nouveaux > 0) { Spacer(Modifier.weight(1f)); Compteur(nouveaux) }
                 }
             }
         }
@@ -129,7 +150,7 @@ private fun EcranPlus(ouvrir: (Onglet) -> Unit) {
 
 /** L'onglet actif, et lui seul : texte blanc en gras sur bleu marine, petit trait miel sous le texte. */
 @Composable
-private fun BarreOnglets(actif: Onglet, choisir: (Onglet) -> Unit) {
+private fun BarreOnglets(actif: Onglet, nouveaux: Int, choisir: (Onglet) -> Unit) {
     Row(Modifier.fillMaxWidth().background(Color.White).navigationBarsPadding().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Onglet.entries.filter { it.enBas }.forEach { o ->
             val choisi = o == actif
@@ -139,7 +160,10 @@ private fun BarreOnglets(actif: Onglet, choisir: (Onglet) -> Unit) {
                     .clickable(role = Role.Tab) { choisir(o) }.semantics { selected = choisi }.padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(o.picto, null, tint = couleur)
+                Box {
+                    Icon(o.picto, null, tint = couleur, modifier = Modifier.padding(horizontal = 14.dp))
+                    if (o == Onglet.PLUS && nouveaux > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(nouveaux) }
+                }
                 Column(Modifier.width(IntrinsicSize.Max), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(o.libelle, color = couleur, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 1,
                         fontWeight = if (choisi) FontWeight.Bold else FontWeight.Normal)
@@ -149,3 +173,10 @@ private fun BarreOnglets(actif: Onglet, choisir: (Onglet) -> Unit) {
         }
     }
 }
+
+/** Pastille rouge avec le nombre (99+ au plus). */
+@Composable
+private fun Compteur(nombre: Int) = Text(if (nombre > 99) "99+" else "$nombre", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+    modifier = Modifier.background(Color(0xFFC62828), RoundedCornerShape(50)).padding(horizontal = 5.dp)
+        .semantics { contentDescription = "$nombre nouvel(s) article(s)" })
+
