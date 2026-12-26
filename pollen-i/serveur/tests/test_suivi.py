@@ -1,6 +1,11 @@
 """Le suivi n'existe qu'avec l'accord du parent, et chacun peut l'arrêter."""
+import hashlib
+import hmac
+import json
 import sys
 from pathlib import Path
+
+import httpx
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
@@ -37,3 +42,48 @@ def test_page_parent_et_sante(monkeypatch):
     assert "Accepter Le Suivi" in c.get("/suivre").text
     assert c.get("/api/sante").json() == {"ok": True, "base": False}
     assert c.post("/api/suivis").status_code == 503
+
+
+def test_invitation_par_liluvine_signee_et_limitee(monkeypatch):
+    monkeypatch.setenv("LILUVINE_WA_HMAC", "cle-d-essai")
+    recus = []
+
+    def sawali(requete):
+        brut = requete.content.decode()
+        attendu = hmac.new(b"cle-d-essai", f"{requete.headers['X-Timestamp']}.{brut}".encode(), hashlib.sha256).hexdigest()
+        assert requete.headers["X-Signature"] == attendu and requete.headers["X-Emetteur"] == "polleni"
+        recus.append(json.loads(brut))
+        return httpx.Response(200, json={"ok": True})
+
+    c = TestClient(creer_application(DepotMemoire(), httpx.MockTransport(sawali)))
+    s = c.post("/api/suivis").json()
+    url, jeton = f"/api/suivis/{s['id']}/inviter", {"X-Jeton": s["jeton"]}
+    demande = {"telephone": "70 00 00 00", "nom": "BADINI Awa", "invitation": s["invitation"], "cle": "k" * 43}
+    assert c.post(url, json={**demande, "nom": "voir www.site.com"}, headers=jeton).status_code == 422
+    assert c.post(url, json={**demande, "nom": "http://x"}, headers=jeton).status_code == 422
+    assert c.post(url, json={**demande, "telephone": "123456789"}, headers=jeton).status_code == 422
+    assert c.post(url, json=demande, headers=jeton).status_code == 200
+    assert recus[0]["to"] == "+22670000000"
+    assert f"/suivre#{s['id']}.{s['invitation']}." in recus[0]["message"]
+    assert c.post(url, json=demande, headers={"X-Jeton": "faux"}).status_code == 404
+    assert c.post(url, json=demande, headers=jeton).status_code == 200
+    assert c.post(url, json=demande, headers=jeton).status_code == 200   # la 3e : encore permise
+    assert c.post(url, json=demande, headers=jeton).status_code == 429
+
+
+def test_publicites_relayees(monkeypatch):
+    appels = []
+
+    def sawali(requete):
+        appels.append(str(requete.url))
+        if requete.url.path.endswith("/liste"):
+            return httpx.Response(200, json={"banners": [{"id": "a1", "image_url": "/api/files/9", "target_url": "https://exemple.bf",
+                                                           "advertiser_name": "Librairie"}]})
+        return httpx.Response(200, json={"ok": True})
+
+    c = TestClient(creer_application(DepotMemoire(), httpx.MockTransport(sawali)))
+    annonces = c.get("/api/publicites").json()["annonces"]
+    assert annonces[0]["image"] == "https://api.sawalismartsystems.com/api/files/9"
+    assert c.post("/api/publicites/a1/clic").json()["url"] == "https://exemple.bf"
+    assert c.post("/api/publicites/inconnue/clic").status_code == 404
+    assert "placement=polleni" in appels[0]

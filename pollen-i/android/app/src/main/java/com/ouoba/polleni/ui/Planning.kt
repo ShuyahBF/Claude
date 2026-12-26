@@ -40,6 +40,7 @@ fun EcranPlanning(modele: Modele) {
     fun generer() { toast("Calcul du planning en cours…"); modele.generer { toast(it) } }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BanniereAccueil()                                        // annonces de la régie SAWALI (rien s'il n'y en a pas)
         Text("Mon Planning", fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Button(onClick = { if (seances.isEmpty()) generer() else confirmer = true }) {

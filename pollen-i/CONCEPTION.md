@@ -69,6 +69,18 @@ Le calcul du planning se fait sur le téléphone, sans IA ni Internet : résulta
 - Reprise après redémarrage si la localisation est « toujours autorisée ».
 - Serveur `serveur/` (FastAPI, Render « polleni-api »), variable `MONGO_URL` (MongoDB Atlas).
 
+## Version 1.4 — invitation du parent par Liluvine, bannières publicitaires
+
+- **Invitation WhatsApp** : l'apprenant saisit le numéro du parent ; le serveur Pollen-i fait écrire Liluvine (SAWALI,
+  émetteur `polleni`, requête signée avec `LILUVINE_WA_HMAC`). Texte fixe, seul le nom change ; 3 envois par suivi,
+  3 par numéro et par jour ; STOP du destinataire respecté. Le parent accepte sur la page web. Le partage manuel reste en secours.
+- **Confidentialité** : le lien contient la clé de lecture. Avec Liluvine il passe par le serveur Pollen-i, SAWALI et
+  WhatsApp : les positions restent chiffrées en base, mais on ne peut plus dire que ces serveurs ne pourraient pas les lire.
+- **Bannières** : régie de SAWALI, emplacement `polleni`, sur la page d'accueil (Planning) ; relais par le serveur
+  (`/api/publicites`), aucune donnée de l'apprenant envoyée. Public souvent mineur : n'y placer que des annonces adaptées.
+- **À activer** : dans SAWALI, créer l'émetteur `polleni` et saisir sa clé sur Render (service polleni-api) ; dans la
+  régie, créer les bannières à l'emplacement « Pollen-i ».
+
 ## 3. Niveau de compréhension
 
 | Niveau | Questions | Explications |

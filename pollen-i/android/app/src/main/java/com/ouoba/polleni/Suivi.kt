@@ -16,7 +16,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 // ===== Suivi des trajets par un parent =====
-// Les positions partent CHIFFRÉES : la clé n'est que dans le lien donné au parent, le serveur ne peut pas les lire.
+// Les positions partent CHIFFRÉES ; la clé est dans le lien donné au parent et n'est gardée sur aucun serveur.
+// (Avec l'envoi par Liluvine, le lien passe par le serveur Pollen-i, SAWALI et WhatsApp pour être remis.)
 
 private const val DRAPEAUX = Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
 
@@ -68,6 +69,16 @@ object Suivi {
             .putString("invitation", r.getString("invitation")).putString("cle", Base64.encodeToString(cle, DRAPEAUX))
             .putLong("dernier", System.currentTimeMillis()).apply()      // les trajets d'avant ne sont pas envoyés
         lien(c)
+    }
+
+    /** Demande à Liluvine d'envoyer le lien sur le WhatsApp du parent. Rend le message à afficher. */
+    suspend fun inviter(c: Context, telephone: String, nom: String): String = withContext(Dispatchers.IO) {
+        val m = memoire(c)
+        val corps = JSONObject().put("telephone", telephone).put("nom", nom.take(40))
+            .put("invitation", m.getString("invitation", "")).put("cle", m.getString("cle", ""))
+        val (code, r) = appeler("POST", "/api/suivis/${m.getString("id", "")}/inviter", m.getString("jeton", "")!!, corps.toString())
+        if (code == 200) "Liluvine a envoyé l'invitation sur le WhatsApp de votre parent."
+        else (r.opt("detail") as? String) ?: "Envoi impossible ($code). Utilisez « Le lien »."
     }
 
     /** Relit l'accord du parent, puis envoie les positions pas encore parties. */

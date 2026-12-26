@@ -27,6 +27,14 @@ class DepotMemoire:
         f.update(champs)
         return True
 
+    async def compter_invitation(self, id_, maxi):
+        """Rang de la nouvelle invitation, ou 0 si le maximum est atteint."""
+        f = self.fiches[id_]
+        if f.get("invitations", 0) >= maxi:
+            return 0
+        f["invitations"] = f.get("invitations", 0) + 1
+        return f["invitations"]
+
     async def ajouter(self, id_, points, maxi, expire):
         f = self.fiches[id_]
         f["points"] = (f["points"] + points)[-maxi:]
@@ -55,6 +63,12 @@ class DepotMongo:
     async def accepter(self, id_, champs):
         r = await self.table.update_one({"_id": id_, "parent": None}, {"$set": champs})
         return r.modified_count == 1
+
+    async def compter_invitation(self, id_, maxi):
+        from pymongo import ReturnDocument
+        f = await self.table.find_one_and_update({"_id": id_, "invitations": {"$not": {"$gte": maxi}}},
+                                                 {"$inc": {"invitations": 1}}, return_document=ReturnDocument.AFTER)
+        return f["invitations"] if f else 0
 
     async def ajouter(self, id_, points, maxi, expire):
         await self.table.update_one({"_id": id_}, {"$push": {"points": {"$each": points, "$slice": -maxi}}, "$set": {"expire": expire}})
