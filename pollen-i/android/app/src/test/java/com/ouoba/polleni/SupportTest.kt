@@ -15,7 +15,8 @@ import com.ouoba.polleni.ui.ThemePollen
 import com.ouoba.polleni.ui.rememberSupport
 import org.json.JSONObject
 import org.junit.After
-import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,8 +55,14 @@ class SupportTest {
         regle.onNodeWithText("Bonjour, je vous écoute").assertDoesNotExist()
     }
 
-    @Test fun deuxDiscussionsDistinctes() {
+    @Test fun uneSeuleDiscussionEtLePasseRestMasque() {
         val c = RuntimeEnvironment.getApplication()
-        assertNotEquals(SupportSawali.identifiant(c, false), SupportSawali.identifiant(c, true))
+        val m = c.getSharedPreferences("support", 0)
+        m.edit().clear().putString("id_visiteur", "v".repeat(32)).putString("id_compte", "c".repeat(32)).commit()
+        assertEquals("c".repeat(32), SupportSawali.identifiant(c))     // le fil du profil est conservé
+        assertTrue(SupportSawali.masque(c).isNotEmpty())               // son passé ne revient pas sur la page verrouillée
+        m.edit().clear().commit()
+        assertEquals(SupportSawali.identifiant(c), SupportSawali.identifiant(c))
+        assertEquals("", SupportSawali.masque(c))
     }
 }
