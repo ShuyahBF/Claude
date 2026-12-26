@@ -82,8 +82,13 @@ fun PiedAccueil() {
         Text("Version ${BuildConfig.VERSION_NAME} · déployée le ${BuildConfig.DEPLOYE_LE}", fontSize = 12.sp, color = Color.Gray)
         Row {
             TextButton(onClick = { ouvrir(contexte, "mailto:contact@sawalismartsystems.com") }) { Icon(Icons.Filled.Email, null); Text(" Nous Écrire") }
-            TextButton(onClick = { ouvrir(contexte, "tel:+22625658165") }) { Icon(Icons.Filled.SupportAgent, null); Text(" +226 25 65 81 65") }
+            TextButton(onClick = { ouvrir(contexte, "tel:+22625658165") }) { Icon(Icons.Filled.Phone, null); Text(" +226 25 65 81 65") }
         }
-        TextButton(onClick = { ouvrir(contexte, "https://sawalismartsystems.com") }) { Text("Powered by Sawali Smart Systems", fontSize = 12.sp) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { ouvrir(contexte, "https://sawalismartsystems.com") }, modifier = Modifier.weight(1f)) {
+                Text("Powered by Sawali Smart Systems", fontSize = 12.sp)
+            }
+            BoutonSupport()                             // en bas à droite, comme sur auRor
+        }
     }
 }
