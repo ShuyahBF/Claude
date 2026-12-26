@@ -6,6 +6,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -65,7 +68,7 @@ fun SectionTrajets(modele: Modele, profil: Profil) {
             Icon(Icons.Filled.RestartAlt, null); Spacer(Modifier.width(8.dp)); Text("Reprendre Après Redémarrage")
         }
     }
-    SuiviParent(profil.suiviTrajets)
+    SuiviParent(profil.suiviTrajets, profil.nom)
     OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { voir = true }) {
         Icon(Icons.Filled.Place, null); Spacer(Modifier.width(8.dp)); Text("Voir et partager mes trajets")
     }
@@ -91,12 +94,14 @@ fun SectionTrajets(modele: Modele, profil: Profil) {
 
 /** Inviter un parent, voir s'il a accepté, arrêter. */
 @Composable
-private fun SuiviParent(enregistrement: Boolean) {
+private fun SuiviParent(enregistrement: Boolean, nom: String) {
     val contexte = LocalContext.current
     val portee = rememberCoroutineScope()
     var actif by remember { mutableStateOf(Suivi.actif(contexte)) }
     var parent by remember { mutableStateOf(Suivi.acceptePar(contexte)) }
     var expliquer by remember { mutableStateOf(false) }
+    var parWhatsApp by remember { mutableStateOf(false) }         // fenêtre « numéro du parent » d'un suivi déjà créé
+    var numero by remember { mutableStateOf("") }
     var enCours by remember { mutableStateOf(false) }
     fun message(t: String) = Toast.makeText(contexte, t, Toast.LENGTH_LONG).show()
     fun relu() { actif = Suivi.actif(contexte); parent = Suivi.acceptePar(contexte) }
@@ -130,25 +135,54 @@ private fun SuiviParent(enregistrement: Boolean) {
             }) { Icon(Icons.Filled.Refresh, null); Text(" Actualiser") }
             if (parent.isEmpty()) OutlinedButton(onClick = { envoyerLien(Suivi.lien(contexte)) }) { Icon(Icons.Filled.Send, null); Text(" Le lien") }
         }
+        if (parent.isEmpty()) OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !enCours, onClick = { parWhatsApp = true }) {
+            Icon(Icons.Filled.Chat, null); Text(" WhatsApp Par Liluvine")
+        }
         TextButton(enabled = !enCours, onClick = {
             action("Arrêt du suivi en cours…") { if (Suivi.arreter(contexte)) "Suivi arrêté, positions effacées du serveur." else "Serveur injoignable : réessayez pour effacer." }
         }) { Icon(Icons.Filled.LinkOff, null); Text(" Arrêter le suivi") }
+    }
+
+    /** Crée le suivi si besoin, puis demande à Liluvine d'écrire au parent. */
+    fun inviter(creer: Boolean) {
+        val tel = numero.trim()
+        action("Envoi de l'invitation en cours…") {
+            if (creer) Suivi.creer(contexte)
+            Suivi.inviter(contexte, tel, nom)
+        }
     }
 
     if (expliquer) AlertDialog(
         onDismissRequest = { expliquer = false },
         title = { Text("Inviter un parent ?") },
         text = {
-            Text("Après son accord, votre parent verra vos positions pendant vos déplacements. Elles partent chiffrées : seul son lien permet de les lire. " +
-                "Elles s'effacent du serveur après 7 jours sans envoi, et vous pouvez arrêter à tout moment.")
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Après son accord, votre parent verra vos positions pendant vos déplacements. Elles partent chiffrées et se lisent avec son lien, " +
+                    "que Liluvine lui envoie par WhatsApp : ne le partagez avec personne d'autre. " +
+                    "Elles s'effacent du serveur après 7 jours sans envoi, et vous pouvez arrêter à tout moment.")
+                Champ(numero, { numero = it }, "WhatsApp du parent", Icons.Filled.Phone, "70 00 00 00", KeyboardType.Phone)
+                TextButton(onClick = {
+                    expliquer = false
+                    action("Création du lien en cours…") { envoyerLien(Suivi.creer(contexte)); "Lien créé : envoyez-le à votre parent." }
+                }) { Icon(Icons.Filled.Send, null); Text(" Envoyer Le Lien Moi-Même") }
+            }
         },
         confirmButton = {
-            TextButton(onClick = {
-                expliquer = false
-                action("Création du lien en cours…") { envoyerLien(Suivi.creer(contexte)); "Lien créé : envoyez-le à votre parent." }
-            }) { Text("J'accepte") }
+            TextButton(enabled = numero.count { it.isDigit() } >= 8, onClick = { expliquer = false; inviter(creer = true) }) {
+                Text("J'accepte, Envoyer")
+            }
         },
         dismissButton = { TextButton(onClick = { expliquer = false }) { Text("Annuler") } },
+    )
+
+    if (parWhatsApp) AlertDialog(
+        onDismissRequest = { parWhatsApp = false },
+        title = { Text("Envoyer par Liluvine") },
+        text = { Champ(numero, { numero = it }, "WhatsApp du parent", Icons.Filled.Phone, "70 00 00 00", KeyboardType.Phone) },
+        confirmButton = {
+            TextButton(enabled = numero.count { it.isDigit() } >= 8, onClick = { parWhatsApp = false; inviter(creer = false) }) { Text("Envoyer") }
+        },
+        dismissButton = { TextButton(onClick = { parWhatsApp = false }) { Text("Annuler") } },
     )
 }
 

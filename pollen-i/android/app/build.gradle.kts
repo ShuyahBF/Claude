@@ -15,8 +15,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // versionCode : +1 à chaque APK livré
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.4.0"
         // Adresse du serveur de suivi (pollen-i/serveur, hébergé sur Render)
         buildConfigField("String", "API_SUIVI", "\"https://polleni-api.onrender.com\"")
     }
@@ -44,7 +44,7 @@ android {
     }
 
     buildFeatures { compose = true
-        buildConfig = true; buildConfig = true }
+        buildConfig = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
     // Les tests dessinent les écrans sur le PC : ils ont besoin des ressources de l'application
     testOptions { unitTests.isIncludeAndroidResources = true }

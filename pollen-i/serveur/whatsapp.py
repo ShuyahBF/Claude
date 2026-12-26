@@ -1,0 +1,46 @@
+"""Envoi de l'invitation au parent par la « Transmission WhatsApp » de Liluvine (SAWALI), requête signée."""
+import hashlib
+import hmac
+import json
+import os
+import re
+import time
+
+import httpx
+from fastapi import HTTPException
+
+
+def normaliser_numero(brut: str):
+    """8 chiffres = Burkina Faso (+226) ; sinon numéro international avec « + » ou « 00 ». None si invalide."""
+    n = re.sub(r"[\s.\-()]", "", brut or "")
+    if n.startswith("00"):
+        n = "+" + n[2:]
+    if re.fullmatch(r"\d{8}", n):
+        return "+226" + n
+    if re.fullmatch(r"226\d{8}", n):
+        return "+" + n
+    return n if re.fullmatch(r"\+\d{10,15}", n) else (("+" + n) if re.fullmatch(r"\d{10,15}", n) else None)
+
+
+async def envoyer_invitation(identifiant: str, numero: str, nom: str, lien: str, transport=None):
+    cle = os.environ.get("LILUVINE_WA_HMAC", "").strip()
+    if not cle:
+        raise HTTPException(503, "L'envoi par Liluvine n'est pas encore activé. Utilisez « Envoyer le lien moi-même ».")
+    message = (f"{nom} vous propose de suivre ses trajets avec Pollen-i, pour sa sécurité. "
+               f"Ouvrez ce lien pour accepter (ne le partagez pas) : {lien}")
+    corps = json.dumps({"id": identifiant, "to": numero, "source": f"Pollen-i — {nom}"[:60], "message": message}, ensure_ascii=False)
+    ts = str(int(time.time()))
+    entetes = {"Content-Type": "application/json", "X-Emetteur": "polleni", "X-Timestamp": ts,
+               "X-Signature": hmac.new(cle.encode(), f"{ts}.{corps}".encode(), hashlib.sha256).hexdigest()}
+    sawali = os.environ.get("SAWALI_URL", "https://api.sawalismartsystems.com").rstrip("/")
+    try:
+        async with httpx.AsyncClient(timeout=60, transport=transport) as client:
+            r = await client.post(f"{sawali}/api/webhook/liluvine-send", content=corps.encode(), headers=entetes)
+    except httpx.HTTPError:
+        raise HTTPException(502, "Liluvine est injoignable : réessayez dans un instant.")
+    if r.status_code == 409:
+        raise HTTPException(409, "Ce numéro a demandé à ne plus recevoir de messages.")
+    if r.status_code == 429:
+        raise HTTPException(429, "Trop de messages envoyés à ce numéro : réessayez plus tard.")
+    if r.status_code >= 400:
+        raise HTTPException(502, "Liluvine n'a pas pu envoyer le message. Utilisez « Envoyer le lien moi-même ».")
