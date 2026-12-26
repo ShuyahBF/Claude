@@ -22,7 +22,12 @@ class MainActivity : FragmentActivity() {
         super.onStart()
         modele.auRetour()
         // À chaque ouverture, on réarme l'alarme (certains téléphones les suppriment)
-        lifecycleScope.launch { Rappels.programmer(applicationContext) }
+        lifecycleScope.launch {
+            Rappels.programmer(applicationContext)
+            // Reprise de l'enregistrement des trajets (après un redémarrage, par exemple)
+            val p = Base.ouvrir(applicationContext).acces().lireProfil()
+            if (p?.suiviTrajets == true) ServiceTrajets.demarrer(applicationContext)
+        }
     }
 
     override fun onStop() { super.onStop(); if (!isChangingConfigurations) modele.enArrierePlan() }

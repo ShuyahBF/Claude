@@ -2,6 +2,8 @@ package com.ouoba.polleni
 
 import android.content.Context
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 // ===== Les « fichiers de données » (équivalent d'une analyse HFSQL) =====
@@ -23,6 +25,34 @@ data class Profil(
     val alerteFin: Boolean = true,
     val meilleurePeriode: Periode = Periode.MATIN,
     val dureeMaxHeures: Int = 2,
+    /** Alerte : volume (0 à 100), son ou musique choisi (vide = son du téléphone), sonner même en mode silencieux. */
+    val volume: Int = 80,
+    val sonUri: String = "",
+    val sonNom: String = "",
+    val sonneEnSilencieux: Boolean = false,
+    /** Enregistrement des trajets : désactivé tant que l'apprenant (ou son parent) ne l'a pas demandé. */
+    val suiviTrajets: Boolean = false,
+)
+
+/** Une page de cours photographiée (ou importée), rangée par matière et chapitre. */
+@Entity
+data class Cours(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val matiereId: Long,
+    val chapitre: String = "",
+    val fichier: String,          // nom du fichier image dans le dossier « cours » de l'application
+    val note: String = "",
+    val ajouteLe: Long,           // date et heure en millisecondes
+)
+
+/** Un point d'un trajet. */
+@Entity
+data class Position(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val quand: Long,
+    val latitude: Double,
+    val longitude: Double,
+    val precisionMetres: Int,
 )
 
 /** Une matière. Coefficient 1 par défaut. Semestre, UE et crédits ne servent qu'au régime LMD. */
@@ -94,6 +124,15 @@ interface Acces {
     @Query("DELETE FROM Seance") suspend fun viderSeances()
     @Query("DELETE FROM Seance WHERE matiereId = :id") suspend fun supprimerSeancesDe(id: Long)
 
+    @Query("SELECT * FROM Cours ORDER BY ajouteLe") fun cours(): Flow<List<Cours>>
+    @Upsert suspend fun enregistrer(c: Cours)
+    @Delete suspend fun supprimer(c: Cours)
+
+    @Query("SELECT * FROM Position ORDER BY quand DESC") fun positions(): Flow<List<Position>>
+    @Insert suspend fun ajouter(p: Position)
+    @Query("DELETE FROM Position WHERE quand < :limite") suspend fun purgerPositions(limite: Long)
+    @Query("DELETE FROM Position") suspend fun viderPositions()
+
     /** Remplace tout le planning d'un seul bloc (transaction : tout ou rien). */
     @Transaction suspend fun remplacerPlanning(s: List<Seance>) { viderSeances(); ajouterSeances(s) }
 
@@ -106,16 +145,27 @@ interface Acces {
 }
 
 /** La base de données du téléphone. */
-@Database(entities = [Profil::class, Matiere::class, Creneau::class, Seance::class], version = 1, exportSchema = false)
+@Database(entities = [Profil::class, Matiere::class, Creneau::class, Seance::class, Cours::class, Position::class], version = 2, exportSchema = false)
 abstract class Base : RoomDatabase() {
     abstract fun acces(): Acces
 
     companion object {
         @Volatile private var instance: Base? = null
 
+        /** Passage de la version 1 à la version 2 : on ajoute des colonnes et des fichiers, sans rien perdre. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                listOf("volume INTEGER NOT NULL DEFAULT 80", "sonUri TEXT NOT NULL DEFAULT ''", "sonNom TEXT NOT NULL DEFAULT ''",
+                    "sonneEnSilencieux INTEGER NOT NULL DEFAULT 0", "suiviTrajets INTEGER NOT NULL DEFAULT 0")
+                    .forEach { db.execSQL("ALTER TABLE Profil ADD COLUMN $it") }
+                db.execSQL("CREATE TABLE IF NOT EXISTS `Cours` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `matiereId` INTEGER NOT NULL, `chapitre` TEXT NOT NULL, `fichier` TEXT NOT NULL, `note` TEXT NOT NULL, `ajouteLe` INTEGER NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `Position` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `quand` INTEGER NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `precisionMetres` INTEGER NOT NULL)")
+            }
+        }
+
         /** Une seule connexion ouverte pour toute l'application. */
         fun ouvrir(contexte: Context): Base = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(contexte.applicationContext, Base::class.java, "polleni.db").build().also { instance = it }
+            instance ?: Room.databaseBuilder(contexte.applicationContext, Base::class.java, "polleni.db").addMigrations(MIGRATION_1_2).build().also { instance = it }
         }
     }
 }

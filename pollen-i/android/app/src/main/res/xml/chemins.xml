@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Seul le dossier des cours est partagé avec l'appareil photo, et seulement le temps de la prise de vue. -->
+<paths>
+    <files-path name="cours" path="cours/" />
+</paths>

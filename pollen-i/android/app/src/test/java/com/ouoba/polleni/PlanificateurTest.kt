@@ -77,4 +77,9 @@ class PlanificateurTest {
         assertTrue(Securite.verifier("1234", p))
         assertFalse(Securite.verifier("1235", p))
     }
+
+    @Test fun lesTrajetsSontGardes30JoursEtPartagesParUnLienDeCarte() {
+        assertEquals(0L, limiteConservation(30 * 86_400_000L))
+        assertEquals("https://maps.google.com/?q=12.371400,-1.519700", lienCarte(12.3714, -1.5197))
+    }
 }

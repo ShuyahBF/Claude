@@ -36,7 +36,7 @@ class EcransTest {
         modele.creerCompte("BADINI Awa", "Terminale D", "", Niveau.MOYEN, "1234", false)
         attendre("Mon Planning")
 
-        regle.onNodeWithText("Mes Horaires").performClick()
+        regle.onNodeWithText("Horaires").performClick()
         regle.onNodeWithText("Partir de 7h-10h", substring = true).performClick()
         attendre("Lundi")
         regle.onNodeWithText("Nouveau").performClick()
@@ -55,11 +55,18 @@ class EcransTest {
         regle.onNodeWithText("Semaine").performClick()
         attendre("Horaire")
 
+        regle.onNodeWithText("Cours").performClick()
+        attendre("Photographier")
+
         regle.onNodeWithText("Profil").performClick()
         attendre("Alertes De Liluvine")
+        attendre("Volume : 80 %")
+        regle.onNodeWithText("Voir et partager mes trajets").performScrollTo().performClick()
+        attendre("Aucun point enregistré")
+        regle.onNodeWithText("Fermer").performClick()
 
         // L'alerte du lundi à 7 h produit bien une notification
-        runBlocking { Rappels.sonner(application, LocalDateTime.of(2026, 12, 28, 7, 0)) }
+        runBlocking { Rappels.afficher(application, 5, "Liluvine : c'est l'heure !", "Essai") ; Rappels.sonner(application, LocalDateTime.of(2026, 12, 28, 7, 0)) }
         val notifications = shadowOf(application.getSystemService(NotificationManager::class.java)).allNotifications
         assertTrue(notifications.any { it.extras.getString("android.title") == "Liluvine : c'est l'heure !" })
     }
