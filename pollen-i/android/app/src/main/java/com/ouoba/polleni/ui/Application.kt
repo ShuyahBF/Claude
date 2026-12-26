@@ -66,6 +66,7 @@ private fun BarreAppli(actions: @Composable RowScope.() -> Unit = {}) {
 private fun SousLaBarre(actions: @Composable RowScope.() -> Unit = {}, contenu: @Composable BoxScope.() -> Unit) {
     Column(Modifier.fillMaxSize()) {
         BarreAppli(actions)
+        BandeauMiseAJour()
         Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.statusBars), content = contenu)
     }
 }
@@ -102,12 +103,23 @@ private fun Principal(modele: Modele, rappels: Boolean) {
     LaunchedEffect(onglet) { vu = derniereVisite(contexte) }
     val nouveaux = if (onglet == Onglet.ACTUALITES) 0 else nouveautes(articles, sources, vu)
 
+    var quitter by remember { mutableStateOf(false) }
+    if (quitter) AlertDialog(
+        onDismissRequest = { quitter = false },
+        title = { Text("Quitter Pollen-i ?") },
+        text = { Text("L'application se ferme et redemandera votre mot de passe. Vos alertes restent actives.") },
+        confirmButton = { Button(onClick = { quitter = false; modele.verrouiller(); (contexte as? android.app.Activity)?.finishAndRemoveTask() }) {
+            Icon(Icons.Filled.ExitToApp, null); Text(" Quitter") } },
+        dismissButton = { TextButton(onClick = { quitter = false }) { Text("Annuler") } },
+    )
+
     SousLaBarre({
         listOf(Onglet.CRENEAUX, Onglet.PROFIL).forEach { o ->
             IconButton(onClick = { onglet = o }, modifier = Modifier.semantics { selected = o == onglet }) {
                 Icon(o.picto, o.libelle, tint = if (o == onglet) Miel else Color.White)
             }
         }
+        IconButton(onClick = { quitter = true }) { Icon(Icons.Filled.ExitToApp, "Quitter", tint = Color.White) }
     }) {
         // Depuis un écran du menu « Plus », la touche Retour ramène au menu
         BackHandler(onglet.dansPlus) { onglet = Onglet.PLUS }
