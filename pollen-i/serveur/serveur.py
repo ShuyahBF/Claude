@@ -29,6 +29,7 @@ from pydantic import BaseModel, Field
 from comptes import monter_comptes
 from depot import DepotMongo
 from ocr import monter_ocr
+from support import monter_support
 from presse import monter_presse
 from publicites import monter_publicites
 from whatsapp import envoyer_invitation, normaliser_numero, retour_authentique
@@ -90,6 +91,7 @@ def creer_application(depot=None, transport=None) -> FastAPI:
 
     monter_presse(app, base)
     monter_ocr(app, base, transport)
+    monter_support(app, transport)
     monter_comptes(app, base, transport)
 
     async def fiche_de(id_: str, jeton: str, roles):

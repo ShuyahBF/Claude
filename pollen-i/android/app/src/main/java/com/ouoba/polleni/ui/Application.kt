@@ -8,6 +8,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -76,11 +78,20 @@ fun Application(modele: Modele) {
     val lu by modele.profil.collectAsState()
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         val profil = lu?.profil
-        when {
-            lu == null -> SousLaBarre {}                         // lecture de la base en cours
-            profil == null -> SousLaBarre { EcranInscription(modele) }
-            !modele.ouvert -> SousLaBarre { EcranVerrou(modele, profil) }
-            else -> Principal(modele, profil.rappels)
+        // Profil ouvert : la discussion du support porte son nom et son numéro ; sinon celle de la page d'ouverture
+        val ouvert = profil != null && modele.ouvert
+        val nomProfil = if (ouvert) profil!!.nom else ""
+        val numeroProfil = if (ouvert) profil!!.whatsapp else ""
+        CompositionLocalProvider(LocalSupport provides rememberSupport(ouvert, nomProfil)) {
+            Box(Modifier.fillMaxSize()) {
+                when {
+                    lu == null -> SousLaBarre {}                         // lecture de la base en cours
+                    profil == null -> SousLaBarre { EcranInscription(modele) }
+                    !modele.ouvert -> SousLaBarre { EcranVerrou(modele, profil) }
+                    else -> Principal(modele, profil.rappels)
+                }
+                key(ouvert) { FenetreSupport(nomProfil, numeroProfil) }
+            }
         }
     }
 }
@@ -119,6 +130,7 @@ private fun Principal(modele: Modele, rappels: Boolean) {
                 Icon(o.picto, o.libelle, tint = if (o == onglet) Miel else Color.White)
             }
         }
+        BoutonSupport(Color.White)
         IconButton(onClick = { quitter = true }) { Icon(Icons.Filled.ExitToApp, "Quitter", tint = Color.White) }
     }) {
         // Depuis un écran du menu « Plus », la touche Retour ramène au menu
@@ -144,19 +156,24 @@ private fun Principal(modele: Modele, rappels: Boolean) {
     }
 }
 
-/** Le menu « Plus » : les autres services de Pollen-i. */
+/** Le menu « Plus » : les autres services de Pollen-i, en pictogrammes posés sur la page (aucun fond de bouton). */
 @Composable
-private fun EcranPlus(nouveaux: Int, ouvrir: (Onglet) -> Unit) {
-    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+internal fun EcranPlus(nouveaux: Int, ouvrir: (Onglet) -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Plus De Services", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Onglet.entries.filter { it.dansPlus }.forEach { o ->
-            Card(Modifier.fillMaxWidth().clickable { ouvrir(o) }) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(o.picto, null, tint = Feuille)
-                    Spacer(Modifier.width(12.dp))
-                    Text(o.libelle, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    if (o == Onglet.ACTUALITES && nouveaux > 0) { Spacer(Modifier.weight(1f)); Compteur(nouveaux) }
+        Onglet.entries.filter { it.dansPlus }.chunked(3).forEach { rangee ->
+            Row(Modifier.fillMaxWidth()) {
+                rangee.forEach { o ->
+                    Column(Modifier.weight(1f).clickable(role = Role.Button) { ouvrir(o) }.padding(vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box {
+                            Icon(o.picto, null, tint = Feuille, modifier = Modifier.padding(horizontal = 10.dp).size(44.dp))
+                            if (o == Onglet.ACTUALITES && nouveaux > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(nouveaux) }
+                        }
+                        Text(o.libelle, fontSize = 12.sp, textAlign = TextAlign.Center)
+                    }
                 }
+                repeat(3 - rangee.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
