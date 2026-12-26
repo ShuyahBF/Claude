@@ -137,3 +137,11 @@ def test_invitation_non_remise(monkeypatch):
     assert c.get(url, headers=enfant).json()["remise"] == ""
     retour(2, "delivered")
     assert c.get(url, headers=enfant).json()["remise"] == "remise"
+
+
+def test_carte_servie_par_nous():
+    c = TestClient(creer_application(DepotMemoire()))
+    page = c.get("/suivre").text
+    assert "/carte/leaflet.js" in page and "unpkg" not in page and "cdn" not in page.lower()
+    assert c.get("/carte/leaflet.js").status_code == 200 and "text/css" in c.get("/carte/leaflet.css").headers["content-type"]
+    assert c.get("/carte/serveur.py").status_code == 404
