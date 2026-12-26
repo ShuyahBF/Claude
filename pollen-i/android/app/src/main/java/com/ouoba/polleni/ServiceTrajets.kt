@@ -52,7 +52,7 @@ class ServiceTrajets : Service(), LocationListener {
         gestion.createNotificationChannel(NotificationChannel("trajets", "Enregistrement Des Trajets", NotificationManager.IMPORTANCE_LOW))
         val ouvrir = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val n = Notification.Builder(this, "trajets").setSmallIcon(R.drawable.ic_pollen).setContentTitle("Pollen-i enregistre vos trajets")
-            .setContentText("Pour votre sécurité. Profil → Sécurité pour arrêter.").setContentIntent(ouvrir).setOngoing(true).build()
+            .setContentText(if (Suivi.actif(this)) "Partagés avec votre parent. Profil → Ma Sécurité pour arrêter." else "Pour votre sécurité. Profil → Ma Sécurité pour arrêter.").setContentIntent(ouvrir).setOngoing(true).build()
         if (Build.VERSION.SDK_INT >= 29) startForeground(NUMERO, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION) else startForeground(NUMERO, n)
         if (!ecoute) {
             val positions = getSystemService(LocationManager::class.java)
@@ -72,6 +72,8 @@ class ServiceTrajets : Service(), LocationListener {
             val acces = Base.ouvrir(this@ServiceTrajets).acces()
             acces.ajouter(Position(quand = maintenant, latitude = l.latitude, longitude = l.longitude, precisionMetres = l.accuracy.toInt()))
             acces.purgerPositions(limiteConservation(maintenant))
+            // Suivi accepté par un parent : on envoie (sans réseau, les points partiront au prochain passage)
+            if (Suivi.actif(this@ServiceTrajets)) runCatching { Suivi.synchroniser(this@ServiceTrajets) }
         }
     }
 
@@ -94,7 +96,11 @@ class ServiceTrajets : Service(), LocationListener {
             contexte.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                 contexte.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
-        /** À appeler quand l'application est à l'écran (Android l'exige pour la localisation). */
+        /** Exigé pour reprendre sans que l'application soit ouverte : localisation « toujours autoriser ». */
+        fun autoriseEnFond(contexte: Context): Boolean = autorise(contexte) && (Build.VERSION.SDK_INT < 29 ||
+            contexte.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED)
+
+        /** Application à l'écran, ou redémarrage du téléphone avec « toujours autoriser ». */
         fun demarrer(contexte: Context) {
             if (autorise(contexte)) contexte.startForegroundService(Intent(contexte, ServiceTrajets::class.java))
         }

@@ -1,0 +1,63 @@
+"""Où les suivis sont gardés : MongoDB Atlas en production, la mémoire pour les tests.
+(Équivalent WinDev : un fichier « Suivi » avec sa clé unique « _id ».)"""
+from datetime import datetime, timezone
+
+
+class DepotMemoire:
+    """Utilisé par les tests : un simple dictionnaire."""
+
+    def __init__(self):
+        self.fiches = {}
+
+    async def preparer(self):
+        pass
+
+    async def creer(self, fiche):
+        self.fiches[fiche["_id"]] = fiche
+
+    async def lire(self, id_):
+        f = self.fiches.get(id_)
+        return None if f is None or f["expire"] < datetime.now(timezone.utc) else dict(f)
+
+    async def accepter(self, id_, champs):
+        """Vrai seulement pour la PREMIÈRE acceptation."""
+        f = self.fiches.get(id_)
+        if f is None or f.get("parent"):
+            return False
+        f.update(champs)
+        return True
+
+    async def ajouter(self, id_, points, maxi, expire):
+        f = self.fiches[id_]
+        f["points"] = (f["points"] + points)[-maxi:]
+        f["expire"] = expire
+
+    async def supprimer(self, id_):
+        self.fiches.pop(id_, None)
+
+
+class DepotMongo:
+    """Collection « suivis » : MongoDB efface tout seul les fiches expirées (index TTL)."""
+
+    def __init__(self, adresse, base="polleni"):
+        from motor.motor_asyncio import AsyncIOMotorClient
+        self.table = AsyncIOMotorClient(adresse, tz_aware=True)[base]["suivis"]
+
+    async def preparer(self):
+        await self.table.create_index("expire", expireAfterSeconds=0)
+
+    async def creer(self, fiche):
+        await self.table.insert_one(fiche)
+
+    async def lire(self, id_):
+        return await self.table.find_one({"_id": id_, "expire": {"$gt": datetime.now(timezone.utc)}})
+
+    async def accepter(self, id_, champs):
+        r = await self.table.update_one({"_id": id_, "parent": None}, {"$set": champs})
+        return r.modified_count == 1
+
+    async def ajouter(self, id_, points, maxi, expire):
+        await self.table.update_one({"_id": id_}, {"$push": {"points": {"$each": points, "$slice": -maxi}}, "$set": {"expire": expire}})
+
+    async def supprimer(self, id_):
+        await self.table.delete_one({"_id": id_})

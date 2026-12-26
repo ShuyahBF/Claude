@@ -167,6 +167,11 @@ class RecepteurRappels : BroadcastReceiver() {
                     }
                 }
                 Rappels.programmer(contexte, apres)
+                // Après un redémarrage (ou une mise à jour), l'enregistrement des trajets reprend tout seul
+                if (intention.action == Intent.ACTION_BOOT_COMPLETED || intention.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+                    val p = Base.ouvrir(contexte).acces().lireProfil()
+                    if (p?.suiviTrajets == true && ServiceTrajets.autoriseEnFond(contexte)) runCatching { ServiceTrajets.demarrer(contexte) }
+                }
             } finally {
                 suite.finish()
             }

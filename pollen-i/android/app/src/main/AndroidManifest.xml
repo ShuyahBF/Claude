@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Fiche d'identité de l'application : autorisations, écran principal et récepteur des rappels. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Alertes de Liluvine : notifications, heure exacte, vibration, reprise après redémarrage. Internet : uniquement pour lire les actualités. -->
+    <!-- Alertes de Liluvine : notifications, heure exacte, vibration, reprise après redémarrage. Internet : actualités, météo et suivi par un parent (positions chiffrées). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
@@ -15,6 +15,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Reprise des trajets après un redémarrage, seulement si l'apprenant choisit « Toujours autoriser » -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
     <!-- allowBackup=false : les données d'un apprenant (souvent mineur) ne partent pas dans une sauvegarde automatique -->

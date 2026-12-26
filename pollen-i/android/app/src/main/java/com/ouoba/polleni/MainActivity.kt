@@ -27,6 +27,7 @@ class MainActivity : FragmentActivity() {
             // Reprise de l'enregistrement des trajets (après un redémarrage, par exemple)
             val p = Base.ouvrir(applicationContext).acces().lireProfil()
             if (p?.suiviTrajets == true) ServiceTrajets.demarrer(applicationContext)
+            if (Suivi.actif(applicationContext)) runCatching { Suivi.synchroniser(applicationContext) }
         }
     }
 

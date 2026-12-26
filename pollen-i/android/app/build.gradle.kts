@@ -15,8 +15,10 @@ android {
         minSdk = 26
         targetSdk = 35
         // versionCode : +1 à chaque APK livré
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
+        // Adresse du serveur de suivi (pollen-i/serveur, hébergé sur Render)
+        buildConfigField("String", "API_SUIVI", "\"https://polleni-api.onrender.com\"")
     }
 
     // Signature avec la clé PERMANENTE de ShuyahStore, lue dans des variables d'environnement.
@@ -41,7 +43,8 @@ android {
         }
     }
 
-    buildFeatures { compose = true; buildConfig = true }
+    buildFeatures { compose = true
+        buildConfig = true; buildConfig = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
     // Les tests dessinent les écrans sur le PC : ils ont besoin des ressources de l'application
     testOptions { unitTests.isIncludeAndroidResources = true }

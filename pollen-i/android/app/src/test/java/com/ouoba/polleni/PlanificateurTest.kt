@@ -117,4 +117,14 @@ class PlanificateurTest {
         assertEquals("08:00,20:30", heuresPropres("20h30 8:00, 08:00"))
         assertNull(heuresPropres("25:00"))
     }
+
+    @Test fun laPositionChiffreePourLeParentNeSeLitPasEnClair() {
+        val p = Position(quand = 1, latitude = 12.3714, longitude = -1.5197, precisionMetres = 20)
+        val code = chiffrerPosition(ByteArray(32) { 7 }, p, ByteArray(12) { 1 })
+        val octets = java.util.Base64.getDecoder().decode(code)
+        val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(javax.crypto.Cipher.DECRYPT_MODE, javax.crypto.spec.SecretKeySpec(ByteArray(32) { 7 }, "AES"), javax.crypto.spec.GCMParameterSpec(128, octets, 0, 12))
+        assertEquals("12.3714;-1.5197;20", String(c.doFinal(octets, 12, octets.size - 12)))
+        assertFalse(code.contains("12.37"))
+    }
 }
