@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.WindowInsets
+import com.ouoba.polleni.BuildConfig
 import com.ouoba.polleni.Modele
 import com.ouoba.polleni.actualiser
 import com.ouoba.polleni.dernierPassage
@@ -43,8 +44,9 @@ enum class Onglet(val libelle: String, val picto: ImageVector, val enBas: Boolea
     PLANNING("Planning", Icons.Filled.CalendarMonth, enBas = true),
     MATIERES("Matières", Icons.Filled.MenuBook, enBas = true),
     COURS("Cours", Icons.Filled.PhotoCamera, enBas = true),
-    ECHEANCES("Échéances", Icons.Filled.Event, enBas = true),
+    EVAL("Eval", Icons.Filled.School, enBas = true),
     PLUS("Plus", Icons.Filled.Apps, enBas = true),
+    ECHEANCES("Échéances", Icons.Filled.Event, dansPlus = true),
     ACTUALITES("Actualités", Icons.Filled.Newspaper, dansPlus = true),
     MEDICAMENTS("Mes Médicaments", Icons.Filled.Medication, dansPlus = true),
     METEO("Météo", Icons.Filled.WbSunny, dansPlus = true),
@@ -142,6 +144,7 @@ private fun Principal(modele: Modele, rappels: Boolean) {
                     Onglet.MATIERES -> EcranMatieres(modele)
                     Onglet.COURS -> EcranCours(modele)
                     Onglet.ECHEANCES -> EcranEcheances(modele)
+                    Onglet.EVAL -> EcranEvaluation(modele)
                     Onglet.PLUS -> EcranPlus(nouveaux) { onglet = it }
                     Onglet.ACTUALITES -> EcranActualites(modele)
                     Onglet.MEDICAMENTS -> EcranMedicaments(modele)
@@ -182,7 +185,8 @@ internal fun EcranPlus(nouveaux: Int, ouvrir: (Onglet) -> Unit) {
 /** L'onglet actif, et lui seul : texte blanc en gras sur bleu marine, petit trait miel sous le texte. */
 @Composable
 private fun BarreOnglets(actif: Onglet, nouveaux: Int, choisir: (Onglet) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(Color.White).navigationBarsPadding().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxWidth().background(Color.White).navigationBarsPadding()) {
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Onglet.entries.filter { it.enBas }.forEach { o ->
             val choisi = o == actif
             val couleur = if (choisi) Color.White else Marine
@@ -202,6 +206,9 @@ private fun BarreOnglets(actif: Onglet, nouveaux: Int, choisir: (Onglet) -> Unit
                 }
             }
         }
+    }
+    Text("Version ${BuildConfig.VERSION_NAME}", fontSize = 10.sp, color = Color.Gray, textAlign = TextAlign.End,
+        modifier = Modifier.fillMaxWidth().padding(end = 8.dp, bottom = 2.dp))
     }
 }
 

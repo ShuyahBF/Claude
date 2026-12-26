@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field
 
 from comptes import monter_comptes
 from depot import DepotMongo
+from evaluation import monter_evaluation
 from ocr import monter_ocr
 from support import monter_support
 from presse import monter_presse
@@ -92,6 +93,7 @@ def creer_application(depot=None, transport=None) -> FastAPI:
     monter_presse(app, base)
     monter_ocr(app, base, transport)
     monter_support(app, transport)
+    monter_evaluation(app, base, transport)
     monter_comptes(app, base, transport)
 
     async def fiche_de(id_: str, jeton: str, roles):

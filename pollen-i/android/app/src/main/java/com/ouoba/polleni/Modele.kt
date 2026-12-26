@@ -30,6 +30,11 @@ class Modele(application: Application) : AndroidViewModel(application) {
     val seances = acces.seances().stateIn(viewModelScope, partage, emptyList())
 
     val cours = acces.cours().stateIn(viewModelScope, partage, emptyList())
+    val questions = acces.questions().stateIn(viewModelScope, partage, emptyList())
+    val reponses = acces.reponses().stateIn(viewModelScope, partage, emptyList())
+    fun enregistrer(q: Question) = viewModelScope.launch { acces.enregistrer(q) }
+    fun enregistrer(r: Reponse) = viewModelScope.launch { acces.enregistrer(r) }
+    fun supprimer(q: Question) = viewModelScope.launch { acces.supprimer(q) }
     val positions = acces.positions().stateIn(viewModelScope, partage, emptyList())
 
     val echeances = acces.echeances().stateIn(viewModelScope, partage, emptyList())

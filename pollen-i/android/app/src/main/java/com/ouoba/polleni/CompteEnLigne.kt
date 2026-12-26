@@ -67,7 +67,7 @@ object Chiffre {
 
 /** Lecture et remplacement des données du téléphone (équivalent WinDev : exporter puis recharger les fichiers). */
 object Donnees {
-    private val TABLES = listOf("Matiere", "Creneau", "Seance", "Cours", "Echeance", "Source", "Medicament", "Prise", "Entree")
+    private val TABLES = listOf("Matiere", "Creneau", "Seance", "Cours", "Echeance", "Source", "Medicament", "Prise", "Entree", "Question", "Reponse")
     // Propres à CE téléphone, jamais envoyés : verrou, empreinte, son choisi, enregistrement des trajets
     private val PROFIL = listOf("nom", "classe", "whatsapp", "niveau", "rappels", "delaiMinutes", "alerteFin", "meilleurePeriode",
         "dureeMaxHeures", "volume", "sonneEnSilencieux")

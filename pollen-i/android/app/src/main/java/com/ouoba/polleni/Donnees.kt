@@ -162,6 +162,33 @@ data class Seance(
     val statutSemaine: String = "",
 )
 
+/** Une question posée par Liluvine sur les cours d'une matière (« theme » = chapitre, vide = toute la matière). */
+@Entity
+data class Question(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val matiereId: Long,
+    val theme: String = "",
+    val question: String,
+    val attendu: String = "",
+    val creeLe: Long,
+)
+
+/** Une réponse évaluée : chaque essai est gardé, pour mesurer la progression. */
+@Entity
+data class Reponse(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val questionId: Long,
+    val quand: Long,
+    val texte: String,
+    val vocal: Boolean,
+    val delaiSec: Int,
+    val note: Double,
+    val exactitude: Double,
+    val qualite: Double,
+    val commentaire: String = "",
+    val corrige: String = "",
+)
+
 // ===== Les listes finies =====
 enum class Niveau(val libelle: String) { SIMPLE("Simple"), MOYEN("Moyen"), AVANCE("Avancé") }
 enum class Difficulte(val libelle: String, val facteur: Double) { FACILE("Facile", 1.0), MOYENNE("Moyenne", 1.25), DIFFICILE("Difficile", 1.5) }
@@ -232,6 +259,14 @@ interface Acces {
     @Upsert suspend fun enregistrer(e: Entree)
     @Delete suspend fun supprimer(e: Entree)
 
+    @Query("SELECT * FROM Question ORDER BY creeLe DESC, id") fun questions(): Flow<List<Question>>
+    @Upsert suspend fun enregistrer(q: Question)
+    @Delete suspend fun effacer(q: Question)
+    @Query("SELECT * FROM Reponse ORDER BY quand") fun reponses(): Flow<List<Reponse>>
+    @Insert suspend fun enregistrer(r: Reponse)
+    @Query("DELETE FROM Reponse WHERE questionId = :question") suspend fun viderReponses(question: Long)
+    @Transaction suspend fun supprimer(q: Question) { viderReponses(q.id); effacer(q) }
+
     /** Remplace tout le planning d'un seul bloc (transaction : tout ou rien). */
     @Transaction suspend fun remplacerPlanning(s: List<Seance>) { viderSeances(); ajouterSeances(s) }
 
@@ -244,7 +279,7 @@ interface Acces {
 }
 
 /** La base de données du téléphone. */
-@Database(entities = [Profil::class, Matiere::class, Creneau::class, Seance::class, Cours::class, Position::class, Echeance::class, Source::class, Article::class, Medicament::class, Prise::class, Entree::class], version = 5, exportSchema = false)
+@Database(entities = [Profil::class, Matiere::class, Creneau::class, Seance::class, Cours::class, Position::class, Echeance::class, Source::class, Article::class, Medicament::class, Prise::class, Entree::class, Question::class, Reponse::class], version = 6, exportSchema = false)
 abstract class Base : RoomDatabase() {
     abstract fun acces(): Acces
 
@@ -259,6 +294,14 @@ abstract class Base : RoomDatabase() {
                     .forEach { db.execSQL("ALTER TABLE Profil ADD COLUMN $it") }
                 db.execSQL("CREATE TABLE IF NOT EXISTS `Cours` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `matiereId` INTEGER NOT NULL, `chapitre` TEXT NOT NULL, `fichier` TEXT NOT NULL, `note` TEXT NOT NULL, `ajouteLe` INTEGER NOT NULL)")
                 db.execSQL("CREATE TABLE IF NOT EXISTS `Position` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `quand` INTEGER NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `precisionMetres` INTEGER NOT NULL)")
+            }
+        }
+
+        /** Version 6 : les questions de Liluvine et les réponses évaluées. */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `Question` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `matiereId` INTEGER NOT NULL, `theme` TEXT NOT NULL, `question` TEXT NOT NULL, `attendu` TEXT NOT NULL, `creeLe` INTEGER NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `Reponse` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `questionId` INTEGER NOT NULL, `quand` INTEGER NOT NULL, `texte` TEXT NOT NULL, `vocal` INTEGER NOT NULL, `delaiSec` INTEGER NOT NULL, `note` REAL NOT NULL, `exactitude` REAL NOT NULL, `qualite` REAL NOT NULL, `commentaire` TEXT NOT NULL, `corrige` TEXT NOT NULL)")
             }
         }
 
@@ -291,7 +334,7 @@ abstract class Base : RoomDatabase() {
 
         /** Une seule connexion ouverte pour toute l'application. */
         fun ouvrir(contexte: Context): Base = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(contexte.applicationContext, Base::class.java, "polleni.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
+            instance ?: Room.databaseBuilder(contexte.applicationContext, Base::class.java, "polleni.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { instance = it }
         }
     }
 }
