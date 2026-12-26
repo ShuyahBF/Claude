@@ -88,7 +88,12 @@ el('accepter').onclick = () => {
 
 if (!id || !invitation || !cle) erreur(new Error('Lien incomplet : ouvrez le lien reçu en entier.'));
 else if (localStorage.getItem(memoire)) lire().catch(erreur);
-else { el('message').textContent = ''; el('accord').hidden = false; }
+else {
+  // Déjà accepté par le bouton WhatsApp ? Alors on affiche directement ; sinon, la demande d'accord.
+  appeler('/ouvrir', { method: 'POST', body: JSON.stringify({ invitation }) })
+    .then((d) => { localStorage.setItem(memoire, d.jeton); return lire(); })
+    .catch(() => { el('message').textContent = ''; el('accord').hidden = false; });
+}
 </script>
 </body>
 </html>

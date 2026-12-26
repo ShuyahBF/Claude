@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 
 from depot import DepotMongo
 from publicites import monter_publicites
-from whatsapp import envoyer_invitation, normaliser_numero
+from whatsapp import envoyer_invitation, normaliser_numero, retour_authentique
 
 POINTS_MAX = 500
 CONSERVATION = timedelta(days=7)
@@ -41,6 +41,10 @@ class Accord(BaseModel):
     invitation: str = Field(min_length=10, max_length=80)
     nom: str = Field(min_length=2, max_length=60)
     accord: bool
+
+
+class Ouverture(BaseModel):
+    invitation: str = Field(min_length=10, max_length=80)
 
 
 class Invitation(BaseModel):
@@ -122,6 +126,42 @@ def creer_application(depot=None, transport=None) -> FastAPI:
             raise HTTPException(409, "Ce lien a déjà été utilisé. Demandez un nouveau lien à l'apprenant.")
         return {"jeton": jeton}
 
+    @app.post("/api/suivis/{id_}/ouvrir")
+    async def ouvrir(id_: str, demande: Ouverture):
+        """Parent ayant accepté par le bouton WhatsApp : le premier navigateur qui ouvre son lien reçoit le jeton."""
+        fiche = await (await base()).lire(id_)
+        if not fiche or not hmac.compare_digest(fiche["invitation_empreinte"], empreinte(demande.invitation)):
+            raise HTTPException(404, "Suivi introuvable ou arrêté.")
+        jeton = secrets.token_urlsafe(24)
+        if not await (await base()).ouvrir(id_, empreinte(jeton)):
+            raise HTTPException(409, "Lien pas encore accepté, ou déjà ouvert ailleurs.")
+        return {"jeton": jeton}
+
+    @app.post("/api/webhooks/liluvine-retour")
+    async def retour_liluvine(requete: Request, x_signature: Optional[str] = Header(None), x_timestamp: Optional[str] = Header(None)):
+        """Réponse du parent aux boutons « Accepter » / « Plus tard », transmise et signée par SAWALI."""
+        brut = await requete.body()
+        if not retour_authentique(brut, x_timestamp, x_signature):
+            raise HTTPException(401, "Signature refusée.")
+        try:
+            corps = json.loads(brut)
+            trouve = re.fullmatch(r"polleni-(.+)-\d", str(corps.get("id") or ""))
+        except (ValueError, AttributeError):
+            raise HTTPException(422, "Message illisible.")
+        if corps.get("type") != "invitation" or not trouve:
+            return {"ok": True}                                 # accusés de remise et autres retours : rien à faire
+        id_ = trouve.group(1)
+        fiche = await (await base()).lire(id_)
+        if not fiche:
+            raise HTTPException(404, "Suivi introuvable ou arrêté.")
+        if corps.get("choix") == "accepter" and not fiche["parent"]:
+            fin = re.sub(r"\D", "", str(corps.get("de") or ""))[-4:]
+            await (await base()).accepter(id_, {"parent": {"nom": f"votre parent (WhatsApp …{fin})",
+                                                            "le": datetime.now(timezone.utc).isoformat()}})
+        elif corps.get("choix") == "plus_tard":
+            await (await base()).noter(id_, {"reponse": "plus_tard"})
+        return {"ok": True}
+
     @app.post("/api/suivis/{id_}/inviter")
     async def inviter(id_: str, demande: Invitation, x_jeton: Optional[str] = Header(None)):
         """Liluvine envoie le lien d'accord sur le WhatsApp du parent. Le texte est fixe : seul le nom change."""
@@ -152,7 +192,7 @@ def creer_application(depot=None, transport=None) -> FastAPI:
     @app.get("/api/suivis/{id_}")
     async def etat(id_: str, x_jeton: Optional[str] = Header(None)):
         fiche, role = await fiche_de(id_, x_jeton, ("apprenant", "parent"))
-        reponse = {"accepte_par": (fiche["parent"] or {}).get("nom")}
+        reponse = {"accepte_par": (fiche["parent"] or {}).get("nom"), "reponse": fiche.get("reponse")}
         if role == "parent":                                # seul le parent relit les positions
             reponse["points"] = fiche["points"]
         return reponse

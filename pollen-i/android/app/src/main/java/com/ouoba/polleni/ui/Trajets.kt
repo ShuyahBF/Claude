@@ -124,7 +124,9 @@ private fun SuiviParent(enregistrement: Boolean, nom: String) {
         }
         if (!enregistrement) Text("Activez d'abord « Enregistrer mes trajets ».", fontSize = 12.sp)
     } else {
-        Text(if (parent.isEmpty()) "En attente de l'accord de votre parent." else "Suivi accepté par $parent.")
+        Text(if (parent.isNotEmpty()) "Suivi accepté par $parent."
+            else if (Suivi.plusTard(contexte)) "Votre parent a répondu « Plus tard »."
+            else "En attente de l'accord de votre parent.")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(enabled = !enCours, onClick = {
                 action("Actualisation en cours…") {
@@ -158,7 +160,7 @@ private fun SuiviParent(enregistrement: Boolean, nom: String) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Après son accord, votre parent verra vos positions pendant vos déplacements. Elles partent chiffrées et se lisent avec son lien, " +
-                    "que Liluvine lui envoie par WhatsApp : ne le partagez avec personne d'autre. " +
+                    "que Liluvine lui envoie par WhatsApp avec les boutons « Accepter » et « Plus tard ». " +
                     "Elles s'effacent du serveur après 7 jours sans envoi, et vous pouvez arrêter à tout moment.")
                 Champ(numero, { numero = it }, "WhatsApp du parent", Icons.Filled.Phone, "70 00 00 00", KeyboardType.Phone)
                 TextButton(onClick = {

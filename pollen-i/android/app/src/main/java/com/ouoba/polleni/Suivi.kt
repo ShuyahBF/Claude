@@ -34,6 +34,8 @@ object Suivi {
 
     fun actif(c: Context) = memoire(c).contains("id")
     fun acceptePar(c: Context): String = memoire(c).getString("parent", "")!!
+    /** Vrai si le parent a touché « Plus tard » sur WhatsApp. */
+    fun plusTard(c: Context) = memoire(c).getString("reponse", "") == "plus_tard"
 
     fun lien(c: Context): String = memoire(c).run {
         "${BuildConfig.API_SUIVI}/suivre#${getString("id", "")}.${getString("invitation", "")}.${getString("cle", "")}"
@@ -91,7 +93,7 @@ object Suivi {
             if (code == 404) { m.edit().clear().apply(); return@withLock }   // le parent a arrêté
             if (code != 200) return@withLock
             val parent = if (r.isNull("accepte_par")) "" else r.getString("accepte_par")
-            m.edit().putString("parent", parent).apply()
+            m.edit().putString("parent", parent).putString("reponse", if (r.isNull("reponse")) "" else r.optString("reponse")).apply()
             if (parent.isEmpty()) return@withLock
             val aEnvoyer = Base.ouvrir(c).acces().positionsDepuis(m.getLong("dernier", Long.MAX_VALUE))
             if (aEnvoyer.isEmpty()) return@withLock
