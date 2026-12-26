@@ -148,11 +148,19 @@ def creer_application(depot=None, transport=None) -> FastAPI:
             raise HTTPException(401, "Signature refusée.")
         try:
             corps = json.loads(brut)
-            trouve = re.fullmatch(r"polleni-(.+)-\d", str(corps.get("id") or ""))
+            trouve = re.fullmatch(r"polleni-(.+)-(\d)", str(corps.get("id") or ""))
         except (ValueError, AttributeError):
             raise HTTPException(422, "Message illisible.")
+        # Accusé de remise d'une invitation : WhatsApp peut accepter l'envoi puis refuser la remise quelques secondes après
+        if corps.get("type") == "statut" and trouve:
+            remise = {"failed": "non_remise", "delivered": "remise", "read": "remise"}.get(str(corps.get("statut")))
+            fiche = remise and await (await base()).lire(trouve.group(1))
+            # Seule la DERNIÈRE invitation compte : un accusé en retard d'un envoi précédent est ignoré
+            if fiche and int(trouve.group(2)) >= fiche.get("invitations", 0):
+                await (await base()).noter(trouve.group(1), {"remise": remise})
+            return {"ok": True}
         if corps.get("type") != "invitation" or not trouve:
-            return {"ok": True}                                 # accusés de remise et autres retours : rien à faire
+            return {"ok": True}                                 # autres retours : rien à faire
         id_ = trouve.group(1)
         fiche = await (await base()).lire(id_)
         if not fiche:
@@ -189,13 +197,14 @@ def creer_application(depot=None, transport=None) -> FastAPI:
         par_numero[numero] = recentes + [time.time()]
         adresse = os.environ.get("ADRESSE_PUBLIQUE", "https://polleni-api.onrender.com").rstrip("/")
         lien = f"{adresse}/suivre#{id_}.{demande.invitation}.{demande.cle}"
+        await (await base()).noter(id_, {"remise": ""})     # nouvel envoi : l'ancien résultat ne vaut plus
         await envoyer_invitation(f"polleni-{id_}-{rang}", numero, nom, lien, transport)
         return {"envoye": True}
 
     @app.get("/api/suivis/{id_}")
     async def etat(id_: str, x_jeton: Optional[str] = Header(None)):
         fiche, role = await fiche_de(id_, x_jeton, ("apprenant", "parent"))
-        reponse = {"accepte_par": (fiche["parent"] or {}).get("nom"), "reponse": fiche.get("reponse")}
+        reponse = {"accepte_par": (fiche["parent"] or {}).get("nom"), "reponse": fiche.get("reponse"), "remise": fiche.get("remise") or ""}
         if role == "parent":                                # seul le parent relit les positions
             reponse["points"] = fiche["points"]
         return reponse

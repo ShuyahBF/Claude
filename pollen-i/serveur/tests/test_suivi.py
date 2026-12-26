@@ -106,9 +106,34 @@ def test_accord_par_le_bouton_whatsapp(monkeypatch):
     jeton = {"X-Jeton": s["jeton"]}
     assert retour("accepter", cle="autre").status_code == 401
     assert retour("plus_tard").status_code == 200
-    assert c.get(url, headers=jeton).json() == {"accepte_par": None, "reponse": "plus_tard"}
+    assert c.get(url, headers=jeton).json() == {"accepte_par": None, "reponse": "plus_tard", "remise": ""}
     assert retour("accepter").status_code == 200
     assert c.get(url, headers=jeton).json()["accepte_par"] == "votre parent (WhatsApp …1234)"
     parent = c.post(url + "/ouvrir", json={"invitation": s["invitation"]}).json()["jeton"]
     assert c.get(url, headers={"X-Jeton": parent}).json()["points"] == []
     assert c.post(url + "/ouvrir", json={"invitation": s["invitation"]}).status_code == 409     # une seule fois
+
+
+# L'élève voit qu'une invitation n'a pas été remise ; un accusé en retard d'un envoi précédent ne compte pas
+def test_invitation_non_remise(monkeypatch):
+    monkeypatch.setenv("LILUVINE_WA_HMAC", "cle-d-essai")
+    c = TestClient(creer_application(DepotMemoire(), transport=httpx.MockTransport(lambda r: httpx.Response(200, json={"ok": True}))))
+    s = c.post("/api/suivis").json()
+    url, enfant = f"/api/suivis/{s['id']}", {"X-Jeton": s["jeton"]}
+    envoi = {"telephone": "70000000", "nom": "BADINI Awa", "invitation": s["invitation"], "cle": "A" * 43}
+
+    def retour(rang, statut):
+        brut = json.dumps({"type": "statut", "id": f"polleni-{s['id']}-{rang}", "statut": statut}).encode()
+        ts = str(int(time.time()))
+        sig = hmac.new(b"cle-d-essai", ts.encode() + b"." + brut, hashlib.sha256).hexdigest()
+        assert c.post("/api/webhooks/liluvine-retour", content=brut, headers={"X-Timestamp": ts, "X-Signature": sig}).status_code == 200
+
+    assert c.post(url + "/inviter", json=envoi, headers=enfant).status_code == 200
+    retour(1, "failed")
+    assert c.get(url, headers=enfant).json()["remise"] == "non_remise"
+    assert c.post(url + "/inviter", json=envoi, headers=enfant).status_code == 200
+    assert c.get(url, headers=enfant).json()["remise"] == ""
+    retour(1, "failed")
+    assert c.get(url, headers=enfant).json()["remise"] == ""
+    retour(2, "delivered")
+    assert c.get(url, headers=enfant).json()["remise"] == "remise"
