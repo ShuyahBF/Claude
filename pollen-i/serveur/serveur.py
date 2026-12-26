@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field
 
 from depot import DepotMongo
@@ -222,6 +222,14 @@ def creer_application(depot=None, transport=None) -> FastAPI:
         await fiche_de(id_, x_jeton, ("apprenant", "parent"))
         await (await base()).supprimer(id_)
         return {"arrete": True}
+
+    # Bibliothèque de carte (Leaflet, licence dans carte/LICENSE) servie par nous : aucun script extérieur sur la page du parent
+    @app.get("/carte/{nom}")
+    async def carte(nom: str):
+        genre = {"leaflet.js": "text/javascript", "leaflet.css": "text/css"}.get(nom)     # liste fermée : aucun autre fichier
+        if not genre:
+            raise HTTPException(404, "Fichier introuvable")
+        return FileResponse(Path(__file__).parent / "carte" / nom, media_type=genre, headers={"Cache-Control": "public, max-age=86400"})
 
     @app.get("/suivre", response_class=HTMLResponse)
     async def page():
