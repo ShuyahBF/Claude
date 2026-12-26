@@ -75,6 +75,66 @@ class DepotMemoire:
     async def ecrire_presse(self, donnees):
         self.presse = donnees
 
+    # ----- Comptes des apprenants -----
+    comptes = None
+
+    def _c(self):
+        if self.comptes is None:
+            self.comptes, self.blocs, self.codes = {}, {}, {}
+        return self.comptes
+
+    async def lire_compte(self, id_):
+        f = self._c().get(id_)
+        return None if f is None else dict(f)
+
+    async def chercher_compte(self, champ, valeur):
+        for f in self._c().values():
+            v = f
+            for morceau in champ.split("."):
+                v = (v or {}).get(morceau)
+            if v == valeur:
+                return dict(f)
+        return None
+
+    async def ecrire_compte(self, compte):
+        self._c()[compte["_id"]] = dict(compte)
+
+    async def supprimer_compte(self, id_):
+        self._c().pop(id_, None)
+        for cle in [c for c in self.blocs if c[0] == id_]:
+            del self.blocs[cle]
+
+    async def avancer_version(self, id_, base_version, maj):
+        f = self._c()[id_]
+        if f.get("version", 0) != base_version:
+            return 0
+        f["version"], f["maj"] = base_version + 1, maj
+        return f["version"]
+
+    async def lire_bloc(self, compte, nom):
+        self._c()
+        return None if (compte, nom) not in self.blocs else {"contenu": self.blocs[(compte, nom)]}
+
+    async def ecrire_bloc(self, compte, nom, contenu):
+        self._c()
+        self.blocs[(compte, nom)] = contenu
+
+    async def garder_blocs(self, compte, noms):
+        for cle in [c for c in self.blocs if c[0] == compte and c[1] not in noms]:
+            del self.blocs[cle]
+
+    async def tailles(self, compte):
+        self._c()
+        return {n: len(v) for (c, n), v in self.blocs.items() if c == compte}
+
+    async def ecrire_code(self, empreinte, compte, expire):
+        self._c()
+        self.codes[empreinte] = {"compte": compte, "expire": expire}
+
+    async def prendre_code(self, empreinte):
+        self._c()
+        return self.codes.pop(empreinte, None)
+
 
 class DepotMongo:
     """Collection « suivis » : MongoDB efface tout seul les fiches expirées (index TTL)."""
@@ -85,10 +145,15 @@ class DepotMongo:
         self.table = bd["suivis"]
         self.presse = bd["presse"]                           # une seule fiche : le dernier passage des actualités
         self.compteurs = bd["compteurs"]                     # quotas (lecture des pages)
+        self.comptes, self.blocs, self.codes = bd["comptes"], bd["blocs"], bd["codes_google"]
 
     async def preparer(self):
         await self.table.create_index("expire", expireAfterSeconds=0)
         await self.compteurs.create_index("expire", expireAfterSeconds=0)
+        await self.comptes.create_index("identifiant", unique=True)
+        await self.comptes.create_index("google.sub", unique=True, sparse=True)
+        await self.blocs.create_index([("compte", 1), ("nom", 1)], unique=True)
+        await self.codes.create_index("efface_le", expireAfterSeconds=0)
 
     async def creer(self, fiche):
         await self.table.insert_one(fiche)
@@ -138,3 +203,40 @@ class DepotMongo:
 
     async def rendre(self, nom):
         await self.compteurs.update_one({"_id": nom}, {"$inc": {"n": -1}})
+
+    # ----- Comptes des apprenants -----
+    async def lire_compte(self, id_):
+        return await self.comptes.find_one({"_id": id_})
+
+    async def chercher_compte(self, champ, valeur):
+        return await self.comptes.find_one({champ: valeur})
+
+    async def ecrire_compte(self, compte):
+        await self.comptes.replace_one({"_id": compte["_id"]}, compte, upsert=True)
+
+    async def supprimer_compte(self, id_):
+        await self.blocs.delete_many({"compte": id_})
+        await self.comptes.delete_one({"_id": id_})
+
+    async def avancer_version(self, id_, base_version, maj):
+        r = await self.comptes.update_one({"_id": id_, "version": base_version}, {"$set": {"version": base_version + 1, "maj": maj}})
+        return base_version + 1 if r.modified_count == 1 else 0
+
+    async def lire_bloc(self, compte, nom):
+        return await self.blocs.find_one({"compte": compte, "nom": nom})
+
+    async def ecrire_bloc(self, compte, nom, contenu):
+        await self.blocs.update_one({"compte": compte, "nom": nom}, {"$set": {"contenu": contenu, "taille": len(contenu)}}, upsert=True)
+
+    async def garder_blocs(self, compte, noms):
+        await self.blocs.delete_many({"compte": compte, "nom": {"$nin": list(noms)}})
+
+    async def tailles(self, compte):
+        return {b["nom"]: b["taille"] async for b in self.blocs.find({"compte": compte}, {"nom": 1, "taille": 1})}
+
+    async def ecrire_code(self, empreinte, compte, expire):
+        await self.codes.insert_one({"_id": empreinte, "compte": compte, "expire": expire,
+                                     "efface_le": datetime.fromtimestamp(expire, timezone.utc)})
+
+    async def prendre_code(self, empreinte):
+        return await self.codes.find_one_and_delete({"_id": empreinte})

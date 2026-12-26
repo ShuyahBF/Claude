@@ -21,3 +21,7 @@ gradle :app:assembleRelease     # signé si les variables ANDROID_KEYSTORE_* son
 
 ## Page du parent : carte des trajets
 - Carte (Leaflet servi par `serveur/carte/`, fonds OpenStreetMap), choix de la journée, départ, dernière position, distance, durée, rejeu, tableau triable.
+
+## Compte en ligne (1.9.0)
+- Menu Plus → Mon Compte En Ligne : sauvegarde et synchronisation chiffrées sur le téléphone ; en cas de double modification, l’apprenant choisit.
+- Google : variables GOOGLE_CLIENT_ID et GOOGLE_CLIENT_SECRET dans Render (polleni-api) ; URI de redirection https://polleni-api.onrender.com/api/auth/google/retour. Sans elles, le bouton est masqué.

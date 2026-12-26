@@ -75,6 +75,7 @@ class Modele(application: Application) : AndroidViewModel(application) {
         getApplication<Application>().getSharedPreferences("suivi", 0).edit().clear().apply()
         getApplication<Application>().getSharedPreferences("presse", 0).edit().clear().apply()
         getApplication<Application>().getSharedPreferences("meteo", 0).edit().clear().apply()
+        getApplication<Application>().getSharedPreferences("compte", 0).edit().clear().apply()
         withContext(Dispatchers.IO) {
             Base.ouvrir(getApplication()).clearAllTables()
             dossierCours(getApplication()).deleteRecursively()

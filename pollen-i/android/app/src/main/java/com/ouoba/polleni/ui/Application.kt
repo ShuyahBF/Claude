@@ -47,6 +47,7 @@ enum class Onglet(val libelle: String, val picto: ImageVector, val enBas: Boolea
     MEDICAMENTS("Mes Médicaments", Icons.Filled.Medication, dansPlus = true),
     METEO("Météo", Icons.Filled.WbSunny, dansPlus = true),
     JOURNAL("Journal Intime", Icons.Filled.AutoStories, dansPlus = true),
+    COMPTE("Mon Compte En Ligne", Icons.Filled.CloudSync, dansPlus = true),
     CRENEAUX("Mes Horaires", Icons.Filled.Schedule),       // dans la barre du haut
     PROFIL("Mon Profil", Icons.Filled.Person),             // dans la barre du haut
 }
@@ -124,6 +125,7 @@ private fun Principal(modele: Modele, rappels: Boolean) {
                     Onglet.JOURNAL -> EcranJournal(modele)
                     Onglet.CRENEAUX -> EcranCreneaux(modele)
                     Onglet.PROFIL -> EcranProfil(modele)
+                    Onglet.COMPTE -> EcranCompte()
                 }
             }
         }
