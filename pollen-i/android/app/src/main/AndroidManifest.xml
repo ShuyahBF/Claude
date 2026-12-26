@@ -8,6 +8,14 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Sonnerie choisie par l'apprenant ; trajets (désactivés par défaut, notification visible en permanence) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+
     <!-- allowBackup=false : les données d'un apprenant (souvent mineur) ne partent pas dans une sauvegarde automatique -->
     <application
         android:label="Pollen-i"
@@ -21,6 +29,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <service android:name=".ServiceSonnerie" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+        <service android:name=".ServiceTrajets" android:exported="false" android:foregroundServiceType="location" />
+        <!-- Prête à l'appareil photo un emplacement pour enregistrer la page photographiée -->
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="com.ouoba.polleni.fichiers"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/chemins" />
+        </provider>
         <receiver android:name=".RecepteurRappels" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

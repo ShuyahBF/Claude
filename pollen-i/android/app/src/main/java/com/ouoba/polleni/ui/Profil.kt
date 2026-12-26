@@ -40,14 +40,19 @@ fun EcranProfil(modele: Modele) {
         if (p.rappels) {
             Liste("Me prévenir avant la séance", p.delaiMinutes, listOf(5, 10, 15, 30), { "$it minutes" }, { p = p.copy(delaiMinutes = it) })
             Coche("Me demander à la fin si la séance est faite", p.alerteFin) { p = p.copy(alerteFin = it) }
+            ReglagesSon(p) { p = it }
             OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
-                Rappels.afficher(contexte, 999_999, "Liluvine : essai", "Si vous entendez ce son, les alertes fonctionnent.")
+                // L'essai utilise les réglages affichés : on les enregistre, puis on sonne
+                modele.enregistrerProfil(p) {
+                    Rappels.alerter(contexte, 999_999, "Liluvine : essai", "Si vous entendez ce son, les alertes fonctionnent.")
+                }
             }) { Icon(Icons.Filled.NotificationsActive, null); Spacer(Modifier.width(8.dp)); Text("Essayer l'alerte") }
             // Certains téléphones coupent les applications fermées pour économiser la batterie
             TextButton(onClick = { contexte.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }) {
                 Text("Les alertes n'arrivent pas ? Réglages de batterie")
             }
         }
+        SectionTrajets(modele, p)
         if (biometriePossible(contexte)) Coche("Ouvrir avec mon empreinte ou mon visage", p.biometrie) { p = p.copy(biometrie = it) }
         if (p != origine) Text("Modifié, non enregistré", fontSize = 12.sp)
         Button(modifier = Modifier.fillMaxWidth(), enabled = p != origine && p.nom.isNotBlank(), onClick = {

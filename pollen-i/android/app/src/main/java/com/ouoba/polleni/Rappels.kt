@@ -58,12 +58,44 @@ object Rappels {
         gestion.createNotificationChannel(c)
     }
 
+    private const val CANAL_MELODIE = "liluvine_melodie"
+
+    /** Canal sans son : le son ou la musique choisi est joué par ServiceSonnerie, au volume choisi. */
+    private fun canalMelodie(gestion: NotificationManager) {
+        val c = NotificationChannel(CANAL_MELODIE, "Alertes De Liluvine (Mon Son)", NotificationManager.IMPORTANCE_HIGH)
+        c.setSound(null, null)
+        c.enableVibration(true)
+        c.vibrationPattern = longArrayOf(0, 500, 250, 500)
+        gestion.createNotificationChannel(c)
+    }
+
+    /** Affiche l'alerte et fait sonner. Si Android refuse le service sonore, on garde le son ordinaire. */
+    fun alerter(contexte: Context, numero: Int, titre: String, texte: String, seanceANoter: Long? = null) {
+        val i = Intent(contexte, ServiceSonnerie::class.java).putExtra("numero", numero).putExtra("titre", titre).putExtra("texte", texte)
+        seanceANoter?.let { i.putExtra("seance", it) }
+        try {
+            contexte.startForegroundService(i)
+        } catch (e: IllegalStateException) {
+            afficher(contexte, numero, titre, texte, seanceANoter)
+        }
+    }
+
     /** Affiche une alerte. Pour la fin d'une séance, deux boutons permettent de la noter sans ouvrir l'application. */
     fun afficher(contexte: Context, numero: Int, titre: String, texte: String, seanceANoter: Long? = null) {
         val gestion = contexte.getSystemService(NotificationManager::class.java)
         canal(gestion)
+        gestion.notify(numero, construire(contexte, CANAL, numero, titre, texte, seanceANoter).build())
+    }
+
+    /** La notification elle-même (utilisée aussi par le service sonore, sur le canal sans son). */
+    fun pourSonnerie(contexte: Context, numero: Int, titre: String, texte: String, seanceANoter: Long?): Notification.Builder {
+        canalMelodie(contexte.getSystemService(NotificationManager::class.java))
+        return construire(contexte, CANAL_MELODIE, numero, titre, texte, seanceANoter)
+    }
+
+    private fun construire(contexte: Context, canal: String, numero: Int, titre: String, texte: String, seanceANoter: Long?): Notification.Builder {
         val ouvrir = PendingIntent.getActivity(contexte, 0, Intent(contexte, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val n = Notification.Builder(contexte, CANAL).setSmallIcon(R.drawable.ic_pollen).setContentTitle(titre).setContentText(texte)
+        val n = Notification.Builder(contexte, canal).setSmallIcon(R.drawable.ic_pollen).setContentTitle(titre).setContentText(texte)
             .setStyle(Notification.BigTextStyle().bigText(texte)).setContentIntent(ouvrir).setAutoCancel(true)
             .setCategory(Notification.CATEGORY_REMINDER)
         if (seanceANoter != null) {
@@ -73,7 +105,7 @@ object Rappels {
                 n.addAction(Notification.Action.Builder(null, libelle, p).build())
             }
         }
-        gestion.notify(numero, n.build())
+        return n
     }
 
     /** Affiche les alertes prévues à ce moment-là. */
@@ -91,7 +123,7 @@ object Rappels {
                     Moment.DEBUT -> "Liluvine : c'est l'heure !" to "$prenom, place à $matiere jusqu'à ${heure(a.seance.fin)}."
                     Moment.FIN -> "Liluvine : séance terminée ?" to "$matiere : l'as-tu faite ?"
                 }
-                afficher(contexte, a.seance.id.toInt() * 4 + a.moment.ordinal, titre, texte, a.seance.id.takeIf { a.moment == Moment.FIN })
+                alerter(contexte, a.seance.id.toInt() * 4 + a.moment.ordinal, titre, texte, a.seance.id.takeIf { a.moment == Moment.FIN })
             }
     }
 }

@@ -29,7 +29,8 @@ import com.ouoba.polleni.Modele
 enum class Onglet(val libelle: String, val picto: ImageVector) {
     PLANNING("Planning", Icons.Filled.CalendarMonth),
     MATIERES("Matières", Icons.Filled.MenuBook),
-    CRENEAUX("Mes Horaires", Icons.Filled.Schedule),
+    COURS("Cours", Icons.Filled.PhotoCamera),
+    CRENEAUX("Horaires", Icons.Filled.Schedule),
     PROFIL("Profil", Icons.Filled.Person),
 }
 
@@ -59,6 +60,7 @@ private fun Principal(modele: Modele, rappels: Boolean) {
             when (onglet) {
                 Onglet.PLANNING -> EcranPlanning(modele)
                 Onglet.MATIERES -> EcranMatieres(modele)
+                Onglet.COURS -> EcranCours(modele)
                 Onglet.CRENEAUX -> EcranCreneaux(modele)
                 Onglet.PROFIL -> EcranProfil(modele)
             }

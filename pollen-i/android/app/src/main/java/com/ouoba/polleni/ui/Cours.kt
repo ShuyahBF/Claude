@@ -1,0 +1,148 @@
+package com.ouoba.polleni.ui
+
+import android.content.ActivityNotFoundException
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ouoba.polleni.*
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+// ===== Mes cours : pages photographiées depuis le cahier, rangées par matière et chapitre =====
+@Composable
+fun EcranCours(modele: Modele) {
+    val contexte = LocalContext.current
+    val matieres by modele.matieres.collectAsState()
+    val cours by modele.cours.collectAsState()
+    var matiere by rememberSaveable { mutableLongStateOf(0L) }
+    var chapitre by rememberSaveable { mutableStateOf("") }
+    var enCours by rememberSaveable { mutableStateOf("") }        // photo en train d'être prise
+    var ouvert by remember { mutableStateOf<Cours?>(null) }
+    val portee = rememberCoroutineScope()
+
+    if (matiere == 0L) matieres.firstOrNull()?.let { matiere = it.id }
+    val choix = matieres.map { it.id } + if (cours.any { c -> matieres.none { it.id == c.matiereId } }) listOf(-1L) else emptyList()
+    val pages = cours.filter { c ->
+        val dansLaMatiere = if (matiere == -1L) matieres.none { it.id == c.matiereId } else c.matiereId == matiere
+        dansLaMatiere && (chapitre.isBlank() || simplifier(c.chapitre).contains(simplifier(chapitre)))
+    }
+
+    fun ajouter(nom: String) =
+        modele.enregistrer(Cours(matiereId = matiere, chapitre = chapitre.trim(), fichier = nom, ajouteLe = System.currentTimeMillis()))
+
+    val photo = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { reussie ->
+        val fichier = File(dossierCours(contexte), enCours)
+        if (reussie && fichier.length() > 0) ajouter(enCours) else fichier.delete()
+    }
+    val galerie = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { adresses ->
+        if (adresses.isNotEmpty()) portee.launch {
+            Toast.makeText(contexte, "Importation en cours…", Toast.LENGTH_SHORT).show()
+            val noms = withContext(Dispatchers.IO) { adresses.mapNotNull { importer(contexte, it) } }
+            noms.forEach { ajouter(it) }
+            Toast.makeText(contexte, "${noms.size} page(s) ajoutée(s)", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Mes Cours", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        if (matieres.isEmpty()) {
+            Text("Créez d'abord vos matières (onglet « Matières »), puis photographiez vos cours.")
+            return@Column
+        }
+        Liste("Matière", matiere, choix, { id -> matieres.firstOrNull { it.id == id }?.nom ?: "Sans matière" }, { matiere = it })
+        Champ(chapitre, { chapitre = it }, "Chapitre (filtre, et rangement des nouvelles pages)", Icons.Filled.Bookmark)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(enabled = matiere > 0, onClick = {
+                enCours = nouveauNom()
+                try { photo.launch(adressePhoto(contexte, enCours)) }
+                catch (e: ActivityNotFoundException) { Toast.makeText(contexte, "Aucun appareil photo disponible", Toast.LENGTH_LONG).show() }
+            }) { Icon(Icons.Filled.PhotoCamera, null); Spacer(Modifier.width(6.dp)); Text("Photographier") }
+            OutlinedButton(enabled = matiere > 0, onClick = {
+                galerie.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }) { Icon(Icons.Filled.Image, null); Spacer(Modifier.width(6.dp)); Text("Importer") }
+        }
+        Text("${pages.size} page(s)", fontSize = 12.sp)
+        LazyVerticalGrid(GridCells.Adaptive(110.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(pages, key = { it.id }) { c ->
+                Column(Modifier.clickable { ouvert = c }) {
+                    Vignette(c.fichier, 220, Modifier.fillMaxWidth().aspectRatio(0.75f), ContentScale.Crop)
+                    Text(c.chapitre.ifBlank { "Sans chapitre" }, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+    ouvert?.let { c -> FenetrePage(c, matieres, modele) { ouvert = null } }
+}
+
+/** Image lue hors de l'écran (l'interface ne se fige pas). */
+@Composable
+private fun Vignette(nom: String, largeur: Int, modifier: Modifier, ajustement: ContentScale) {
+    val contexte = LocalContext.current
+    val image by produceState<android.graphics.Bitmap?>(null, nom, largeur) {
+        value = withContext(Dispatchers.IO) { lireImage(File(dossierCours(contexte), nom), largeur) }
+    }
+    Box(modifier, Alignment.Center) {
+        image?.let { Image(it.asImageBitmap(), "Page de cours", Modifier.fillMaxSize(), contentScale = ajustement) }
+            ?: Icon(Icons.Filled.Image, "Image en cours de lecture")
+    }
+}
+
+/** Voir une page (pincer pour agrandir), changer son chapitre, sa matière, sa note, ou la supprimer. */
+@Composable
+private fun FenetrePage(origine: Cours, matieres: List<Matiere>, modele: Modele, fermer: () -> Unit) {
+    var chapitre by remember { mutableStateOf(origine.chapitre) }
+    var note by remember { mutableStateOf(origine.note) }
+    var matiere by remember { mutableLongStateOf(origine.matiereId) }
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var decalageX by remember { mutableFloatStateOf(0f) }
+    var decalageY by remember { mutableFloatStateOf(0f) }
+    var confirmer by remember { mutableStateOf(false) }
+    val nouvelle = origine.copy(chapitre = chapitre.trim(), note = note.trim(), matiereId = matiere)
+
+    Fenetre("Page De Cours", Icons.Filled.MenuBook, fermer, valider = { modele.enregistrer(nouvelle); fermer() }, modifie = nouvelle != origine) {
+        Box(Modifier.fillMaxWidth().height(320.dp).clipToBounds().pointerInput(Unit) {
+            detectTransformGestures { _, deplacement, facteur, _ ->
+                zoom = (zoom * facteur).coerceIn(1f, 5f)
+                decalageX = if (zoom == 1f) 0f else decalageX + deplacement.x
+                decalageY = if (zoom == 1f) 0f else decalageY + deplacement.y
+            }
+        }) {
+            Vignette(origine.fichier, 1200, Modifier.fillMaxSize().graphicsLayer {
+                scaleX = zoom; scaleY = zoom; translationX = decalageX; translationY = decalageY
+            }, ContentScale.Fit)
+        }
+        Liste("Matière", matiere, matieres.map { it.id }, { id -> matieres.firstOrNull { it.id == id }?.nom ?: "Sans matière" }, { matiere = it })
+        Champ(chapitre, { chapitre = it }, "Chapitre", Icons.Filled.Bookmark)
+        Champ(note, { note = it }, "Ma note", Icons.Filled.Edit)
+        TextButton(onClick = { if (confirmer) { modele.supprimer(origine); fermer() } else confirmer = true }) {
+            Icon(Icons.Filled.Delete, null); Text(if (confirmer) "Toucher encore pour supprimer définitivement" else "Supprimer cette page")
+        }
+    }
+}

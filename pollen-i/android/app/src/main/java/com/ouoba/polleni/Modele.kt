@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import java.io.File
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,6 +28,9 @@ class Modele(application: Application) : AndroidViewModel(application) {
     val matieres = acces.matieres().stateIn(viewModelScope, partage, emptyList())
     val creneaux = acces.creneaux().stateIn(viewModelScope, partage, emptyList())
     val seances = acces.seances().stateIn(viewModelScope, partage, emptyList())
+
+    val cours = acces.cours().stateIn(viewModelScope, partage, emptyList())
+    val positions = acces.positions().stateIn(viewModelScope, partage, emptyList())
 
     // Verrouillage : l'application redemande le mot de passe après 5 minutes passées en arrière-plan
     var ouvert by mutableStateOf(false)
@@ -58,11 +62,15 @@ class Modele(application: Application) : AndroidViewModel(application) {
 
     /** « Mot de passe oublié » : sans serveur, la seule issue est de tout effacer. */
     fun toutEffacer() = viewModelScope.launch {
-        withContext(Dispatchers.IO) { Base.ouvrir(getApplication()).clearAllTables() }
+        ServiceTrajets.arreter(getApplication())
+        withContext(Dispatchers.IO) {
+            Base.ouvrir(getApplication()).clearAllTables()
+            dossierCours(getApplication()).deleteRecursively()
+        }
         rearmer()
     }
 
-    fun enregistrerProfil(p: Profil) = viewModelScope.launch { acces.enregistrer(p); rearmer() }
+    fun enregistrerProfil(p: Profil, apres: () -> Unit = {}) = viewModelScope.launch { acces.enregistrer(p); rearmer(); apres() }
     fun enregistrer(m: Matiere) = viewModelScope.launch { acces.enregistrer(m) }
     fun supprimer(m: Matiere) = viewModelScope.launch { acces.supprimerSeancesDe(m.id); acces.supprimer(m); rearmer() }
     fun enregistrer(c: Creneau) = viewModelScope.launch { acces.enregistrer(c) }
@@ -90,6 +98,13 @@ class Modele(application: Application) : AndroidViewModel(application) {
         message("Planning prêt : ${r.seances.size} séances, ${heure(total)} d'étude" +
             if (oubliees > 0) " ($oubliees matière(s) sans place : ajoutez des créneaux)" else "")
     }
+
+    fun enregistrer(c: Cours) = viewModelScope.launch { acces.enregistrer(c) }
+    fun supprimer(c: Cours) = viewModelScope.launch {
+        acces.supprimer(c)
+        withContext(Dispatchers.IO) { File(dossierCours(getApplication()), c.fichier).delete() }
+    }
+    fun effacerTrajets() = viewModelScope.launch { acces.viderPositions() }
 
     fun noter(s: Seance, statut: Statut) = viewModelScope.launch { acces.noter(s.id, statut, semaineDe()) }
 

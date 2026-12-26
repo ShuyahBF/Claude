@@ -15,8 +15,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // versionCode : +1 à chaque APK livré
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     // Signature avec la clé PERMANENTE de ShuyahStore, lue dans des variables d'environnement.
@@ -60,6 +60,9 @@ dependencies {
     // Empreinte digitale / visage (la biométrie ne quitte jamais le téléphone)
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.fragment:fragment-ktx:1.8.1")
+    // Orientation des photos (l'appareil photo note le sens dans le fichier)
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
+    implementation("androidx.core:core-ktx:1.13.1")
     // Base de données locale Room (au-dessus de SQLite)
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")
