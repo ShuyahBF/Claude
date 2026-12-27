@@ -368,9 +368,24 @@ abstract class Base : RoomDatabase() {
             }
         }
 
-        /** Une seule connexion ouverte pour toute l'application. */
+        private fun construire(contexte: Context, nom: String) = Room.databaseBuilder(contexte.applicationContext, Base::class.java, nom)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build()
+
+        /** MA base : une seule connexion pour toute l'application (alertes et travaux de fond s'en servent toujours). */
         fun ouvrir(contexte: Context): Base = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(contexte.applicationContext, Base::class.java, "polleni.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { instance = it }
+            instance ?: construire(contexte, "polleni.db").also { instance = it }
+        }
+
+        private val espaces = HashMap<String, Base>()
+
+        /** La base de l'espace d'un enfant suivi : un fichier à part. */
+        fun espace(contexte: Context, id: String): Base = synchronized(this) {
+            espaces.getOrPut(id) { construire(contexte, "suivi-$id.db") }
+        }
+
+        fun fermerEspace(contexte: Context, id: String) = synchronized(this) {
+            espaces.remove(id)?.close()
+            contexte.applicationContext.deleteDatabase("suivi-$id.db")
         }
     }
 }

@@ -24,7 +24,11 @@ class Modele(application: Application) : AndroidViewModel(application) {
     /** Écran demandé de l'extérieur (ex. « Réglages » de la fenêtre de concentration) ; repris puis effacé par l'affichage. */
     val ongletDemande = androidx.compose.runtime.mutableStateOf<String?>(null)
 
-    private val acces = Base.ouvrir(application).acces()
+    /** Demande de lien de suivi ouvert depuis la page reçue par le parent. */
+    val suiviDemande = androidx.compose.runtime.mutableStateOf<String?>(null)
+
+    // Les écrans montrent l'espace choisi : le mien, ou la copie d'un enfant suivi
+    private val acces = Espaces.base(application).acces()
     private val partage = SharingStarted.Eagerly
 
     val profil = acces.profil().map { Lu(it) }.stateIn(viewModelScope, partage, null)
@@ -54,7 +58,7 @@ class Modele(application: Application) : AndroidViewModel(application) {
     val journal = acces.journal().stateIn(viewModelScope, partage, emptyList())
 
     // Verrouillage : l'application redemande le mot de passe après 5 minutes passées en arrière-plan
-    var ouvert by mutableStateOf(false)
+    var ouvert by mutableStateOf(Espaces.deverrouille.also { Espaces.deverrouille = false })
         private set
     private var quitteeA = 0L
     fun ouvrir() { ouvert = true }
@@ -76,7 +80,8 @@ class Modele(application: Application) : AndroidViewModel(application) {
     }
 
     fun verifier(motDePasse: String, resultat: (Boolean) -> Unit) = viewModelScope.launch {
-        val p = acces.lireProfil() ?: return@launch
+        // Toujours MON mot de passe actuel, même dans l'espace d'un enfant
+        val p = Base.ouvrir(getApplication()).acces().lireProfil() ?: return@launch
         val bon = withContext(Dispatchers.Default) { Securite.verifier(motDePasse, p) }
         if (bon) ouvrir()
         resultat(bon)
@@ -90,6 +95,9 @@ class Modele(application: Application) : AndroidViewModel(application) {
         getApplication<Application>().getSharedPreferences("presse", 0).edit().clear().apply()
         getApplication<Application>().getSharedPreferences("meteo", 0).edit().clear().apply()
         getApplication<Application>().getSharedPreferences("compte", 0).edit().clear().apply()
+        getApplication<Application>().getSharedPreferences("suivi_parent", 0).edit().clear().apply()
+        getApplication<Application>().getSharedPreferences("bulletin", 0).edit().clear().apply()
+        withContext(Dispatchers.IO) { Espaces.liste(getApplication()).forEach { Espaces.retirer(getApplication(), it.id) } }
         withContext(Dispatchers.IO) {
             Base.ouvrir(getApplication()).clearAllTables()
             dossierCours(getApplication()).deleteRecursively()

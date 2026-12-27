@@ -13,16 +13,29 @@ from pathlib import Path
 from typing import Literal, Optional
 
 from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import Path as PathParam
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 CONSERVATION_BULLETIN = timedelta(days=30)
+PHOTOS_MAX, ESPACE_PHOTOS = 200, 40_000_000
+NOM_PHOTO = r"^[A-Za-z0-9._-]{1,80}$"
 MEMBRES_MAX, CLASSES_MAX, ELEMENTS_GARDES, CONTENU_MAX = 100, 20, 300, 60_000
 ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 
 
 class Bulletin(BaseModel):
-    donnees: str = Field(min_length=20, max_length=300_000)
+    donnees: str = Field(min_length=20, max_length=3_000_000)
+    retour: str = Field("", pattern=r"^([a-f0-9]{64})?$")     # empreinte du droit d'écriture donné au parent
+
+
+class Retour(BaseModel):
+    donnees: str = Field(min_length=20, max_length=1_000_000)          # apports du parent, chiffrés
+
+
+class PhotoSuivi(BaseModel):
+    contenu: str = Field(min_length=20, max_length=2_800_000)         # image chiffrée par le téléphone
+    compte: str = Field(min_length=10, max_length=200)                # session du compte en ligne de l'enfant
 
 
 class Creation(BaseModel):
@@ -85,13 +98,74 @@ def monter_partage(app: FastAPI, base) -> None:
     @app.put("/api/bulletins/{id_}")
     async def deposer(id_: str, b: Bulletin, x_jeton: Optional[str] = Header(None)):
         await bulletin_a_moi(id_, x_jeton)
-        await (await base()).noter(id_, {"donnees": b.donnees, "maj": datetime.now(timezone.utc).isoformat(),
+        await (await base()).noter(id_, {"donnees": b.donnees, "maj": datetime.now(timezone.utc).isoformat(), **({"retour": b.retour} if b.retour else {}),
                                          "expire": datetime.now(timezone.utc) + CONSERVATION_BULLETIN})
+        await (await base()).prolonger_photos(id_, datetime.now(timezone.utc) + CONSERVATION_BULLETIN)
         return {"ok": True}
+
+    # Apports du parent : déposés avec le droit d'écriture du lien, repris puis effacés par l'apprenant
+    @app.post("/api/bulletins/{id_}/retour", status_code=201)
+    async def deposer_retour(id_: str, r: Retour, x_jeton: Optional[str] = Header(None)):
+        f = await (await base()).lire(id_)
+        if not f or f.get("type") != "bulletin" or not f.get("retour") or not hmac.compare_digest(f["retour"], empreinte(x_jeton or "")):
+            raise HTTPException(404, "Partage introuvable ou arrêté.")
+        limiter(essais, "retour:" + id_, 120, "Trop d'envois : patientez un peu.")
+        attente = f.get("retours", [])
+        if len(attente) >= 50 or sum(len(x["donnees"]) for x in attente) + len(r.donnees) > 4_000_000:
+            raise HTTPException(413, "Votre enfant doit d'abord ouvrir Pollen-i pour recevoir vos envois précédents.")
+        n = f.get("dernier_retour", 0) + 1
+        await (await base()).noter(id_, {"retours": attente + [{"n": n, "donnees": r.donnees}], "dernier_retour": n})
+        return {"n": n}
+
+    @app.get("/api/bulletins/{id_}/retour")
+    async def lire_retours(id_: str, x_jeton: Optional[str] = Header(None)):
+        return {"retours": (await bulletin_a_moi(id_, x_jeton)).get("retours", [])}
+
+    @app.delete("/api/bulletins/{id_}/retour")
+    async def effacer_retours(id_: str, jusqua: int, x_jeton: Optional[str] = Header(None)):
+        f = await bulletin_a_moi(id_, x_jeton)
+        await (await base()).noter(id_, {"retours": [x for x in f.get("retours", []) if x["n"] > jusqua]})
+        return {"ok": True}
+
+    # Photos des pages de cours du suivi dans l'application (chiffrées, même durée de vie que le partage)
+    @app.put("/api/bulletins/{id_}/photos/{nom}")
+    async def deposer_photo(id_: str, p: PhotoSuivi, nom: str = PathParam(pattern=NOM_PHOTO), x_jeton: Optional[str] = Header(None)):
+        await bulletin_a_moi(id_, x_jeton)
+        await app.state.compte_de(p.compte)
+        depot = await base()
+        tailles = await depot.tailles(id_)
+        if nom not in tailles and (len(tailles) >= PHOTOS_MAX or sum(tailles.values()) + len(p.contenu) > ESPACE_PHOTOS):
+            raise HTTPException(413, "Trop de photos pour ce suivi.")
+        await depot.ecrire_photo_partage(id_, nom, p.contenu, datetime.now(timezone.utc) + CONSERVATION_BULLETIN)
+        return {"ok": True}
+
+    async def bulletin_ouvert(id_: str) -> None:
+        f = await (await base()).lire(id_)
+        if not f or f.get("type") != "bulletin":
+            raise HTTPException(404, "Partage introuvable ou arrêté.")
+
+    @app.get("/api/bulletins/{id_}/photos")
+    async def liste_photos(id_: str):
+        await bulletin_ouvert(id_)
+        return {"photos": list(await (await base()).tailles(id_))}
+
+    @app.get("/api/bulletins/{id_}/photos/{nom}")
+    async def lire_photo(id_: str, nom: str = PathParam(pattern=NOM_PHOTO)):
+        await bulletin_ouvert(id_)
+        b = await (await base()).lire_bloc(id_, nom)
+        if not b:
+            raise HTTPException(404, "Photo introuvable.")
+        return {"contenu": b["contenu"]}
+
+    @app.get("/suivre-app", response_class=HTMLResponse)
+    async def page_suivre_app():
+        return HTMLResponse((Path(__file__).parent / "suivre_app.html").read_text(encoding="utf-8"),
+                            headers={"Referrer-Policy": "no-referrer", "Cache-Control": "no-store"})
 
     @app.delete("/api/bulletins/{id_}")
     async def effacer(id_: str, x_jeton: Optional[str] = Header(None)):
         await bulletin_a_moi(id_, x_jeton)
+        await (await base()).garder_blocs(id_, set())
         await (await base()).supprimer(id_)
         return {"ok": True}
 

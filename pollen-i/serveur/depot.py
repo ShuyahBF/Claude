@@ -197,7 +197,14 @@ class DepotMemoire:
         self._c()
         self.blocs[(compte, nom)] = contenu
 
+    async def ecrire_photo_partage(self, id_, nom, contenu, expire):
+        await self.ecrire_bloc(id_, nom, contenu)
+
+    async def prolonger_photos(self, id_, expire):
+        pass                                                 # en mémoire, rien n'expire
+
     async def garder_blocs(self, compte, noms):
+        self._c()
         for cle in [c for c in self.blocs if c[0] == compte and c[1] not in noms]:
             del self.blocs[cle]
 
@@ -233,6 +240,7 @@ class DepotMongo:
         await self.comptes.create_index("google.sub", unique=True, sparse=True)
         await self.blocs.create_index([("compte", 1), ("nom", 1)], unique=True)
         await self.codes.create_index("efface_le", expireAfterSeconds=0)
+        await self.blocs.create_index("expire", expireAfterSeconds=0)       # seules les photos de suivi portent cette date
         await self.classes.create_index("code", unique=True)
         await self.classes.create_index("membres.compte")
         await self.partages.create_index([("classe", 1), ("le", -1)])
@@ -372,6 +380,12 @@ class DepotMongo:
 
     async def ecrire_bloc(self, compte, nom, contenu):
         await self.blocs.update_one({"compte": compte, "nom": nom}, {"$set": {"contenu": contenu, "taille": len(contenu)}}, upsert=True)
+
+    async def ecrire_photo_partage(self, id_, nom, contenu, expire):
+        await self.blocs.update_one({"compte": id_, "nom": nom}, {"$set": {"contenu": contenu, "expire": expire}}, upsert=True)
+
+    async def prolonger_photos(self, id_, expire):
+        await self.blocs.update_many({"compte": id_}, {"$set": {"expire": expire}})
 
     async def garder_blocs(self, compte, noms):
         await self.blocs.delete_many({"compte": compte, "nom": {"$nin": list(noms)}})

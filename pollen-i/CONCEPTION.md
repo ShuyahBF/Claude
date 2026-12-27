@@ -173,3 +173,13 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
 - **Mes Parents** : bulletin (matières, planning, évaluations au choix) chiffré sur le téléphone, lu par un lien ; effacé après 30 jours sans mise à jour.
 - **Mes Classes** : compte en ligne obligatoire ; code à 8 caractères ; messages, matières et cours, planning, évaluations avec scores.
   Le contenu d'une classe est conservé **lisible** sur le serveur (seuls les membres y ont accès par l'application).
+
+## 11. Version 1.19 — flèche retour et suivi dans l'application
+
+- Flèche « écran précédent » sous le titre.
+- **Mes Parents → Suivre Dans Pollen-i** : l'apprenant envoie un lien ; le parent obtient un **espace à part** (base distincte), sans toucher à ses données,
+  et choisit à l'ouverture l'espace sur lequel travailler.
+- Synchronisation dans les deux sens : les ajouts, corrections et suppressions du parent (matières, horaires, planning, cours en texte, échéances,
+  médicaments, évaluations et questions) reviennent chez l'apprenant. Si les deux ont changé la même chose, l'apprenant garde la sienne.
+- Restent à l'apprenant : journal intime (jamais envoyé), réponses aux évaluations, prises de médicaments.
+- Tout est chiffré avec la clé du lien. Le lien donne le droit de modifier : il se partage au seul parent ; « Arrêter Le Suivi » le coupe.

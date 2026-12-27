@@ -58,7 +58,7 @@ fun EcranVerrouille(bloque: Boolean, module: Module?, voirFormules: () -> Unit) 
 
 // ===== Mes parents : un bulletin chiffré, consultable par lien =====
 @Composable
-fun EcranParents() {
+fun EcranParents(modele: Modele) {
     val contexte = LocalContext.current
     val portee = rememberCoroutineScope()
     var choix by remember { mutableStateOf(BulletinParents.choix(contexte)) }
@@ -80,6 +80,10 @@ fun EcranParents() {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Mes Parents", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        SuiviDansApplication(modele)
+        if (Espaces.courant.isNotEmpty()) return@Column
+        HorizontalDivider()
+        Text("Page Web Pour Les Parents", fontWeight = FontWeight.Bold, color = Marine)
         Text("Vos parents suivent votre travail par un lien, sans installer l'application. Le contenu est chiffré : seul le lien permet de le lire. " +
             "Ni votre journal intime ni vos réponses écrites ne partent.", fontSize = 13.sp)
         Text("Ce que mes parents voient", fontWeight = FontWeight.Bold, color = Marine)
@@ -102,6 +106,127 @@ fun EcranParents() {
             }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Filled.Stop, null); Text(" Arrêter Le Partage") }
             Text("Mis à jour à chaque ouverture de Pollen-i. Effacé après 30 jours sans mise à jour.", fontSize = 12.sp, color = Color.Gray)
         }
+    }
+}
+
+/** Change d'espace : l'écran est reconstruit sur la base choisie (le mot de passe n'est pas redemandé). */
+private fun ouvrirEspace(contexte: android.content.Context, id: String) {
+    Espaces.courant = id
+    Espaces.choisi = true
+    Espaces.deverrouille = true
+    var c: android.content.Context? = contexte
+    while (c is android.content.ContextWrapper && c !is androidx.activity.ComponentActivity) c = c.baseContext
+    (c as? androidx.activity.ComponentActivity)?.let { it.viewModelStore.clear(); it.recreate() }
+}
+
+/** Fenêtre « Quel espace ? » : le mien ou celui d'un enfant suivi. */
+@Composable
+fun ChoixEspace(fermer: () -> Unit) {
+    val contexte = LocalContext.current
+    AlertDialog(
+        onDismissRequest = fermer,
+        title = { Text("Sur quel espace travailler ?") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                LigneChoix("Mon espace" + if (Espaces.courant.isEmpty()) " (ouvert)" else "", Icons.Filled.Person) {
+                    fermer(); if (Espaces.courant.isNotEmpty()) ouvrirEspace(contexte, "")
+                }
+                Espaces.liste(contexte).forEach { e ->
+                    LigneChoix("Espace de ${e.nom}" + if (Espaces.courant == e.id) " (ouvert)" else "", Icons.Filled.FamilyRestroom) {
+                        fermer(); if (Espaces.courant != e.id) ouvrirEspace(contexte, e.id)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = fermer) { Icon(Icons.Filled.Close, null); Text(" Fermer") } },
+    )
+}
+
+/** Deuxième manière de suivre : dans Pollen-i, avec les mêmes écrans que l'apprenant. */
+@Composable
+private fun SuiviDansApplication(modele: Modele) {
+    val contexte = LocalContext.current
+    val portee = rememberCoroutineScope()
+    var tour by remember { mutableIntStateOf(0) }                 // redessine après chaque action
+    var occupe by remember { mutableStateOf(false) }
+    var lien by remember { mutableStateOf("") }
+    var retrait by remember { mutableStateOf<Suivi1?>(null) }
+    val suivi = tour >= 0 && PartageSuivi.actif(contexte)
+    val enfants = remember(tour) { Espaces.liste(contexte) }
+
+    fun faire(annonce: String, travail: suspend () -> String) = portee.launch {
+        occupe = true
+        Avis.montrer(contexte, annonce, false)
+        Avis.montrer(contexte, runCatching { withContext(Dispatchers.IO) { travail() } }.getOrElse { erreurDe(it) })
+        occupe = false
+        tour++
+    }
+    fun suivre(adresse: String) = portee.launch {
+        occupe = true
+        Avis.montrer(contexte, "Réception en cours…", false)
+        runCatching { withContext(Dispatchers.IO) { Espaces.ajouter(contexte, adresse) } }
+            .onSuccess { Avis.montrer(contexte, "✓ Espace créé."); ouvrirEspace(contexte, it) }
+            .onFailure { Avis.montrer(contexte, erreurDe(it)) }
+        occupe = false
+    }
+    LaunchedEffect(modele.suiviDemande.value) { modele.suiviDemande.value?.let { modele.suiviDemande.value = null; lien = it; suivre(it) } }
+
+    if (Espaces.courant.isNotEmpty()) {
+        Text("Espace de ${Espaces.nom(contexte)}", fontWeight = FontWeight.Bold, color = Marine, fontSize = 18.sp)
+        Text("Vous travaillez sur une copie synchronisée. Ce que vous ajoutez ou corrigez (questions d'évaluation, planning, matières, échéances) " +
+            "arrive chez votre enfant. S'il a changé la même chose, son travail est gardé. Ses réponses et ses prises restent les siennes.", fontSize = 13.sp)
+        Button(enabled = !occupe, modifier = Modifier.fillMaxWidth(), onClick = { faire("Synchronisation en cours…") { Espaces.actualiser(contexte, Espaces.courant) } }) {
+            Icon(Icons.Filled.Sync, null); Text(" Synchroniser")
+        }
+        OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { ouvrirEspace(contexte, "") }) { Icon(Icons.Filled.Person, null); Text(" Revenir À Mon Espace") }
+        return
+    }
+
+    Text("Suivi Dans Pollen-i", fontWeight = FontWeight.Bold, color = Marine)
+    Text("Le parent travaille sur une copie de vos matières, cours, planning, échéances, médicaments et évaluations, et peut vous aider : " +
+        "questions, corrections du planning… Votre journal intime ne part pas. Donnez ce lien seulement à votre parent : il peut modifier vos données." +
+        if (CompteEnLigne.connecte(contexte)) "" else " Sans compte en ligne, les photos des pages ne partent pas (le texte oui).", fontSize = 13.sp)
+    Button(enabled = !occupe, modifier = Modifier.fillMaxWidth(), onClick = {
+        faire("Envoi en cours…") {
+            PartageSuivi.synchroniser(contexte)
+            contexte.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, "Suis mon travail dans Pollen-i (lien à garder pour toi) : ${PartageSuivi.lien(contexte)}"), "Envoyer au parent")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "✓ Lien prêt."
+        }
+    }) { Icon(Icons.Filled.FamilyRestroom, null); Text(if (suivi) " Renvoyer Le Lien De Suivi" else " Suivre Dans Pollen-i") }
+    if (suivi) {
+        OutlinedButton(enabled = !occupe, modifier = Modifier.fillMaxWidth(), onClick = {
+            faire("Synchronisation en cours…") { PartageSuivi.synchroniser(contexte).let { if (it > 0) "✓ $it changement(s) de votre parent repris." else "✓ À jour." } }
+        }) { Icon(Icons.Filled.Sync, null); Text(" Synchroniser") }
+        OutlinedButton(enabled = !occupe, modifier = Modifier.fillMaxWidth(), onClick = {
+            faire("Arrêt en cours…") { if (PartageSuivi.arreter(contexte)) "✓ Suivi arrêté." else "Serveur injoignable : réessayez." }
+        }) { Icon(Icons.Filled.Stop, null); Text(" Arrêter Le Suivi") }
+    }
+
+    Text("Je Suis Le Parent", fontWeight = FontWeight.Bold, color = Marine)
+    enfants.forEach { e ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Button(onClick = { ouvrirEspace(contexte, e.id) }, modifier = Modifier.weight(1f)) { Icon(Icons.Filled.FamilyRestroom, null); Text(" Espace De ${e.nom}") }
+            IconButton(onClick = { retrait = e }) { Icon(Icons.Filled.Delete, "Retirer l'espace de ${e.nom}") }
+        }
+    }
+    OutlinedTextField(lien, { lien = it.take(300) }, label = { Text("Lien reçu de mon enfant") }, leadingIcon = { Icon(Icons.Filled.Link, null) },
+        singleLine = true, modifier = Modifier.fillMaxWidth())
+    Button(enabled = !occupe && Espaces.lireLien(lien) != null, modifier = Modifier.fillMaxWidth(), onClick = { suivre(lien); lien = "" }) {
+        Icon(Icons.Filled.Download, null); Text(" Suivre Mon Enfant")
+    }
+
+    retrait?.let { e ->
+        AlertDialog(
+            onDismissRequest = { retrait = null },
+            title = { Text("Retirer l'espace de ${e.nom} ?") },
+            text = { Text("La copie est effacée de ce téléphone. Rien ne change chez votre enfant.") },
+            confirmButton = { Button(onClick = { retrait = null; faire("Retrait en cours…") { Espaces.retirer(contexte, e.id); "✓ Espace retiré." } }) {
+                Icon(Icons.Filled.Delete, null); Text(" Retirer") } },
+            dismissButton = { TextButton(onClick = { retrait = null }) { Icon(Icons.Filled.Close, null); Text(" Annuler") } },
+        )
     }
 }
 

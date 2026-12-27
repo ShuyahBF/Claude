@@ -33,6 +33,9 @@ class MainActivity : FragmentActivity() {
     private fun ouvrirDemande(intention: Intent?) {
         if (intention?.getStringExtra("ouvrir") == "concentration") modele.ongletDemande.value = "concentration"
         if (intention?.getStringExtra("ouvrir") == "eval") modele.ongletDemande.value = "eval"
+        intention?.data?.takeIf { it.scheme == "polleni" && it.host == "suivi" }?.getQueryParameter("c")?.let {
+            if (Espaces.courant.isEmpty()) modele.suiviDemande.value = it
+        }
     }
 
     /** Retour du navigateur après Google : « polleni://google?code=… » (ou lie=1, erreur=…). */
