@@ -186,3 +186,5 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
 
 - Version 1.20 : le suivi est **gratuit pour le parent**. L'espace de l'enfant suit les droits de l'ENFANT (essai ou abonnement), et les questions
   préparées par le parent comptent sur le quota de l'enfant. Un parent sans abonnement garde accès à « Mes Parents » ; son propre espace reste soumis à sa formule.
+
+- Version 1.21 : la page Web des parents montre aussi les cours et la progression ; bandeau de mise à jour compact ; pied de la page d'ouverture calé en bas.

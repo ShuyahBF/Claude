@@ -47,7 +47,7 @@ object BulletinParents {
     fun actif(c: Context) = memoire(c).contains("id")
     fun dernier(c: Context) = memoire(c).getLong("dernier", 0)
     /** Ce que l'apprenant a choisi de montrer. */
-    fun choix(c: Context): Set<String> = memoire(c).getStringSet("choix", setOf("matieres", "planning", "evaluations"))!!
+    fun choix(c: Context): Set<String> = memoire(c).getStringSet("choix", setOf("matieres", "cours", "planning", "evaluations"))!!
     fun choisir(c: Context, choix: Set<String>) = memoire(c).edit().putStringSet("choix", choix).apply()
     fun lien(c: Context) = "${BuildConfig.API_SUIVI}/bulletin#${memoire(c).getString("id", "")}.${memoire(c).getString("cle", "")}"
 
@@ -60,6 +60,9 @@ object BulletinParents {
             val cours = base.lireCours()
             o.put("matieres", JSONArray(matieres.map { m -> JSONObject().put("nom", m.nom).put("coefficient", m.coefficient).put("pages", cours.count { it.matiereId == m.id }) }))
         }
+        if ("cours" in choix) o.put("cours", JSONArray(base.lireCours().sortedByDescending { it.ajouteLe }.take(150).map { p ->
+            JSONObject().put("matiere", noms[p.matiereId] ?: "Sans matière").put("chapitre", p.chapitre).put("le", p.ajouteLe).put("texte", p.texte.take(4000))
+        }))
         if ("planning" in choix) o.put("planning", JSONArray(base.lireSeances().map { s ->
             JSONObject().put("jour", s.jour).put("debut", s.debut).put("fin", s.fin).put("matiere", noms[s.matiereId] ?: "")
                 .put("statut", when (s.statut) { Statut.FAITE -> "Faite"; Statut.MANQUEE -> "Manquée"; else -> "Prévue" })
@@ -73,6 +76,14 @@ object BulletinParents {
                 JSONObject().put("le", liste.minOf { it.creeLe }).put("matiere", noms[liste.first().matiereId] ?: "Sans matière")
                     .put("questions", b.questions).put("repondues", b.repondues).put("note", b.note ?: JSONObject.NULL)
             }.sortedByDescending { it.getLong("le") }.take(200)))
+            // Progression par matière : première note et dernière note de chaque question travaillée
+            o.put("progression", JSONArray(questions.values.flatten().groupBy { it.matiereId }.mapNotNull { (matiere, liste) ->
+                val ids = liste.map { it.id }.toSet()
+                val siennes = reponses.filter { it.questionId in ids }
+                if (siennes.isEmpty()) null else Evaluation.progression(siennes).let { p ->
+                    JSONObject().put("matiere", noms[matiere] ?: "Sans matière").put("reponses", siennes.size).put("premiere", p.notePremiere).put("derniere", p.noteDerniere)
+                }
+            }))
         }
         return o
     }

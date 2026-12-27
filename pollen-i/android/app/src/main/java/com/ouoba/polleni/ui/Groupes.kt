@@ -92,7 +92,7 @@ fun EcranParents(modele: Modele) {
         Text("Vos parents suivent votre travail par un lien, sans installer l'application. Le contenu est chiffré : seul le lien permet de le lire. " +
             "Ni votre journal intime ni vos réponses écrites ne partent.", fontSize = 13.sp)
         Text("Ce que mes parents voient", fontWeight = FontWeight.Bold, color = Marine)
-        listOf("matieres" to "Mes matières", "planning" to "Mon planning", "evaluations" to "Mes évaluations et mes notes").forEach { (cle, libelle) ->
+        listOf("matieres" to "Mes matières", "cours" to "Mes cours (chapitres et texte des pages)", "planning" to "Mon planning", "evaluations" to "Mes évaluations, mes notes et ma progression").forEach { (cle, libelle) ->
             Coche(libelle, cle in choix) { coche -> choix = if (coche) choix + cle else choix - cle }
         }
         Button(enabled = !occupe && choix.isNotEmpty(), onClick = { publier(true) }, modifier = Modifier.fillMaxWidth()) {

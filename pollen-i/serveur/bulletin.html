@@ -67,6 +67,15 @@ async function lire() {
   el('qui').textContent = (p.nom || 'Bulletin') + (p.classe ? ' · ' + p.classe : '');
   el('contenu').replaceChildren();
   if (p.matieres) tableau('Matières', p.matieres, [['Matière', (m) => m.nom.toLowerCase(), (m) => m.nom], ['Coefficient', (m) => m.coefficient, (m) => m.coefficient, true], ['Pages de cours', (m) => m.pages, (m) => m.pages, true]]);
+  if (p.progression && p.progression.length) tableau('Progression', p.progression, [['Matière', (x) => x.matiere.toLowerCase(), (x) => x.matiere], ['Réponses', (x) => x.reponses, (x) => x.reponses, true], ['1re note /10', (x) => x.premiere, (x) => x.premiere.toFixed(1), true], ['Dernière /10', (x) => x.derniere, (x) => x.derniere.toFixed(1), true]]);
+  if (p.cours) {
+    tableau('Cours', p.cours, [['Matière', (x) => x.matiere.toLowerCase(), (x) => x.matiere], ['Chapitre', (x) => x.chapitre.toLowerCase(), (x) => x.chapitre || '—'], ['Ajouté le', (x) => x.le, (x) => date(x.le)]]);
+    p.cours.filter((x) => x.texte).forEach((x) => {
+      const d = document.createElement('details'), s = document.createElement('summary'), t = document.createElement('p');
+      s.textContent = '📄 ' + x.matiere + (x.chapitre ? ' · ' + x.chapitre : ''); t.textContent = x.texte; t.style.whiteSpace = 'pre-wrap';
+      d.append(s, t); el('contenu').append(d);
+    });
+  }
   if (p.planning) tableau('Planning de la semaine', p.planning, [['Jour', (s) => s.jour * 10000 + s.debut, (s) => JOURS[(s.jour + 6) % 7]], ['Heure', (s) => s.debut, (s) => heure(s.debut) + ' – ' + heure(s.fin)], ['Matière', (s) => s.matiere.toLowerCase(), (s) => s.matiere], ['État', (s) => s.statut, (s) => s.statut]]);
   if (p.evaluations) tableau('Évaluations', p.evaluations, [['Date', (e) => e.le, (e) => date(e.le)], ['Matière', (e) => e.matiere.toLowerCase(), (e) => e.matiere], ['Questions', (e) => e.questions, (e) => e.repondues + ' / ' + e.questions, true], ['Note /10', (e) => e.note ?? -1, (e) => e.note == null ? 'À traiter' : e.note.toFixed(1), true]]);
   el('message').textContent = '✅ Mis à jour le ' + new Date(d.maj).toLocaleString('fr-FR');

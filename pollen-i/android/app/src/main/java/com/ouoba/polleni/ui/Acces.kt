@@ -86,7 +86,11 @@ fun EcranVerrou(modele: Modele, profil: Profil) {
 
     LaunchedEffect(Unit) { if (biometrie) demanderBiometrie(activite!!) { modele.ouvrir() } }
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
+    // La connexion reste au milieu ; le pied de page (à partir du trait) est calé en bas de l'écran
+    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(24.dp), Arrangement.SpaceBetween) {
+    Spacer(Modifier.height(1.dp))
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
         Text("Bonjour ${profil.nom}", fontSize = 24.sp, fontWeight = FontWeight.Bold)
         ChampMotDePasse(passe, { passe = it }, "Mot de passe ou PIN")
         Button(modifier = Modifier.fillMaxWidth(), onClick = {
@@ -107,7 +111,9 @@ fun EcranVerrou(modele: Modele, profil: Profil) {
             }
         }) { Icon(Icons.Filled.AccountCircle, null); Spacer(Modifier.width(8.dp)); Text("Ouvrir Avec Google") }
         TextButton(onClick = { oubli = true }) { Text("Mot de passe oublié ?") }
-        PiedAccueil()
+    }
+    PiedAccueil()
+    }
     }
     if (oubli) AlertDialog(
         onDismissRequest = { oubli = false },
