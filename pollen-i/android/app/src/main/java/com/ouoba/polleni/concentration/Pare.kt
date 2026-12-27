@@ -57,7 +57,7 @@ object Pare {
     /** À appeler après tout changement de réglage. */
     fun appliquer(c: Context, forcer: Boolean = false) {
         // Chaque étape est protégée : une erreur dans l'une (réveil, son, réseau mobile) ne doit ni faire planter l'application ni empêcher les autres
-        for (etape in listOf<() -> Unit>({ synchroniser(c, forcer) }, { ServiceGarde.synchroniser(c) }, { programmer(c) })) {
+        for (etape in listOf<() -> Unit>({ synchroniser(c, forcer) }, { ServiceGarde.synchroniser(c) }, { programmer(c) }, { Reseau.programmer(c) }, { Reseau.programmerExpirations(c) })) {
             try { etape() } catch (e: Throwable) { ServiceVpn.erreur = "${e.javaClass.simpleName} : ${e.message}" }
         }
     }

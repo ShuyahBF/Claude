@@ -41,11 +41,11 @@ import androidx.compose.ui.unit.sp
 // ===== « Concentration » dans Pollen-i : les modules du premier onglet de l'application Concentration, aux couleurs de Pollen-i =====
 // Plages horaires, choix des applications, niveaux 1 à 3 (sans les journaux), contacts autorisés et conseils Xiaomi.
 
-private val BleuNuit = Color(0xFF0A1E3D)
-private val Bleu = Color(0xFF0E6BA8)
-private val Orange = Color(0xFFF6A35B)
-private val Vert = Color(0xFF2E9E6B)
-private val Rouge = Color(0xFFD64545)
+internal val BleuNuit = Color(0xFF0A1E3D)
+internal val Bleu = Color(0xFF0E6BA8)
+internal val Orange = Color(0xFFF6A35B)
+internal val Vert = Color(0xFF2E9E6B)
+internal val Rouge = Color(0xFFD64545)
 
 /** Vrai si l'accès aux notifications est accordé à Pollen-i. */
 internal fun accesNotifications(c: Context) = Settings.Secure.getString(c.contentResolver, "enabled_notification_listeners")?.contains(c.packageName + "/") == true
@@ -110,7 +110,27 @@ fun EcranConcentration() {
     val okBatterie = remember(retour, batterieConfirmee, maintenant) { batterieLibre(c) || batterieConfirmee }
     val restant = remember(maintenant, actif, plages.toList()) { Reglages.minutesRestantes(c) }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFFF1F5F9)).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    var tickPerm by remember { mutableIntStateOf(0) }                    // relu après la fenêtre d'autorisations du système
+    val lanceurPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { tickPerm++ }
+    val cartes = remember(retour, tickPerm, maintenant) { Reseau.cartes(c) }
+    val okReseau = remember(retour, tickPerm, maintenant) { Reseau.lectureAutorisee(c) && Reseau.ussdAutorise(c) && Reseau.notificationsAutorisees(c) }
+    var tickLecture by remember { mutableIntStateOf(0) }
+    var verification by remember { mutableStateOf<Int?>(null) }
+    var messageReseau by remember { mutableStateOf("") }
+    val codes = remember { mutableStateMapOf<Int, String>() }
+    val departs = remember { mutableStateMapOf<Int, String>() }
+    var onglet by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
+    var seuilTexte by remember { mutableStateOf(Reglages.seuilPourcent(c).toString()) }
+    var alerteReseau by remember { mutableStateOf(Reglages.alerteReseau(c)) }
+    var verifAuto by remember { mutableStateOf(Reglages.verifAuto(c)) }
+    var rappelExpiration by remember { mutableStateOf(Reglages.rappelExpiration(c)) }
+    var intervalleTexte by remember { mutableStateOf(Reglages.intervalleHeures(c).toString()) }
+    var departAuto by remember { mutableStateOf(Reglages.departAuto(c)) }
+
+    Column(Modifier.fillMaxSize().background(Color(0xFFF1F5F9))) {
+    OngletsConcentration(onglet) { onglet = it }
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (onglet == 0) {
         // ---- État général et interrupteur ----
         Carte(if (restant != null) Vert else Color(0xFF64748B)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -133,6 +153,32 @@ fun EcranConcentration() {
             if (cpt.isNotEmpty()) Text("Notifications retardées : " + cpt.entries.joinToString(" · ") { (p, n) ->
                 (try { c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(p, 0)).toString() } catch (e: Exception) { p }) + " " + n },
                 color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+        }
+
+        // ---- Résultats du solde Internet de chaque carte SIM (carte bleue, onglet Général) ----
+        val lectures = remember(tickLecture, cartes, maintenant) { cartes.filter { Reglages.lectureHeure(c, it.emplacement) > 0L } }
+        if (lectures.isNotEmpty()) Carte(Bleu) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Pastille(Icons.Filled.SimCard, Color.White.copy(alpha = 0.25f), Color.White, 40)
+                Text("Internet mobile", color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(start = 12.dp))
+            }
+            lectures.forEach { carte ->
+                val restantSim = Reglages.restantMo(c, carte.emplacement); val departSim = Reglages.departMo(c, carte.emplacement)
+                val pc = if (restantSim != null) Solde.pourcentRestant(restantSim, departSim) else null
+                val bas = restantSim != null && departSim > 0 && Solde.seuilAtteint(restantSim, departSim, Reglages.seuilPourcent(c))
+                Column(Modifier.fillMaxWidth().padding(top = 12.dp).clickable {                       // un appui actualise le solde de cette carte
+                    if (verification == null) { verification = carte.emplacement; Reseau.verifier(c, carte) { verification = null; tickLecture++ } }
+                }) {
+                    Text("SIM ${carte.emplacement + 1} · ${carte.operateur}" + (if (carte.donnees) " · Internet actif" else ""), color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
+                    Text(if (verification == carte.emplacement) "Interrogation en cours…" else if (restantSim != null) "Il reste ${Solde.formater(restantSim)}" + (if (pc != null) " (${pc} % du départ)" else "") else "Pas de forfait Internet",
+                        color = if (bas) Orange else Color.White, fontSize = 18.sp)
+                    val expiration = Reglages.expirationMs(c, carte.emplacement)
+                    if (expiration > 0L) Text(Solde.libelleExpiration(expiration, System.currentTimeMillis()),
+                        color = if (expiration < System.currentTimeMillis() || Solde.joursRestants(expiration, System.currentTimeMillis()) <= 7) Orange else Color.White, fontSize = 15.sp)
+                    Text("à ${heureDe(Reglages.lectureHeure(c, carte.emplacement))} · " + Reglages.lectureTexte(c, carte.emplacement).replace('\n', ' ').take(140), color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+                }
+            }
+            Text("Appuyez sur une carte SIM pour actualiser son solde.", color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
         }
 
         // ---- Plages horaires ----
@@ -282,6 +328,84 @@ fun EcranConcentration() {
             }
         }
         Text("Les réglages de cet écran sont enregistrés automatiquement.", fontSize = 12.sp, color = Color(0xFF64748B), modifier = Modifier.padding(bottom = 24.dp))
+        } else if (onglet == 1) {
+            Section("Réseau mobile", Icons.Filled.SimCard) {
+                Autorisation("Téléphone, appels et notifications (lecture des cartes SIM, envoi du code, alerte)", okReseau) {
+                    lanceurPerm.launch(arrayOf(android.Manifest.permission.READ_PHONE_STATE, android.Manifest.permission.CALL_PHONE, android.Manifest.permission.POST_NOTIFICATIONS))
+                }
+                if (cartes.isEmpty()) Text(if (okReseau) "Aucune carte SIM active détectée." else "Accordez l'autorisation pour voir vos cartes SIM.", fontSize = 13.sp, color = Color(0xFF475569), modifier = Modifier.padding(top = 8.dp))
+                cartes.forEach { carte ->
+                    val code = codes[carte.emplacement] ?: Reglages.codeUssd(c, carte.emplacement)
+                    val depart = departs[carte.emplacement] ?: Reglages.departMo(c, carte.emplacement).let { if (it > 0) "%.1f".format(java.util.Locale.FRANCE, it / 1024.0) else "" }
+                    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.SimCard, null, tint = if (carte.donnees) Vert else Color(0xFF94A3B8), modifier = Modifier.size(24.dp))
+                            Text("SIM ${carte.emplacement + 1} · ${carte.operateur}", Modifier.weight(1f).padding(start = 8.dp), color = BleuNuit)
+                            Text(if (carte.donnees) "Internet actif" else "", color = Vert, fontSize = 12.sp)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                            OutlinedTextField(code, { codes[carte.emplacement] = it; Reglages.codeUssd(c, carte.emplacement, it) }, singleLine = true,
+                                placeholder = { Text("Code du solde Internet (ex. *123#)") }, modifier = Modifier.weight(1f))
+                            Box(Modifier.padding(start = 8.dp)) {
+                                Action(Icons.Filled.Refresh, if (verification == carte.emplacement) "…" else "Solde") {
+                                    if (verification == null) {
+                                        verification = carte.emplacement; messageReseau = "Interrogation de ${carte.operateur}…"
+                                        Reseau.verifier(c, carte) { r -> verification = null; tickLecture++; messageReseau = r.erreur ?: "Réponse reçue : voir la carte bleue de l'onglet Général." }
+                                    }
+                                }
+                            }
+                        }
+                        OutlinedTextField(depart, { departs[carte.emplacement] = it; it.replace(',', '.').toDoubleOrNull()?.let { go -> Reglages.departMo(c, carte.emplacement, go * 1024.0); Reglages.alerteEnvoyee(c, carte.emplacement, false) } },
+                            singleLine = true, label = { Text("Volume de départ du forfait (Go)") }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                    }
+                }
+                if (messageReseau.isNotEmpty()) Text(messageReseau, fontSize = 13.sp, color = if (verification == null) Bleu else Bleu, modifier = Modifier.padding(top = 8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
+                    OutlinedTextField(seuilTexte, { seuilTexte = it; it.toIntOrNull()?.let { p -> Reglages.seuilPourcent(c, p) } },
+                        singleLine = true, label = { Text("Seuil d'alerte (% du volume de départ)") }, modifier = Modifier.fillMaxWidth())
+                }
+                LigneInterrupteur("M'alerter quand il ne reste que ce pourcentage du volume de départ", alerteReseau) { alerteReseau = it; Reglages.alerteReseau(c, it) }
+                LigneInterrupteur("Me rappeler l'expiration du forfait (7 jours, 3 jours, le jour même avant l'heure)", rappelExpiration) { rappelExpiration = it; Reglages.rappelExpiration(c, it); Reseau.programmerExpirations(c) }
+                LigneInterrupteur("Remettre le volume de départ à jour quand une recharge est détectée", departAuto) { departAuto = it; Reglages.departAuto(c, it) }
+                LigneInterrupteur("Vérifier le solde automatiquement (carte de données active)", verifAuto) { verifAuto = it; Reglages.verifAuto(c, it); Reseau.programmer(c) }
+                if (verifAuto) OutlinedTextField(intervalleTexte, { intervalleTexte = it; it.toIntOrNull()?.let { h -> Reglages.intervalleHeures(c, Solde.intervalleHeures(it)); Reseau.programmer(c) } },
+                    singleLine = true, label = { Text("Toutes les … heures (minimum 1)") },
+                    supportingText = { Text(if ((intervalleTexte.toIntOrNull() ?: 1) < 1) "Au moins 1 heure : 1 h sera retenue." else "Prochaine vérification dans ${Reglages.intervalleHeures(c)} h au plus tard.") },
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                // Enregistrer (écriture immédiate de tous les réglages) et test du rappel d'expiration
+                Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    Action(Icons.Filled.Save, "Enregistrer") {
+                        val erreurs = mutableListOf<String>()
+                        cartes.forEach { carte ->
+                            val n = carte.emplacement + 1
+                            Reglages.codeUssd(c, carte.emplacement, codes[carte.emplacement] ?: Reglages.codeUssd(c, carte.emplacement))
+                            val depart = departs[carte.emplacement]
+                            if (!depart.isNullOrBlank()) {
+                                val go = depart.replace(',', '.').toDoubleOrNull()
+                                if (go == null) erreurs += "volume de départ de la SIM $n illisible" else Reglages.departMo(c, carte.emplacement, go * 1024.0)
+                            }
+                        }
+                        val seuil = seuilTexte.toIntOrNull()
+                        if (seuil == null) erreurs += "seuil d'alerte illisible" else Reglages.seuilPourcent(c, seuil)
+                        if (verifAuto) Reglages.intervalleHeures(c, Solde.intervalleHeures(intervalleTexte))
+                        val ecrit = Reglages.enregistrer(c)                                  // écriture synchrone : certitude que tout est sur le téléphone
+                        Reseau.programmer(c); Reseau.programmerExpirations(c)
+                        messageReseau = if (!ecrit) "⚠ Écriture impossible sur le téléphone : réessayez." else if (erreurs.isEmpty()) "✓ Réglages enregistrés à ${heureDe(Reglages.enregistreLe(c))}." else "Enregistré, sauf : ${erreurs.joinToString(", ")}."
+                        Toast.makeText(c, if (ecrit) "Réglages enregistrés" else "Écriture impossible", Toast.LENGTH_SHORT).show()
+                    }
+                    Action(Icons.Filled.NotificationsActive, "Test rappel") {
+                        messageReseau = if (Reseau.testerRappelExpiration(c)) "Notification d'essai envoyée : regardez le panneau de notifications." else "Notifications non autorisées : accordez-les avec la ligne d'autorisation ci-dessus."
+                    }
+                }
+                Text("Le code part en arrière-plan, sans fenêtre, sur la carte choisie (même si ce n'est pas celle d'Internet). Un seul échange : si l'opérateur répond par un menu, saisissez le code complet, ex. *123*1#. Le résultat de chaque carte s'affiche dans l'onglet Général. Sans forfait Internet, l'opérateur répond par une simple phrase : elle est affichée telle quelle. Si l'opérateur répond par SMS (ex. Telecel sans forfait), la notification du SMS reçue dans les 3 minutes après le code est lue et rattachée à la carte (accès aux notifications requis).",
+                    fontSize = 12.sp, color = Color(0xFF475569), modifier = Modifier.padding(top = 6.dp))
+            }
+        } else if (onglet == 2) {
+            OngletConsommation(cartes, tickLecture, maintenant)
+        } else {
+            OngletAgenda()
+        }
+    }
     }
 
     // Fenêtre d'ajout d'un contact autorisé
@@ -300,6 +424,26 @@ fun EcranConcentration() {
     when (choix) {
         "bloquees" -> ChoixApplications("Applications à bloquer", bloquees, { choix = null }) { bloquees = it; Reglages.bloquees(c, it); choix = null }
         "autorisees" -> ChoixApplications("Applications autorisées", autorisees, { choix = null }) { autorisees = it; Reglages.autorisees(c, it); choix = null }
+    }
+}
+
+/** Les quatre onglets : l'actif, et lui seul, en blanc gras sur bleu marine avec un trait sous son texte. */
+@Composable
+private fun OngletsConcentration(actif: Int, choisir: (Int) -> Unit) {
+    val onglets = listOf("Général" to Icons.Filled.CenterFocusStrong, "Réseau Mobile" to Icons.Filled.SignalCellularAlt,
+        "Consommation" to Icons.Filled.DataUsage, "Agenda" to Icons.Filled.CalendarMonth)
+    Row(Modifier.fillMaxWidth().background(Color.White).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        onglets.forEachIndexed { i, (titre, picto) ->
+            val choisi = i == actif
+            Column(Modifier.weight(1f).background(if (choisi) BleuNuit else Color.Transparent, RoundedCornerShape(10.dp)).clickable { choisir(i) }.padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(picto, null, tint = if (choisi) Color.White else BleuNuit)
+                Column(Modifier.width(IntrinsicSize.Max), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(titre, fontSize = 10.sp, maxLines = 1, color = if (choisi) Color.White else BleuNuit, fontWeight = if (choisi) FontWeight.Bold else FontWeight.Normal)
+                    Box(Modifier.fillMaxWidth().height(3.dp).background(if (choisi) Orange else Color.Transparent))
+                }
+            }
+        }
     }
 }
 

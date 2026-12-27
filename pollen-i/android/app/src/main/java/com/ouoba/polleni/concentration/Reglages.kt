@@ -13,6 +13,53 @@ object Reglages {
     fun actif(c: Context) = p(c).getBoolean("actif", false)
     fun actif(c: Context, v: Boolean) = p(c).edit().putBoolean("actif", v).apply()
 
+    // ---- Réseau mobile (v1.8) : solde Internet par code USSD et alerte de seuil ----
+    /** Code USSD du solde Internet de la carte SIM de cet emplacement (0 = SIM 1) ; vide si non saisi. */
+    fun codeUssd(c: Context, emplacement: Int) = p(c).getString("ussd_$emplacement", "") ?: ""
+    fun codeUssd(c: Context, emplacement: Int, v: String) = p(c).edit().putString("ussd_$emplacement", v.trim()).apply()
+    /** Volume de départ du forfait de cette carte SIM, en Mo (0 = inconnu). Repli : l'ancien réglage commun de la version 1.8. */
+    fun departMo(c: Context, emplacement: Int): Double =
+        p(c).getFloat("departMo_$emplacement", p(c).getFloat("departMo", 0f)).toDouble()
+    fun departMo(c: Context, emplacement: Int, v: Double) = p(c).edit().putFloat("departMo_$emplacement", v.toFloat()).apply()
+    /** Seuil d'alerte en pourcentage du volume de départ (10 par défaut). */
+    fun seuilPourcent(c: Context) = p(c).getInt("seuilPourcent", 10)
+    fun seuilPourcent(c: Context, v: Int) = p(c).edit().putInt("seuilPourcent", v.coerceIn(1, 90)).apply()
+    fun alerteReseau(c: Context) = p(c).getBoolean("alerteReseau", true)
+    fun alerteReseau(c: Context, v: Boolean) = p(c).edit().putBoolean("alerteReseau", v).apply()
+    /** Vérifier le solde automatiquement toutes les 6 heures. */
+    fun verifAuto(c: Context) = p(c).getBoolean("verifAuto", false)
+    fun verifAuto(c: Context, v: Boolean) = p(c).edit().putBoolean("verifAuto", v).apply()
+    /** Date d'expiration du forfait de cette carte SIM (millisecondes, 0 = inconnue), lue dans la réponse de l'opérateur. */
+    fun expirationMs(c: Context, emplacement: Int) = p(c).getLong("expiration_$emplacement", 0L)
+    fun expirationMs(c: Context, emplacement: Int, v: Long) = p(c).edit().putLong("expiration_$emplacement", v).apply()
+    /** Rappeler l'expiration du forfait (7 jours, 3 jours, le jour même). */
+    fun rappelExpiration(c: Context) = p(c).getBoolean("rappelExpiration", true)
+    fun rappelExpiration(c: Context, v: Boolean) = p(c).edit().putBoolean("rappelExpiration", v).apply()
+    /** Heure du dernier code USSD envoyé à cette carte SIM : un SMS de résultat reçu juste après (3 minutes) est rattaché à cette carte. */
+    fun derniereRequete(c: Context, emplacement: Int) = p(c).getLong("requete_$emplacement", 0L)
+    fun derniereRequete(c: Context, emplacement: Int, v: Long) = p(c).edit().putLong("requete_$emplacement", v).apply()
+    /** Écrit TOUS les réglages sur le stockage du téléphone maintenant (synchrone) ; vrai si l'écriture a réussi. */
+    fun enregistrer(c: Context): Boolean = p(c).edit().putLong("enregistreLe", System.currentTimeMillis()).commit()
+    fun enregistreLe(c: Context) = p(c).getLong("enregistreLe", 0L)
+    /** Intervalle de la vérification automatique, en heures (minimum 1, 6 par défaut). */
+    fun intervalleHeures(c: Context) = p(c).getInt("intervalleHeures", Solde.INTERVALLE_DEFAUT_HEURES).coerceAtLeast(1)
+    fun intervalleHeures(c: Context, v: Int) = p(c).edit().putInt("intervalleHeures", v.coerceAtLeast(1)).apply()
+    /** Remettre le volume de départ à jour quand une recharge est détectée. */
+    fun departAuto(c: Context) = p(c).getBoolean("departAuto", true)
+    fun departAuto(c: Context, v: Boolean) = p(c).edit().putBoolean("departAuto", v).apply()
+    /** Alerte déjà envoyée pour le forfait de cette carte SIM (une seule notification par passage sous le seuil). */
+    fun alerteEnvoyee(c: Context, emplacement: Int) = p(c).getBoolean("alerteEnvoyee_$emplacement", false)
+    fun alerteEnvoyee(c: Context, emplacement: Int, v: Boolean) = p(c).edit().putBoolean("alerteEnvoyee_$emplacement", v).apply()
+    /** Dernière lecture du solde de cette carte SIM : texte de l'opérateur, heure, volume restant en Mo (négatif = aucun volume dans la réponse) et opérateur. */
+    fun derniereLecture(c: Context, emplacement: Int, texte: String, heure: Long, restantMo: Double?, operateur: String) =
+        p(c).edit().putString("lectureTexte_$emplacement", texte).putLong("lectureHeure_$emplacement", heure)
+            .putFloat("restantMo_$emplacement", (restantMo ?: -1.0).toFloat()).putString("lectureOperateur_$emplacement", operateur).apply()
+    fun lectureTexte(c: Context, emplacement: Int) = p(c).getString("lectureTexte_$emplacement", "") ?: ""
+    fun lectureHeure(c: Context, emplacement: Int) = p(c).getLong("lectureHeure_$emplacement", 0L)
+    fun lectureOperateur(c: Context, emplacement: Int) = p(c).getString("lectureOperateur_$emplacement", "") ?: ""
+    /** Volume restant lu la dernière fois sur cette carte, en Mo ; null si aucune lecture ou aucun volume dans la réponse (pas de forfait). */
+    fun restantMo(c: Context, emplacement: Int): Double? = p(c).getFloat("restantMo_$emplacement", -1f).let { if (it < 0f) null else it.toDouble() }
+
     /** Niveau 1 : retarder les notifications des applications bloquées. */
     fun notifications(c: Context) = p(c).getBoolean("notifications", true)
     fun notifications(c: Context, v: Boolean) = p(c).edit().putBoolean("notifications", v).apply()
