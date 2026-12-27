@@ -53,6 +53,7 @@ enum class Onglet(val libelle: String, val picto: ImageVector, val enBas: Boolea
     JOURNAL("Journal Intime", Icons.Filled.AutoStories, dansPlus = true),
     COMPTE("Mon Compte En Ligne", Icons.Filled.CloudSync, dansPlus = true),
     CONCENTRATION("Concentration", Icons.Filled.CenterFocusStrong, dansPlus = true),
+    PORTEFEUILLE("Portefeuille", Icons.Filled.Wallet, dansPlus = true),
     CRENEAUX("Mes Horaires", Icons.Filled.Schedule),       // dans la barre du haut
     PROFIL("Mon Profil", Icons.Filled.Person),             // dans la barre du haut
 }
@@ -158,6 +159,7 @@ private fun Principal(modele: Modele, rappels: Boolean) {
                     Onglet.PROFIL -> EcranProfil(modele)
                     Onglet.COMPTE -> EcranCompte()
                     Onglet.CONCENTRATION -> com.ouoba.polleni.concentration.EcranConcentration()
+                    Onglet.PORTEFEUILLE -> com.ouoba.polleni.portefeuille.EcranPortefeuille { onglet = Onglet.PLUS }
                 }
             }
         }
