@@ -33,7 +33,7 @@ private fun envoyerPhotos(c: Context, id: String, jeton: String, cle: ByteArray,
     val dejaLa = photosConnues(appel("GET", "/api/bulletins/$id/photos").second)
     Donnees.photos(export).filter { it !in dejaLa }.forEach { nom ->
         val f = File(dossierCours(c), nom)
-        if (f.isFile) appel("PUT", "/api/bulletins/$id/photos/$nom", jeton, JSONObject().put("contenu", Chiffre.chiffrer(cle, f.readBytes())).put("compte", compte))
+        if (f.isFile) appel("PUT", "/api/bulletins/$id/photos/$nom", jeton, JSONObject().put("contenu", Chiffre.chiffrer(cle, photoAEnvoyer(f))).put("compte", compte))
     }
 }
 

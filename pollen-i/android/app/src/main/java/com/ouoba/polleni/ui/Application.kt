@@ -262,7 +262,7 @@ private fun Principal(modele: Modele, rappels: Boolean) {
 }
 
 /** Écrans disponibles dans l'espace d'un enfant suivi. */
-private val ONGLETS_CLASSE = setOf(Onglet.PLANNING, Onglet.EVAL, Onglet.PLUS, Onglet.CLASSES)
+private val ONGLETS_CLASSE = setOf(Onglet.PLANNING, Onglet.COURS, Onglet.EVAL, Onglet.PLUS, Onglet.CLASSES)
 private val ONGLETS_ADMINISTRATION = setOf(Onglet.PLANNING, Onglet.MATIERES, Onglet.COURS, Onglet.EVAL, Onglet.PLUS, Onglet.CRENEAUX, Onglet.CLASSES)
 
 /** Les écrans de l'espace affiché ; null dans mon propre espace (tout est permis). */

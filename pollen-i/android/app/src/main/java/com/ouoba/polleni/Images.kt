@@ -15,6 +15,12 @@ fun dossierCours(contexte: Context): File = File(contexte.filesDir, "cours").app
 
 fun nouveauNom(): String = "page-${System.currentTimeMillis()}-${(0..9999).random()}.jpg"
 
+/** La page réduite et remise droite avant envoi (une photo d'appareil pèse trop lourd pour les données mobiles). */
+fun photoAEnvoyer(fichier: File): ByteArray {
+    val image = lireImage(fichier, 1200) ?: return fichier.readBytes()
+    return java.io.ByteArrayOutputStream().also { image.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
+}
+
 /** Adresse prêtée à l'appareil photo pour qu'il enregistre la page dans notre dossier. */
 fun adressePhoto(contexte: Context, nom: String): Uri =
     FileProvider.getUriForFile(contexte, "com.ouoba.polleni.fichiers", File(dossierCours(contexte), nom))
