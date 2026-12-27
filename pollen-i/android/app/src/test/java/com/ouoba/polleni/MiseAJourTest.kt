@@ -29,4 +29,10 @@ class MiseAJourTest {
         assertEquals(null, lireVersionPubliee(fiche, 16))
         assertEquals(null, lireVersionPubliee("", 1))
     }
+
+    @Test fun laRaisonDUnEchecDitCeQuAndroidARepondu() {
+        val message = raisonEchec(3, "INSTALL_FAILED_ABORTED")
+        assertEquals(true, message.contains("interrompue") && message.contains("code 3") && message.contains("INSTALL_FAILED_ABORTED"))
+        assertEquals(true, raisonEchec(2, null).endsWith("(code 2)"))
+    }
 }

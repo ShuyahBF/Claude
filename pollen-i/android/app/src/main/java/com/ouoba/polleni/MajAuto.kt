@@ -31,6 +31,20 @@ import org.json.JSONObject
 
 private const val API = "https://api.shuyahstore.store/api"
 
+/** La raison d'un échec d'installation, en clair, avec ce qu'Android a répondu (rien n'est perdu pour le support). */
+fun raisonEchec(etat: Int, detail: String?): String {
+    val raison = when (etat) {
+        PackageInstaller.STATUS_FAILURE_ABORTED -> "l'installation a été interrompue (analyse Play Protect ou confirmation non terminée)"
+        PackageInstaller.STATUS_FAILURE_BLOCKED -> "Android ou Play Protect a bloqué l'installation"
+        PackageInstaller.STATUS_FAILURE_STORAGE -> "il n'y a pas assez de place sur le téléphone"
+        PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "ce fichier ne convient pas à l'application installée"
+        PackageInstaller.STATUS_FAILURE_INVALID -> "le fichier téléchargé est refusé"
+        8 -> "Android n'a pas répondu à temps"            // STATUS_FAILURE_TIMEOUT (Android 14)
+        else -> "Android a refusé l'installation"
+    }
+    return "$raison (code $etat${detail?.takeIf { it.isNotBlank() }?.let { " : ${it.take(200)}" } ?: ""})"
+}
+
 data class VersionPubliee(val code: Int, val nom: String, val id: String, val sha256: String)
 
 /** Version publiée plus récente que « installee », sinon rien (fiche absente ou illisible comprise). */
@@ -45,6 +59,19 @@ object MajAuto {
     val prete = mutableStateOf<VersionPubliee?>(null)
     /** Pollen-i est à l'écran : on n'installe jamais à ce moment sans que la personne le demande. */
     @Volatile var aLEcran = false
+    /** Une installation attend la réponse d'Android : on n'en lance pas une seconde par-dessus. */
+    val enCours = mutableStateOf(false)
+    /** Dernier échec, gardé à l'écran tant que la même version attend. */
+    val echec = mutableStateOf("")
+
+    private fun memoire(c: Context) = c.getSharedPreferences("maj", Context.MODE_PRIVATE)
+
+    fun noterEchec(c: Context, code: Int, message: String) {
+        memoire(c).edit().putInt("code", code).putString("echec", message).apply()
+        echec.value = message
+    }
+
+    fun echecDe(c: Context, code: Int): String = memoire(c).let { if (it.getInt("code", 0) == code) it.getString("echec", "")!! else "" }
     private const val TRAVAIL_SOON = 701
     private const val TRAVAIL_PERIODIQUE = 702
 
@@ -76,6 +103,7 @@ object MajAuto {
             // Le fichier doit bien être Pollen-i, dans la version annoncée
             val apk = c.packageManager.getPackageArchiveInfo(cible.path, 0)
             if (apk != null && apk.packageName != c.packageName) { cible.delete(); return }
+            echec.value = echecDe(c, v.code)
             prete.value = v
         }
     }
@@ -92,6 +120,8 @@ object MajAuto {
         val v = prete.value ?: return
         val apk = fichier(c, v)
         if (!apk.exists() || !autorisee(c)) return
+        enCours.value = true
+        noterEchec(c, v.code, "")
         runCatching {
             val installateur = c.packageManager.packageInstaller
             val reglages = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
@@ -100,10 +130,13 @@ object MajAuto {
             val numero = installateur.createSession(reglages)
             installateur.openSession(numero).use { session ->
                 session.openWrite("base.apk", 0, apk.length()).use { sortie -> apk.inputStream().use { it.copyTo(sortie) }; session.fsync(sortie) }
-                val retour = Intent(c, RecepteurInstallation::class.java)
+                val retour = Intent(c, RecepteurInstallation::class.java).putExtra("maj", v.code)
                 val drapeaux = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
                 session.commit(PendingIntent.getBroadcast(c, numero, retour, drapeaux).intentSender)
             }
+        }.onFailure {
+            enCours.value = false
+            noterEchec(c, v.code, "Préparation impossible : ${it.message ?: it.javaClass.simpleName}")
         }
     }
 
@@ -152,7 +185,15 @@ class TravailMaj : JobService() {
 class RecepteurInstallation : BroadcastReceiver() {
     override fun onReceive(contexte: Context, intention: Intent) {
         val etat = intention.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)
+        val maj = intention.getIntExtra("maj", 0)             // 0 : une autre application, installée depuis « Plus »
+        if (maj != 0) MajAuto.enCours.value = false
         if (etat != PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            if (maj != 0 && etat != PackageInstaller.STATUS_SUCCESS) {
+                // La raison reste dans le bandeau : un message qui disparaît ne permet pas de comprendre
+                MajAuto.noterEchec(contexte, maj, raisonEchec(etat, intention.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)))
+                if (MajAuto.aLEcran) Avis.montrer(contexte, "La mise à jour n'est pas passée : la raison est affichée en haut.", true)
+                return
+            }
             // Installation demandée depuis « Plus » : le résultat est dit à la personne
             if (MajAuto.aLEcran) Avis.montrer(contexte, if (etat == PackageInstaller.STATUS_SUCCESS) "✓ Application installée." else "Installation abandonnée ou refusée par Android.", true)
             return
