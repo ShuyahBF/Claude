@@ -35,6 +35,11 @@ class Modele(application: Application) : AndroidViewModel(application) {
     val cours = acces.cours().stateIn(viewModelScope, partage, emptyList())
     val questions = acces.questions().stateIn(viewModelScope, partage, emptyList())
     val reponses = acces.reponses().stateIn(viewModelScope, partage, emptyList())
+    val epreuves = acces.epreuves().stateIn(viewModelScope, partage, emptyList())
+    fun rangerQuestions() = viewModelScope.launch { acces.rangerQuestions() }
+    /** Nouvelle évaluation demandée à la main. */
+    suspend fun composer(c: android.content.Context, matiere: Matiere, theme: String, pages: List<Cours>, nombre: Int, classe: String, niveau: String) =
+        Epreuves.composer(c, acces, matiere, theme, pages, nombre, classe, niveau)
     fun enregistrer(q: Question) = viewModelScope.launch { acces.enregistrer(q) }
     fun enregistrer(r: Reponse) = viewModelScope.launch { acces.enregistrer(r) }
     fun supprimer(q: Question) = viewModelScope.launch { acces.supprimer(q) }

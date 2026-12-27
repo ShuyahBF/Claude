@@ -103,7 +103,10 @@ object Rappels {
     }
 
     private fun construire(contexte: Context, canal: String, numero: Int, titre: String, texte: String, seanceANoter: Long?): Notification.Builder {
-        val ouvrir = PendingIntent.getActivity(contexte, 0, Intent(contexte, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        // Une évaluation (numéros 800 000 et suivants) ouvre directement l'onglet « Eval »
+        val evaluation = numero >= 800_000
+        val ouvrir = PendingIntent.getActivity(contexte, if (evaluation) 800 else 0, Intent(contexte, MainActivity::class.java).apply { if (evaluation) putExtra("ouvrir", "eval") },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = Notification.Builder(contexte, canal).setSmallIcon(R.drawable.ic_pollen).setContentTitle(titre).setContentText(texte)
             .setStyle(Notification.BigTextStyle().bigText(texte)).setContentIntent(ouvrir).setAutoCancel(true)
             .setCategory(Notification.CATEGORY_REMINDER)

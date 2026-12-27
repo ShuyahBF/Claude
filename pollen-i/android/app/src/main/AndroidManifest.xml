@@ -89,6 +89,7 @@
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/service_verrou" />
         </service>
+        <service android:name=".TravailEpreuves" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".TravailMaj" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".RecepteurInstallation" android:exported="false" />
         <receiver android:name=".RecepteurRappels" android:exported="false">

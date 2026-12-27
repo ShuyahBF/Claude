@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.WindowInsets
+import com.ouoba.polleni.nombreATraiter
 import com.ouoba.polleni.BuildConfig
 import com.ouoba.polleni.Modele
 import com.ouoba.polleni.actualiser
@@ -118,6 +119,12 @@ private fun Principal(modele: Modele, rappels: Boolean) {
     LaunchedEffect(onglet) { vu = derniereVisite(contexte) }
     val nouveaux = if (onglet == Onglet.ACTUALITES) 0 else nouveautes(articles, sources, vu)
 
+    // Bulle de l'onglet « Eval » : évaluations qui attendent encore une réponse
+    val questions by modele.questions.collectAsState()
+    val reponses by modele.reponses.collectAsState()
+    val aTraiter = remember(questions, reponses) { nombreATraiter(questions, reponses) }
+    LaunchedEffect(questions.size) { modele.rangerQuestions() }
+
     var quitter by remember { mutableStateOf(false) }
     if (quitter) AlertDialog(
         onDismissRequest = { quitter = false },
@@ -141,8 +148,9 @@ private fun Principal(modele: Modele, rappels: Boolean) {
         BackHandler(onglet.dansPlus) { onglet = Onglet.PLUS }
         LaunchedEffect(modele.ongletDemande.value) {
             if (modele.ongletDemande.value == "concentration") { onglet = Onglet.CONCENTRATION; modele.ongletDemande.value = null }
+            if (modele.ongletDemande.value == "eval") { onglet = Onglet.EVAL; modele.ongletDemande.value = null }
         }
-        Scaffold(bottomBar = { BarreOnglets(if (onglet.dansPlus) Onglet.PLUS else onglet, nouveaux) { onglet = it } }) { marges ->
+        Scaffold(bottomBar = { BarreOnglets(if (onglet.dansPlus) Onglet.PLUS else onglet, nouveaux, aTraiter) { onglet = it } }) { marges ->
             Box(Modifier.fillMaxSize().padding(marges)) {
                 when (onglet) {
                     Onglet.PLANNING -> EcranPlanning(modele)
@@ -192,7 +200,7 @@ internal fun EcranPlus(nouveaux: Int, ouvrir: (Onglet) -> Unit) {
 
 /** L'onglet actif, et lui seul : texte blanc en gras sur bleu marine, petit trait miel sous le texte. */
 @Composable
-private fun BarreOnglets(actif: Onglet, nouveaux: Int, choisir: (Onglet) -> Unit) {
+private fun BarreOnglets(actif: Onglet, nouveaux: Int, aTraiter: Int, choisir: (Onglet) -> Unit) {
     Column(Modifier.fillMaxWidth().background(Color.White).navigationBarsPadding()) {
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Onglet.entries.filter { it.enBas }.forEach { o ->
@@ -206,6 +214,7 @@ private fun BarreOnglets(actif: Onglet, nouveaux: Int, choisir: (Onglet) -> Unit
                 Box {
                     Icon(o.picto, null, tint = couleur, modifier = Modifier.padding(horizontal = 14.dp))
                     if (o == Onglet.PLUS && nouveaux > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(nouveaux) }
+                    if (o == Onglet.EVAL && aTraiter > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(aTraiter, "évaluation(s) à traiter") }
                 }
                 Column(Modifier.width(IntrinsicSize.Max), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(o.libelle, color = couleur, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 1,
@@ -222,7 +231,7 @@ private fun BarreOnglets(actif: Onglet, nouveaux: Int, choisir: (Onglet) -> Unit
 
 /** Pastille rouge avec le nombre (99+ au plus). */
 @Composable
-private fun Compteur(nombre: Int) = Text(if (nombre > 99) "99+" else "$nombre", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+private fun Compteur(nombre: Int, quoi: String = "nouvel(s) article(s)") = Text(if (nombre > 99) "99+" else "$nombre", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
     modifier = Modifier.background(Color(0xFFC62828), RoundedCornerShape(50)).padding(horizontal = 5.dp)
-        .semantics { contentDescription = "$nombre nouvel(s) article(s)" })
+        .semantics { contentDescription = "$nombre $quoi" })
 

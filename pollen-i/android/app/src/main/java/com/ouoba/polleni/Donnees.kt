@@ -171,6 +171,15 @@ data class Question(
     val question: String,
     val attendu: String = "",
     val creeLe: Long,
+    @ColumnInfo(defaultValue = "0") val epreuveId: Long = 0,       // évaluation à laquelle la question appartient
+)
+
+/** Une évaluation : une série de questions posée à un moment donné sur une matière. */
+@Entity
+data class Epreuve(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val matiereId: Long,
+    val creeLe: Long,
 )
 
 /** Une réponse évaluée : chaque essai est gardé, pour mesurer la progression. */
@@ -265,7 +274,26 @@ interface Acces {
     @Query("SELECT * FROM Reponse ORDER BY quand") fun reponses(): Flow<List<Reponse>>
     @Insert suspend fun enregistrer(r: Reponse)
     @Query("DELETE FROM Reponse WHERE questionId = :question") suspend fun viderReponses(question: Long)
-    @Transaction suspend fun supprimer(q: Question) { viderReponses(q.id); effacer(q) }
+    @Transaction suspend fun supprimer(q: Question) { viderReponses(q.id); effacer(q); purgerEpreuves() }
+
+    @Query("SELECT * FROM Question") suspend fun lireQuestions(): List<Question>
+    @Query("SELECT * FROM Reponse") suspend fun lireReponses(): List<Reponse>
+    @Query("SELECT * FROM Cours") suspend fun lireCours(): List<Cours>
+    @Query("SELECT * FROM Epreuve ORDER BY creeLe DESC") fun epreuves(): Flow<List<Epreuve>>
+    @Insert suspend fun ajouter(e: Epreuve): Long
+    @Query("DELETE FROM Epreuve WHERE id NOT IN (SELECT epreuveId FROM Question)") suspend fun purgerEpreuves()
+
+    @Transaction suspend fun creerEpreuve(matiereId: Long, quand: Long, questions: List<Question>) {
+        val id = ajouter(Epreuve(matiereId = matiereId, creeLe = quand))
+        questions.forEach { enregistrer(it.copy(epreuveId = id)) }
+    }
+
+    /** Les questions d'avant la version 1.16 (ou reprises d'une ancienne sauvegarde) : une évaluation par matière et par minute. */
+    @Transaction suspend fun rangerQuestions() {
+        lireQuestions().filter { it.epreuveId == 0L }.groupBy { it.matiereId to it.creeLe / 60_000 }.forEach { (cle, liste) ->
+            creerEpreuve(cle.first, liste.minOf { it.creeLe }, liste)
+        }
+    }
 
     /** Remplace tout le planning d'un seul bloc (transaction : tout ou rien). */
     @Transaction suspend fun remplacerPlanning(s: List<Seance>) { viderSeances(); ajouterSeances(s) }
@@ -279,7 +307,7 @@ interface Acces {
 }
 
 /** La base de données du téléphone. */
-@Database(entities = [Profil::class, Matiere::class, Creneau::class, Seance::class, Cours::class, Position::class, Echeance::class, Source::class, Article::class, Medicament::class, Prise::class, Entree::class, Question::class, Reponse::class], version = 6, exportSchema = false)
+@Database(entities = [Profil::class, Matiere::class, Creneau::class, Seance::class, Cours::class, Position::class, Echeance::class, Source::class, Article::class, Medicament::class, Prise::class, Entree::class, Question::class, Reponse::class, Epreuve::class], version = 7, exportSchema = false)
 abstract class Base : RoomDatabase() {
     abstract fun acces(): Acces
 
@@ -294,6 +322,14 @@ abstract class Base : RoomDatabase() {
                     .forEach { db.execSQL("ALTER TABLE Profil ADD COLUMN $it") }
                 db.execSQL("CREATE TABLE IF NOT EXISTS `Cours` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `matiereId` INTEGER NOT NULL, `chapitre` TEXT NOT NULL, `fichier` TEXT NOT NULL, `note` TEXT NOT NULL, `ajouteLe` INTEGER NOT NULL)")
                 db.execSQL("CREATE TABLE IF NOT EXISTS `Position` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `quand` INTEGER NOT NULL, `latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `precisionMetres` INTEGER NOT NULL)")
+            }
+        }
+
+        /** Version 7 : les évaluations (séries de questions) ; les questions déjà là sont rangées ensuite par l'application. */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `Epreuve` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `matiereId` INTEGER NOT NULL, `creeLe` INTEGER NOT NULL)")
+                db.execSQL("ALTER TABLE Question ADD COLUMN epreuveId INTEGER NOT NULL DEFAULT 0")
             }
         }
 
@@ -334,7 +370,7 @@ abstract class Base : RoomDatabase() {
 
         /** Une seule connexion ouverte pour toute l'application. */
         fun ouvrir(contexte: Context): Base = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(contexte.applicationContext, Base::class.java, "polleni.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { instance = it }
+            instance ?: Room.databaseBuilder(contexte.applicationContext, Base::class.java, "polleni.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { instance = it }
         }
     }
 }

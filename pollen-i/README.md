@@ -25,3 +25,8 @@ gradle :app:assembleRelease     # signé si les variables ANDROID_KEYSTORE_* son
 ## Compte en ligne (1.9.0)
 - Menu Plus → Mon Compte En Ligne : sauvegarde et synchronisation chiffrées sur le téléphone ; en cas de double modification, l’apprenant choisit.
 - Google : variables GOOGLE_CLIENT_ID et GOOGLE_CLIENT_SECRET dans Render (polleni-api) ; URI de redirection https://polleni-api.onrender.com/api/auth/google/retour. Sans elles, le bouton est masqué.
+
+## Évaluations (1.16.0)
+- Onglet « Eval » : liste des évaluations (date et heure, matière, nombre de questions, score), bulle des évaluations à traiter.
+- « Automatiques » : par matière, chaque heure, jour ou semaine, à un moment au hasard entre 7 h et 21 h (pause à 3 en attente).
+- Chaque série compte dans le quota du serveur (`EVAL_QUESTIONS_PAR_MOIS`, 40 par téléphone ; `EVAL_QUESTIONS_PAR_JOUR`, 200 au total).
