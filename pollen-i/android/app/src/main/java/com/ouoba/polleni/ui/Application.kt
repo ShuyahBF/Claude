@@ -31,6 +31,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.WindowInsets
 import com.ouoba.polleni.nombreATraiter
 import com.ouoba.polleni.BuildConfig
+import com.ouoba.polleni.BulletinParents
+import com.ouoba.polleni.Droits
+import com.ouoba.polleni.Module
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.ouoba.polleni.Modele
 import com.ouoba.polleni.actualiser
 import com.ouoba.polleni.dernierPassage
@@ -55,6 +60,8 @@ enum class Onglet(val libelle: String, val picto: ImageVector, val enBas: Boolea
     COMPTE("Mon Compte En Ligne", Icons.Filled.CloudSync, dansPlus = true),
     CONCENTRATION("Concentration", Icons.Filled.CenterFocusStrong, dansPlus = true),
     ABONNEMENT("Abonnement", Icons.Filled.WorkspacePremium, dansPlus = true),
+    CLASSES("Mes Classes", Icons.Filled.Groups, dansPlus = true),
+    PARENTS("Mes Parents", Icons.Filled.FamilyRestroom, dansPlus = true),
     PORTEFEUILLE("Portefeuille", Icons.Filled.Wallet, dansPlus = true),
     CRENEAUX("Mes Horaires", Icons.Filled.Schedule),       // dans la barre du haut
     PROFIL("Mon Profil", Icons.Filled.Person),             // dans la barre du haut
@@ -126,6 +133,15 @@ private fun Principal(modele: Modele, rappels: Boolean) {
     val aTraiter = remember(questions, reponses) { nombreATraiter(questions, reponses) }
     LaunchedEffect(questions.size) { modele.rangerQuestions() }
 
+    // Droits (essai, formule) : relus à l'ouverture et à chaque changement d'écran ; la bulletin des parents suit
+    var droit by remember { mutableStateOf(Droits.courant(contexte)) }
+    LaunchedEffect(onglet) { droit = withContext(Dispatchers.IO) { Droits.actualiser(contexte) } }
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { if (BulletinParents.actif(contexte)) runCatching { BulletinParents.publier(contexte) } } }
+    val heureSure = Droits.maintenant(contexte)
+    val toujours = listOf(Onglet.PLUS, Onglet.ABONNEMENT, Onglet.COMPTE, Onglet.PROFIL)
+    val module = when (onglet) { Onglet.JOURNAL -> Module.JOURNAL; Onglet.CONCENTRATION -> Module.CONCENTRATION; Onglet.PORTEFEUILLE -> Module.PORTEFEUILLE; else -> null }
+    val verrouille = (droit.bloque(heureSure) && onglet !in toujours) || (module != null && !droit.permet(module, heureSure))
+
     var quitter by remember { mutableStateOf(false) }
     if (quitter) AlertDialog(
         onDismissRequest = { quitter = false },
@@ -153,7 +169,10 @@ private fun Principal(modele: Modele, rappels: Boolean) {
         }
         Scaffold(bottomBar = { BarreOnglets(if (onglet.dansPlus) Onglet.PLUS else onglet, nouveaux, aTraiter) { onglet = it } }) { marges ->
             Box(Modifier.fillMaxSize().padding(marges)) {
-                when (onglet) {
+                if (verrouille) EcranVerrouille(droit.bloque(heureSure), module) { onglet = Onglet.ABONNEMENT }
+                else when (onglet) {
+                    Onglet.CLASSES -> EcranClasses(modele) { onglet = Onglet.COMPTE }
+                    Onglet.PARENTS -> EcranParents()
                     Onglet.PLANNING -> EcranPlanning(modele)
                     Onglet.MATIERES -> EcranMatieres(modele)
                     Onglet.COURS -> EcranCours(modele)

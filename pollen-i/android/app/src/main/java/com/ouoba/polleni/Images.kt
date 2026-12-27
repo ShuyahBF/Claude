@@ -30,6 +30,7 @@ fun importer(contexte: Context, source: Uri): String? = try {
 
 /** Lit une image réduite (pour ne pas saturer la mémoire) et remise dans le bon sens. */
 fun lireImage(fichier: File, largeurVoulue: Int): Bitmap? {
+    if (!fichier.isFile) return null          // page reçue d'une classe : du texte, sans photo
     val mesure = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(fichier.path, mesure)
     if (mesure.outWidth <= 0) return null

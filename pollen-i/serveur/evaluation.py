@@ -8,11 +8,13 @@ import json
 import os
 import time
 from datetime import datetime, timedelta, timezone
-from typing import List
+from typing import List, Optional
 
 import httpx
-from fastapi import HTTPException
+from fastapi import Header, HTTPException
 from pydantic import BaseModel, Field
+
+from droits import BLOQUE
 
 
 class Appareil(BaseModel):
@@ -27,6 +29,7 @@ class DemandeQuestions(Appareil):
     textes: str = Field(min_length=40, max_length=14_000)
     nombre: int = Field(5, ge=1, le=10)
     deja: List[str] = Field(default_factory=list, max_length=40)
+    empreinte: str = Field("", pattern=r"^([a-f0-9]{32})?$")       # empreinte stable du téléphone (essai et quota sans compte)
 
 
 class DemandeCorrection(Appareil):
@@ -54,7 +57,7 @@ def monter_evaluation(app, base, transport=None):
                 raise HTTPException(429, message)
             pris.append(nom)
             rang = rang or n
-        corps = json.dumps(demande.model_dump(exclude={"appareil"}), ensure_ascii=False)
+        corps = json.dumps(demande.model_dump(exclude={"appareil", "empreinte"}), ensure_ascii=False)
         ts = str(int(time.time()))
         entetes = {"Content-Type": "application/json", "X-Emetteur": "polleni", "X-Timestamp": ts,
                    "X-Signature": hmac.new(cle.encode(), f"{ts}.{corps}".encode(), hashlib.sha256).hexdigest()}
@@ -71,10 +74,27 @@ def monter_evaluation(app, base, transport=None):
         return {**resultat, "reste": max(0, mois_maxi - rang)}
 
     @app.post("/api/eval/questions")
-    async def questions(d: DemandeQuestions):
-        maxi = int(os.environ.get("EVAL_QUESTIONS_PAR_MOIS", "40"))
-        return await relayer("/polleni-plateformes/eval/questions", d, "evalq", maxi, int(os.environ.get("EVAL_QUESTIONS_PAR_JOUR", "200")),
-                             f"Limite de {maxi} séries de questions ce mois atteinte.")
+    async def questions(d: DemandeQuestions, x_jeton: Optional[str] = Header(None)):
+        # Quota compté en QUESTIONS, selon l'abonnement : la demande est réduite à ce qui reste
+        droits = await app.state.droits_de(d.appareil, d.empreinte, x_jeton)
+        if droits["bloque"]:
+            raise HTTPException(402, BLOQUE)
+        nombre = min(d.nombre, droits["restant"])
+        limite = f"Limite de {droits['quota']} questions par {droits['periode']} atteinte."
+        depot = await base()
+        if nombre < 1 or not await depot.ajouter_au_compteur(droits["compteur"], nombre, droits["quota"], droits["fin_compteur"]):
+            raise HTTPException(429, limite)
+        jour = int(os.environ.get("EVAL_QUESTIONS_PAR_JOUR", "200"))
+        try:
+            resultat = await relayer("/polleni-plateformes/eval/questions", d.model_copy(update={"nombre": nombre}), "evalq", jour * 100, jour,
+                                     "Trop de demandes aujourd'hui : réessayez demain.")
+        except HTTPException:
+            await depot.rendre(droits["compteur"], nombre)             # un échec ne consomme pas le quota
+            raise
+        recues = len(resultat.get("questions") or [])
+        if recues < nombre:
+            await depot.rendre(droits["compteur"], nombre - recues)
+        return {**resultat, "reste": max(0, droits["restant"] - min(recues, nombre))}
 
     @app.post("/api/eval/corriger")
     async def corriger(d: DemandeCorrection):

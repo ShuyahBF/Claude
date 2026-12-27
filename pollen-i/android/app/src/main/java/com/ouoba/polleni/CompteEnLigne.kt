@@ -160,6 +160,8 @@ object CompteEnLigne {
     fun derniere(c: Context) = memoire(c).getLong("derniere", 0)
     private fun cle(c: Context): ByteArray? = memoire(c).getString("cle", null)?.let { Coffre.dechiffrer(it) }?.let { Base64.decode(it, Base64.NO_WRAP) }
     fun cleConnue(c: Context) = memoire(c).getString("cle", null) != null
+    /** Jeton de la session en cours (null si déconnecté). */
+    fun jeton(c: Context): String? = memoire(c).getString("jeton", null)
 
     /** Appel au serveur ; renvoie (code, réponse). */
     private fun appeler(c: Context, methode: String, chemin: String, corps: JSONObject? = null): Pair<Int, JSONObject> {

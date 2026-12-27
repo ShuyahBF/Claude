@@ -3,7 +3,6 @@ package com.ouoba.polleni
 import android.content.Context
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -21,6 +20,9 @@ object Evaluation {
     const val TEXTE_MAXI = 14_000
     const val COURS_MAXI = 8_000
 
+    /** Session du compte en ligne, jointe aux demandes (abonnement et quota). */
+    private var jeton: String? = null
+
     /** Remplacé par les tests : (chemin, corps) -> (code, réponse). */
     var transport: (String, JSONObject) -> Pair<Int, JSONObject> = ::surLeReseau
 
@@ -32,6 +34,7 @@ object Evaluation {
             liaison.readTimeout = 120_000
             liaison.doOutput = true
             liaison.setRequestProperty("Content-Type", "application/json")
+            jeton?.let { liaison.setRequestProperty("X-Jeton", it) }
             liaison.outputStream.use { it.write(corps.toString().toByteArray()) }
             val code = liaison.responseCode
             val texte = (if (code < 400) liaison.inputStream else liaison.errorStream)?.use { String(it.readBytes()) } ?: ""
@@ -47,12 +50,8 @@ object Evaluation {
         return reponse
     }
 
-    private fun appareil(c: Context): String = c.getSharedPreferences("ocr", Context.MODE_PRIVATE).run {
-        getString("appareil", null) ?: UUID.randomUUID().toString().replace("-", "").also { edit().putString("appareil", it).apply() }
-    }
-
     private fun base(c: Context, matiere: String, classe: String, niveau: String) =
-        JSONObject().put("appareil", appareil(c)).put("matiere", matiere).put("classe", classe).put("niveau", niveau)
+        JSONObject().put("appareil", Droits.appareil(c)).put("matiere", matiere).put("classe", classe).put("niveau", niveau)
 
     /** Les textes des pages, mélangés pour couvrir tout le cours quand il dépasse la taille permise. */
     fun extraits(pages: List<Cours>, maxi: Int): String {
@@ -64,7 +63,8 @@ object Evaluation {
     fun questions(c: Context, matiere: String, theme: String, textes: String, nombre: Int, classe: String, niveau: String,
                   deja: List<String>): List<QuestionProposee> {
         val corps = base(c, matiere, classe, niveau).put("theme", theme).put("textes", textes).put("nombre", nombre)
-            .put("deja", JSONArray(deja.takeLast(40)))
+            .put("deja", JSONArray(deja.takeLast(40))).put("empreinte", Droits.empreinte(c))
+        jeton = CompteEnLigne.jeton(c)
         val liste = envoyer("/api/eval/questions", corps).getJSONArray("questions")
         return (0 until liste.length()).map { i -> liste.getJSONObject(i).let { QuestionProposee(it.getString("question"), it.optString("attendu")) } }
     }

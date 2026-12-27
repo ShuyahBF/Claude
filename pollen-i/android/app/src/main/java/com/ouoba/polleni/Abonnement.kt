@@ -7,7 +7,7 @@ import org.json.JSONObject
 
 // ===== Abonnement et parrainage : tout est tenu par le serveur (prix, points, paiement) ; rien n'est décidé sur le téléphone =====
 
-data class Formule(val id: String, val nom: String, val prix: Int, val jours: Int)
+data class Formule(val id: String, val nom: String, val prix: Int, val jours: Int, val fonctions: List<String> = emptyList())
 data class Souscription(val nom: String, val expireLe: String, val joursRestants: Int, val actif: Boolean)
 data class Points(val requis: Int, val points: Int, val valeur: Int, val enCours: Int, val solde: Int, val gagnes: Int, val joursGagnes: Int)
 data class Offre(val formules: List<Formule>, val souscriptions: List<Souscription>, val code: String, val aUnParrain: Boolean, val points: Points?)
@@ -27,7 +27,8 @@ object Abonnement {
         }
         val p = o.optJSONObject("points")
         return Offre(
-            liste("formules") { Formule(it.getString("id"), it.getString("nom"), it.getInt("prix"), it.getInt("duree_jours")) },
+            liste("formules") { Formule(it.getString("id"), it.getString("nom"), it.getInt("prix"), it.getInt("duree_jours"),
+                it.optJSONArray("fonctions")?.let { f -> (0 until f.length()).map { i -> f.getString(i) } } ?: emptyList()) },
             liste("abonnements") { Souscription(it.optString("nom"), it.optString("expire_le"), it.optInt("jours_restants"), it.optBoolean("actif")) },
             o.optString("code_parrainage"), o.optBoolean("a_un_parrain"),
             p?.let { Points(it.getInt("requis"), it.getInt("points"), it.getInt("valeur"), it.optInt("filleuls_en_cours"), it.optInt("solde"), it.optInt("gagnes"), it.optInt("jours_gagnes")) },
