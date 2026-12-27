@@ -187,6 +187,9 @@ object CompteEnLigne {
         return r.second
     }
 
+    /** Appel avec la session du compte (abonnements) ; les refus du serveur deviennent un message clair. */
+    fun serveur(c: Context, methode: String, chemin: String, corps: JSONObject? = null): JSONObject = exiger(appeler(c, methode, chemin, corps))
+
     private fun ouvrirSession(c: Context, r: JSONObject) {
         val m = memoire(c)
         val autre = identifiant(c) != r.getString("identifiant")

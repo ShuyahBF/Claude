@@ -155,5 +155,4 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
   (Basique : 10 000 F ÷ 365 = 27,40 F par jour) ; la valeur des points est convertie en jours sur cette base.
 - **1 point = 100 F** (valeur réglable dans SAWALI). Ainsi 30 points = 3 000 F, soit 109 jours de la formule Basique annuelle
   (3 000 ÷ 27,40 ; jours entiers, arrondis à l'inférieur).
-- Existe déjà dans SAWALI (lot 227) : formules des plateformes, paiement PawaPay et parrainage (en jours offerts) : à réutiliser
-  en y ajoutant les points.
+- Réalisé (Pollen-i 1.17.0, SAWALI lot 641) : « Plus » → « Abonnement », paiement PawaPay, parrainage à points. Aucune fonction n'est encore réservée aux abonnés.

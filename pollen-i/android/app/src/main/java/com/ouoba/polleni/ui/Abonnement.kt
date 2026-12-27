@@ -1,0 +1,180 @@
+package com.ouoba.polleni.ui
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.ouoba.polleni.Abonnement
+import com.ouoba.polleni.Avis
+import com.ouoba.polleni.CompteEnLigne
+import com.ouoba.polleni.Formule
+import com.ouoba.polleni.Offre
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private val Vert = Color(0xFF2E7D32)
+
+// ===== Mon abonnement : formule en cours, achat, et parrainage à points =====
+@Composable
+fun EcranAbonnement(allerAuCompte: () -> Unit) {
+    val contexte = LocalContext.current
+    val portee = rememberCoroutineScope()
+    var offre by remember { mutableStateOf<Offre?>(null) }
+    var erreur by remember { mutableStateOf("") }
+    var occupe by remember { mutableStateOf(false) }
+    var aPayer by remember { mutableStateOf<Formule?>(null) }
+    var codeParrain by remember { mutableStateOf("") }
+    val connecte = CompteEnLigne.connecte(contexte)
+
+    fun message(e: Throwable) = if (e is IllegalStateException) e.message ?: "Impossible." else "Impossible : vérifiez la connexion Internet."
+
+    /** Vérifie un paiement en attente puis relit l'offre ; « annoncer » = l'apprenant a appuyé sur Actualiser. */
+    fun actualiser(annoncer: Boolean) = portee.launch {
+        if (!CompteEnLigne.connecte(contexte)) return@launch
+        occupe = true
+        if (annoncer) Avis.montrer(contexte, "Actualisation en cours…", false)
+        runCatching {
+            withContext(Dispatchers.IO) {
+                val statut = Abonnement.verifierPaiement(contexte)
+                statut to Abonnement.charger(contexte)
+            }
+        }.onSuccess { (statut, o) ->
+            offre = o; erreur = ""
+            val dit = when (statut) {
+                "paye" -> "✓ Paiement reçu : votre abonnement est actif."
+                "echec" -> "Le paiement n'a pas abouti."
+                "attente" -> "Paiement pas encore confirmé : actualisez dans un instant."
+                else -> if (annoncer) "✓ Abonnement relu." else ""
+            }
+            if (dit.isNotEmpty()) Avis.montrer(contexte, dit)
+        }.onFailure { erreur = message(it); if (annoncer) Avis.montrer(contexte, erreur) }
+        occupe = false
+    }
+
+    // À l'ouverture et au retour de la page de paiement
+    val cycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(cycle) {
+        val ecoute = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) actualiser(false) }
+        cycle.addObserver(ecoute)
+        onDispose { cycle.removeObserver(ecoute) }
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Mon Abonnement", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            if (connecte) IconButton(enabled = !occupe, onClick = { actualiser(true) }) { Icon(Icons.Filled.Refresh, "Actualiser", tint = Marine) }
+        }
+        if (!connecte) {
+            Text("L'abonnement est rattaché à votre compte en ligne : créez-le ou connectez-vous.")
+            Button(onClick = allerAuCompte) { Icon(Icons.Filled.Cloud, null); Text(" Mon Compte") }
+            return@Column
+        }
+        if (occupe) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (erreur.isNotEmpty()) Text(erreur, color = MaterialTheme.colorScheme.error)
+        val o = offre ?: return@Column
+
+        val actif = o.souscriptions.filter { it.actif }.maxByOrNull { it.expireLe }
+        Carte("En Cours", if (actif == null) Icons.Filled.HourglassEmpty else Icons.Filled.Verified) {
+            if (actif == null) Text("Aucun abonnement en cours.")
+            else {
+                Text(actif.nom, fontWeight = FontWeight.Bold)
+                Text("Jusqu'au ${Abonnement.dateFin(actif.expireLe)} · ${actif.joursRestants} jour(s) restant(s)", color = Vert)
+            }
+        }
+
+        Carte("Formules", Icons.Filled.WorkspacePremium) {
+            if (o.formules.isEmpty()) Text("Aucune formule n'est proposée pour le moment.")
+            o.formules.forEach { f ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(f.nom, fontWeight = FontWeight.Bold)
+                        Text("${Abonnement.francs(f.prix)} · ${f.jours} jours", color = Marine)
+                    }
+                    Button(enabled = !occupe, onClick = { aPayer = f }) { Icon(Icons.Filled.Payments, null); Text(" Payer") }
+                }
+            }
+            Text("Payer avant la fin ajoute la durée au temps restant.", fontSize = 12.sp, color = Color.Gray)
+        }
+
+        Carte("Parrainage", Icons.Filled.CardGiftcard) {
+            o.points?.let { p ->
+                Text("${p.requis} parrainages avec abonnement payant = ${p.points} points. 1 point = ${Abonnement.francs(p.valeur)}, changé en jours d'abonnement.", fontSize = 13.sp)
+                LinearProgressIndicator(progress = { p.enCours.toFloat() / p.requis }, Modifier.fillMaxWidth())
+                Text("${p.enCours} / ${p.requis} parrainages réussis")
+                Text("Points gagnés : ${p.gagnes}" + (if (p.solde > 0) " (dont ${p.solde} en attente de votre abonnement)" else "") + " · jours offerts : ${p.joursGagnes}", fontSize = 13.sp)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Mon code : ${o.code}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Marine, modifier = Modifier.weight(1f))
+                IconButton(onClick = {
+                    contexte.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Abonnement.texteInvitation(o.code)), "Partager mon code"))
+                }) { Icon(Icons.Filled.Share, "Partager mon code", tint = Marine) }
+            }
+            if (!o.aUnParrain && o.souscriptions.isEmpty()) {
+                OutlinedTextField(codeParrain, { codeParrain = it.take(20) }, label = { Text("Code de mon parrain") }, singleLine = true,
+                    leadingIcon = { Icon(Icons.Filled.Person, null) }, supportingText = { Text("À saisir avant votre premier abonnement.") }, modifier = Modifier.fillMaxWidth())
+                Button(enabled = !occupe && codeParrain.isNotBlank(), onClick = {
+                    portee.launch {
+                        occupe = true
+                        Avis.montrer(contexte, "Enregistrement du code…", false)
+                        runCatching { withContext(Dispatchers.IO) { Abonnement.parrain(contexte, codeParrain) } }
+                            .onSuccess { Avis.montrer(contexte, "✓ Code enregistré."); actualiser(false) }
+                            .onFailure { Avis.montrer(contexte, message(it)) }
+                        occupe = false
+                    }
+                }) { Icon(Icons.Filled.Check, null); Text(" Enregistrer") }
+            } else if (o.aUnParrain) Text("Votre parrain est enregistré.", fontSize = 13.sp, color = Color.Gray)
+        }
+    }
+
+    aPayer?.let { f ->
+        AlertDialog(
+            onDismissRequest = { aPayer = null },
+            title = { Text("Payer ${f.nom} ?") },
+            text = { Text("${Abonnement.francs(f.prix)} pour ${f.jours} jours, par mobile money sur la page sécurisée PawaPay.") },
+            confirmButton = {
+                Button(onClick = {
+                    aPayer = null
+                    portee.launch {
+                        occupe = true
+                        Avis.montrer(contexte, "Ouverture du paiement…", false)
+                        runCatching { withContext(Dispatchers.IO) { Abonnement.acheter(contexte, f.id) } }
+                            .onSuccess { contexte.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
+                            .onFailure { Avis.montrer(contexte, message(it)) }
+                        occupe = false
+                    }
+                }) { Icon(Icons.Filled.Payments, null); Text(" Payer") }
+            },
+            dismissButton = { TextButton(onClick = { aPayer = null }) { Icon(Icons.Filled.Close, null); Text(" Annuler") } },
+        )
+    }
+}
+
+@Composable
+private fun Carte(titre: String, picto: ImageVector, contenu: @Composable ColumnScope.() -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column {
+            Row(Modifier.fillMaxWidth().background(Marine).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(picto, null, tint = Miel); Text("  $titre", color = Color.White, fontWeight = FontWeight.Bold)
+            }
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = contenu)
+        }
+    }
+}
