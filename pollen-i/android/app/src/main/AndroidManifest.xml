@@ -3,6 +3,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Alertes de Liluvine : notifications, heure exacte, vibration, reprise après redémarrage. Internet : actualités, météo et suivi par un parent (positions chiffrées). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Mise à jour automatique de Pollen-i par lui-même (MajAuto) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
@@ -46,6 +49,8 @@
             android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/chemins" />
         </provider>
+        <service android:name=".TravailMaj" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver android:name=".RecepteurInstallation" android:exported="false" />
         <receiver android:name=".RecepteurRappels" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

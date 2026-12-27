@@ -29,6 +29,7 @@ class ServiceSonnerie : Service() {
 
     override fun onStartCommand(intention: Intent?, drapeaux: Int, numeroDemarrage: Int): Int {
         if (intention == null || intention.action == ARRETER) { terminer(); return START_NOT_STICKY }
+        enCours = true
         val numero = intention.getIntExtra("numero", 1)
         val seance = intention.getLongExtra("seance", 0).takeIf { it != 0L }
         val stop = PendingIntent.getService(this, 0, Intent(this, ServiceSonnerie::class.java).setAction(ARRETER), PendingIntent.FLAG_IMMUTABLE)
@@ -75,7 +76,10 @@ class ServiceSonnerie : Service() {
         stopSelf()
     }
 
-    override fun onDestroy() { lecteur?.release(); travail.cancel(); super.onDestroy() }
+    override fun onDestroy() { enCours = false; lecteur?.release(); travail.cancel(); super.onDestroy() }
 
-    companion object { const val ARRETER = "com.ouoba.polleni.SILENCE" }
+    companion object {
+        const val ARRETER = "com.ouoba.polleni.SILENCE"
+        @Volatile var enCours = false        // une alarme sonne : pas de mise à jour à ce moment
+    }
 }
