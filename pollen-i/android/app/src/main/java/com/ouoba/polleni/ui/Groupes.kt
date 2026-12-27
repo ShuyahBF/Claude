@@ -158,6 +158,7 @@ private fun SuiviDansApplication(modele: Modele) {
     var lien by remember { mutableStateOf("") }
     var retrait by remember { mutableStateOf<Suivi1?>(null) }
     val suivi = tour >= 0 && PartageSuivi.actif(contexte)
+    var voir by remember { mutableStateOf<Suivi1?>(null) }
     val enfants = remember(tour) { Espaces.liste(contexte) }
 
     fun faire(annonce: String, travail: suspend () -> String) = portee.launch {
@@ -188,7 +189,7 @@ private fun SuiviDansApplication(modele: Modele) {
         return
     }
 
-    Text("Suivi Dans Pollen-i", fontWeight = FontWeight.Bold, color = Marine)
+    Text("Je Suis L'Apprenant : J'envoie Mon Travail", fontWeight = FontWeight.Bold, color = Marine)
     Text("Gratuit pour le parent, couvert par votre abonnement. Le parent travaille sur une copie de vos matières, cours, planning, échéances, médicaments et évaluations, et peut vous aider : " +
         "questions, corrections du planning… Votre journal intime ne part pas. Donnez ce lien seulement à votre parent : il peut modifier vos données." +
         if (CompteEnLigne.connecte(contexte)) "" else " Sans compte en ligne, les photos des pages ne partent pas (le texte oui).", fontSize = 13.sp)
@@ -200,7 +201,7 @@ private fun SuiviDansApplication(modele: Modele) {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             "✓ Lien prêt."
         }
-    }) { Icon(Icons.Filled.FamilyRestroom, null); Text(if (suivi) " Renvoyer Le Lien De Suivi" else " Suivre Dans Pollen-i") }
+    }) { Icon(Icons.Filled.FamilyRestroom, null); Text(if (suivi) " Renvoyer Mon Travail À Mon Parent" else " Envoyer Mon Travail À Mon Parent") }
     if (suivi) {
         OutlinedButton(enabled = !occupe, modifier = Modifier.fillMaxWidth(), onClick = {
             faire("Synchronisation en cours…") { PartageSuivi.synchroniser(contexte).let { if (it > 0) "✓ $it changement(s) de votre parent repris." else "✓ À jour." } }
@@ -210,9 +211,10 @@ private fun SuiviDansApplication(modele: Modele) {
         }) { Icon(Icons.Filled.Stop, null); Text(" Arrêter Le Suivi") }
     }
 
-    Text("Je Suis Le Parent", fontWeight = FontWeight.Bold, color = Marine)
+    Text("Je Suis Le Parent : Je Suis Mon Enfant", fontWeight = FontWeight.Bold, color = Marine)
     enfants.forEach { e ->
         Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { voir = e }) { Icon(Icons.Filled.TrendingUp, "Voir le suivi de ${e.nom}", tint = Color(0xFF15803D)) }
             Button(onClick = { ouvrirEspace(contexte, e.id) }, modifier = Modifier.weight(1f)) { Icon(Icons.Filled.FamilyRestroom, null); Text(" Espace De ${e.nom}") }
             IconButton(onClick = { retrait = e }) { Icon(Icons.Filled.Delete, "Retirer l'espace de ${e.nom}") }
         }
@@ -223,6 +225,9 @@ private fun SuiviDansApplication(modele: Modele) {
         Icon(Icons.Filled.Download, null); Text(" Suivre Mon Enfant")
     }
 
+    if (enfants.isNotEmpty()) Text("📈 voir ses évaluations, sa progression, ses cours et ses matières · « Espace De » : travailler sur sa copie", fontSize = 12.sp)
+    voir?.let { FenetreSuivi(it) { voir = null } }
+
     retrait?.let { e ->
         AlertDialog(
             onDismissRequest = { retrait = null },
@@ -232,6 +237,69 @@ private fun SuiviDansApplication(modele: Modele) {
                 Icon(Icons.Filled.Delete, null); Text(" Retirer") } },
             dismissButton = { TextButton(onClick = { retrait = null }) { Icon(Icons.Filled.Close, null); Text(" Annuler") } },
         )
+    }
+}
+
+/** Le suivi d'UN enfant, lu uniquement dans la base de son espace (jamais dans la mienne). */
+@Composable
+private fun FenetreSuivi(enfant: Suivi1, fermer: () -> Unit) {
+    val contexte = LocalContext.current
+    var donnees by remember(enfant.id) { mutableStateOf<JSONObject?>(null) }
+    var message by remember(enfant.id) { mutableStateOf("Actualisation en cours…") }
+    var tour by remember { mutableIntStateOf(0) }
+    LaunchedEffect(enfant.id, tour) {
+        message = "Actualisation en cours…"
+        withContext(Dispatchers.IO) {
+            // Sans Internet, la dernière copie reçue reste consultable
+            message = runCatching { Espaces.actualiser(contexte, enfant.id) }.getOrElse { "⚠ ${erreurDe(it)} Dernière copie affichée." }
+            donnees = BulletinParents.contenu(Espaces.base(contexte, enfant.id).acces(), setOf("matieres", "cours", "evaluations"))
+        }
+        Avis.montrer(contexte, message, false)
+    }
+    AlertDialog(
+        onDismissRequest = fermer,
+        title = { Text("Suivi De ${enfant.nom}") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(message, fontSize = 12.sp)
+                donnees?.let { ResumeSuivi(it) }
+            }
+        },
+        confirmButton = { TextButton(onClick = { tour++ }) { Icon(Icons.Filled.Refresh, null); Text(" Actualiser") } },
+        dismissButton = { TextButton(onClick = fermer) { Icon(Icons.Filled.Close, null); Text(" Fermer") } },
+    )
+}
+
+/** Progression, évaluations, matières et cours d'un apprenant. */
+@Composable
+fun ResumeSuivi(d: JSONObject) {
+    fun liste(nom: String) = d.optJSONArray(nom).let { a -> if (a == null) emptyList() else (0 until a.length()).map { a.getJSONObject(it) } }
+    fun jour(ms: Long) = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.FRANCE).format(java.util.Date(ms))
+    var ouverte by remember { mutableIntStateOf(-1) }
+    @Composable fun titre(t: String) = Text(t, fontWeight = FontWeight.Bold, color = Marine, modifier = Modifier.padding(top = 8.dp))
+
+    titre("📈 Progression")
+    if (liste("progression").isEmpty()) Text("Aucune réponse évaluée pour le moment.", fontSize = 13.sp)
+    liste("progression").forEach { p ->
+        Text("${p.getString("matiere")} : ${Evaluation.note(p.getDouble("premiere"))} → ${Evaluation.note(p.getDouble("derniere"))} /10 (${p.getInt("reponses")} réponse(s))",
+            fontSize = 13.sp, color = if (p.getDouble("derniere") >= 5) Color(0xFF15803D) else Color(0xFFB3261E))
+    }
+    titre("🎓 Évaluations")
+    if (liste("evaluations").isEmpty()) Text("Aucune évaluation.", fontSize = 13.sp)
+    liste("evaluations").forEach { e ->
+        Text("${jour(e.getLong("le"))} · ${e.getString("matiere")} : ${e.getInt("repondues")}/${e.getInt("questions")} répondue(s)" +
+            (if (e.isNull("note")) "" else " · ${Evaluation.note(e.getDouble("note"))}/10"), fontSize = 13.sp)
+    }
+    titre("📚 Matières")
+    if (liste("matieres").isEmpty()) Text("Aucune matière.", fontSize = 13.sp)
+    liste("matieres").forEach { m -> Text("${m.getString("nom")} · coefficient ${Evaluation.note(m.getDouble("coefficient"))} · ${m.getInt("pages")} page(s)", fontSize = 13.sp) }
+    titre("📄 Cours")
+    if (liste("cours").isEmpty()) Text("Aucun cours.", fontSize = 13.sp)
+    liste("cours").forEachIndexed { i, c ->
+        Column(Modifier.fillMaxWidth().clickable { ouverte = if (ouverte == i) -1 else i }.padding(vertical = 4.dp)) {
+            Text((if (ouverte == i) "▼ " else "▶ ") + "${c.getString("matiere")} · ${c.getString("chapitre").ifBlank { "Sans chapitre" }} · ${jour(c.getLong("le"))}", fontSize = 13.sp)
+            if (ouverte == i) Text(c.getString("texte").ifBlank { "Page sans texte lu : ouvrez l'espace de l'enfant pour voir la photo." }, fontSize = 12.sp)
+        }
     }
 }
 
