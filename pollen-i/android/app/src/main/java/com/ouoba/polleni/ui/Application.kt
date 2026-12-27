@@ -3,6 +3,7 @@ package com.ouoba.polleni.ui
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -34,6 +35,9 @@ import com.ouoba.polleni.BuildConfig
 import com.ouoba.polleni.BulletinParents
 import com.ouoba.polleni.Droits
 import com.ouoba.polleni.Module
+import com.ouoba.polleni.PartageSuivi
+import com.ouoba.polleni.Avis
+import com.ouoba.polleni.Espaces
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.ouoba.polleni.Modele
@@ -69,18 +73,27 @@ enum class Onglet(val libelle: String, val picto: ImageVector, val enBas: Boolea
 
 /** Barre horizontale en haut de chaque écran : le nom de l'application, puis les raccourcis. */
 @Composable
-private fun BarreAppli(actions: @Composable RowScope.() -> Unit = {}) {
+private fun BarreAppli(actions: @Composable RowScope.() -> Unit = {}, retour: String? = null) {
+    Column(Modifier.fillMaxWidth().background(Marine)) {
     Row(Modifier.fillMaxWidth().background(Marine).statusBarsPadding().height(56.dp).padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text("Pollen-i", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         actions()
     }
+    // Sous le titre : la flèche « écran précédent »
+    if (retour != null) {
+        val arriere = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+        Row(Modifier.fillMaxWidth().height(44.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { arriere?.onBackPressed() }) { Icon(Icons.Filled.ArrowBack, "Écran précédent", tint = Color.White) }
+        }
+    }
+    }
 }
 
 @Composable
-private fun SousLaBarre(actions: @Composable RowScope.() -> Unit = {}, contenu: @Composable BoxScope.() -> Unit) {
+private fun SousLaBarre(actions: @Composable RowScope.() -> Unit = {}, retour: String? = null, contenu: @Composable BoxScope.() -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        BarreAppli(actions)
+        BarreAppli(actions, retour)
         BandeauMiseAJour()
         Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.statusBars), content = contenu)
     }
@@ -112,6 +125,15 @@ fun Application(modele: Modele) {
 @Composable
 private fun Principal(modele: Modele, rappels: Boolean) {
     var onglet by remember { mutableStateOf(Onglet.PLANNING) }
+    val enfant = Espaces.courant                       // vide = mon espace
+    // Les écrans déjà vus, pour revenir en arrière
+    val historique = remember { mutableStateListOf<Onglet>() }
+    fun aller(vers: Onglet) {
+        if (vers == onglet) return
+        historique.add(onglet)
+        if (historique.size > 30) historique.removeAt(0)
+        onglet = vers
+    }
     // Android 13 et plus : sans cette autorisation, aucune alerte de Liluvine ne peut s'afficher
     val demande = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(rappels) { if (rappels && Build.VERSION.SDK_INT >= 33) demande.launch(Manifest.permission.POST_NOTIFICATIONS) }
@@ -140,6 +162,8 @@ private fun Principal(modele: Modele, rappels: Boolean) {
     val heureSure = Droits.maintenant(contexte)
     val toujours = listOf(Onglet.PLUS, Onglet.ABONNEMENT, Onglet.COMPTE, Onglet.PROFIL)
     val module = when (onglet) { Onglet.JOURNAL -> Module.JOURNAL; Onglet.CONCENTRATION -> Module.CONCENTRATION; Onglet.PORTEFEUILLE -> Module.PORTEFEUILLE; else -> null }
+    val horsEspace = enfant.isNotEmpty() && onglet !in ONGLETS_ENFANT
+    if (horsEspace) onglet = Onglet.PLANNING
     val verrouille = (droit.bloque(heureSure) && onglet !in toujours) || (module != null && !droit.permet(module, heureSure))
 
     var quitter by remember { mutableStateOf(false) }
@@ -153,32 +177,49 @@ private fun Principal(modele: Modele, rappels: Boolean) {
     )
 
     SousLaBarre({
-        listOf(Onglet.CRENEAUX, Onglet.PROFIL).forEach { o ->
-            IconButton(onClick = { onglet = o }, modifier = Modifier.semantics { selected = o == onglet }) {
+        listOf(Onglet.CRENEAUX, Onglet.PROFIL).filter { enfant.isEmpty() || it in ONGLETS_ENFANT }.forEach { o ->
+            IconButton(onClick = { aller(o) }, modifier = Modifier.semantics { selected = o == onglet }) {
                 Icon(o.picto, o.libelle, tint = if (o == onglet) Miel else Color.White)
             }
         }
         BoutonSupport(Color.White)
         IconButton(onClick = { quitter = true }) { Icon(Icons.Filled.ExitToApp, "Quitter", tint = Color.White) }
-    }) {
-        // Depuis un écran du menu « Plus », la touche Retour ramène au menu
-        BackHandler(onglet.dansPlus) { onglet = Onglet.PLUS }
-        LaunchedEffect(modele.ongletDemande.value) {
-            if (modele.ongletDemande.value == "concentration") { onglet = Onglet.CONCENTRATION; modele.ongletDemande.value = null }
-            if (modele.ongletDemande.value == "eval") { onglet = Onglet.EVAL; modele.ongletDemande.value = null }
+    }, retour = if (historique.isNotEmpty() || onglet.dansPlus) onglet.libelle else null) {
+        // La flèche et la touche Retour ramènent à l'écran précédent (ou au menu « Plus » s'il n'y en a pas)
+        BackHandler(historique.isNotEmpty() || onglet.dansPlus) {
+            onglet = if (historique.isNotEmpty()) historique.removeAt(historique.lastIndex) else Onglet.PLUS
         }
-        Scaffold(bottomBar = { BarreOnglets(if (onglet.dansPlus) Onglet.PLUS else onglet, nouveaux, aTraiter) { onglet = it } }) { marges ->
-            Box(Modifier.fillMaxSize().padding(marges)) {
-                if (verrouille) EcranVerrouille(droit.bloque(heureSure), module) { onglet = Onglet.ABONNEMENT }
+        // Lien de suivi ouvert depuis la page reçue par le parent
+        LaunchedEffect(modele.suiviDemande.value) { if (modele.suiviDemande.value != null) aller(Onglet.PARENTS) }
+        // Partage et suivi : l'enfant reprend les apports du parent et publie ; le parent synchronise sa copie
+        var dernierTour by remember { mutableLongStateOf(0L) }
+        LaunchedEffect(onglet) {
+            if (System.currentTimeMillis() - dernierTour < 60_000) return@LaunchedEffect
+            dernierTour = System.currentTimeMillis()
+            val apports = withContext(Dispatchers.IO) {
+                if (enfant.isNotEmpty()) { runCatching { Espaces.actualiser(contexte, enfant) }; 0 }
+                else if (PartageSuivi.actif(contexte)) runCatching { PartageSuivi.synchroniser(contexte) }.getOrDefault(0) else 0
+            }
+            if (apports > 0) Avis.montrer(contexte, "👨‍👩‍👧 Votre parent a apporté $apports changement(s).", true)
+        }
+        // Qui suit un enfant choisit son espace à l'ouverture
+        var choix by remember { mutableStateOf(!Espaces.choisi && Espaces.liste(contexte).isNotEmpty()) }
+        if (choix) ChoixEspace { choix = false; Espaces.choisi = true }
+        Scaffold(bottomBar = { BarreOnglets(if (onglet.dansPlus) Onglet.PLUS else onglet, nouveaux, aTraiter) { aller(it) } }) { marges ->
+            Column(Modifier.fillMaxSize().padding(marges)) {
+            if (enfant.isNotEmpty()) Text("👨‍👩‍👧 Espace de ${Espaces.nom(contexte)} · toucher pour changer d'espace",
+                Modifier.fillMaxWidth().background(Miel).clickable { choix = true }.padding(8.dp), fontSize = 13.sp, color = Marine)
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (verrouille) EcranVerrouille(droit.bloque(heureSure), module) { aller(Onglet.ABONNEMENT) }
                 else when (onglet) {
-                    Onglet.CLASSES -> EcranClasses(modele) { onglet = Onglet.COMPTE }
-                    Onglet.PARENTS -> EcranParents()
+                    Onglet.CLASSES -> EcranClasses(modele) { aller(Onglet.COMPTE) }
+                    Onglet.PARENTS -> EcranParents(modele)
                     Onglet.PLANNING -> EcranPlanning(modele)
                     Onglet.MATIERES -> EcranMatieres(modele)
                     Onglet.COURS -> EcranCours(modele)
                     Onglet.ECHEANCES -> EcranEcheances(modele)
                     Onglet.EVAL -> EcranEvaluation(modele)
-                    Onglet.PLUS -> EcranPlus(nouveaux) { onglet = it }
+                    Onglet.PLUS -> EcranPlus(nouveaux) { aller(it) }
                     Onglet.ACTUALITES -> EcranActualites(modele)
                     Onglet.MEDICAMENTS -> EcranMedicaments(modele)
                     Onglet.METEO -> EcranMeteo()
@@ -186,21 +227,26 @@ private fun Principal(modele: Modele, rappels: Boolean) {
                     Onglet.CRENEAUX -> EcranCreneaux(modele)
                     Onglet.PROFIL -> EcranProfil(modele)
                     Onglet.COMPTE -> EcranCompte()
-                    Onglet.ABONNEMENT -> EcranAbonnement { onglet = Onglet.COMPTE }
+                    Onglet.ABONNEMENT -> EcranAbonnement { aller(Onglet.COMPTE) }
                     Onglet.CONCENTRATION -> com.ouoba.polleni.concentration.EcranConcentration()
-                    Onglet.PORTEFEUILLE -> com.ouoba.polleni.portefeuille.EcranPortefeuille { onglet = Onglet.PLUS }
+                    Onglet.PORTEFEUILLE -> com.ouoba.polleni.portefeuille.EcranPortefeuille { aller(Onglet.PLUS) }
                 }
+            }
             }
         }
     }
 }
+
+/** Écrans disponibles dans l'espace d'un enfant suivi. */
+private val ONGLETS_ENFANT = setOf(Onglet.PLANNING, Onglet.MATIERES, Onglet.COURS, Onglet.EVAL, Onglet.PLUS, Onglet.ECHEANCES,
+    Onglet.MEDICAMENTS, Onglet.CRENEAUX, Onglet.PARENTS)
 
 /** Le menu « Plus » : les autres services de Pollen-i, en pictogrammes posés sur la page (aucun fond de bouton). */
 @Composable
 internal fun EcranPlus(nouveaux: Int, ouvrir: (Onglet) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Plus De Services", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Onglet.entries.filter { it.dansPlus }.chunked(3).forEach { rangee ->
+        Onglet.entries.filter { it.dansPlus && (Espaces.courant.isEmpty() || it in ONGLETS_ENFANT) }.chunked(3).forEach { rangee ->
             Row(Modifier.fillMaxWidth()) {
                 rangee.forEach { o ->
                     Column(Modifier.weight(1f).clickable(role = Role.Button) { ouvrir(o) }.padding(vertical = 8.dp),

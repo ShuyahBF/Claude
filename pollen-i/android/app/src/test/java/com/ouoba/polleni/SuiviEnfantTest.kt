@@ -1,0 +1,86 @@
+package com.ouoba.polleni
+
+import android.app.Application
+import androidx.room.Room
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+// ===== L'apprenant partage, le parent travaille sur la copie, ses apports reviennent sans écraser =====
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class SuiviEnfantTest {
+    private val vrai = BulletinParents.transport
+
+    @After fun rendre() { BulletinParents.transport = vrai }
+
+    /** Un petit serveur en mémoire. */
+    private fun serveur() {
+        var donnees = ""
+        var maj = 0
+        val retours = mutableListOf<JSONObject>()
+        BulletinParents.transport = { methode, chemin, _, corps ->
+            val o = corps?.let { JSONObject(it) }
+            when {
+                methode == "POST" && chemin == "/api/bulletins" -> 201 to JSONObject().put("id", "b-abcdefghij1234").put("jeton", "j")
+                chemin.endsWith("/photos") -> 200 to JSONObject().put("photos", JSONArray())
+                methode == "POST" -> { retours.add(JSONObject().put("n", retours.size + 1).put("donnees", o!!.getString("donnees"))); 201 to JSONObject() }
+                chemin.contains("/retour?") -> { retours.clear(); 200 to JSONObject() }
+                chemin.endsWith("/retour") -> 200 to JSONObject().put("retours", JSONArray(retours))
+                methode == "PUT" -> { donnees = o!!.getString("donnees"); maj++; 200 to JSONObject() }
+                else -> 200 to JSONObject().put("donnees", donnees).put("maj", "$maj")
+            }
+        }
+    }
+
+    @Test fun allerRetour() = runBlocking {
+        val c = RuntimeEnvironment.getApplication() as Application
+        serveur()
+        fun memoire() = Room.inMemoryDatabaseBuilder(c, Base::class.java).allowMainThreadQueries().build()
+        val enfant = memoire()
+        val parent = memoire()
+        enfant.acces().enregistrer(Matiere(nom = "SVT"))
+        val svt = enfant.acces().lireMatieres().first().id
+        enfant.acces().remplacerPlanning(listOf(Seance(jour = 1, debut = 600, fin = 660, matiereId = svt)))
+        PartageSuivi.synchroniser(c, enfant)
+        val id = Espaces.ajouter(c, PartageSuivi.lien(c), parent)
+        assertEquals("SVT", parent.acces().lireMatieres().single().nom)
+
+        // Le parent corrige le planning, ajoute une matière et des questions
+        parent.acces().enregistrer(parent.acces().lireSeances().single().copy(debut = 720, fin = 780))
+        parent.acces().enregistrer(Matiere(nom = "Histoire"))
+        val histoire = parent.acces().lireMatieres().first { it.nom == "Histoire" }.id
+        parent.acces().creerEpreuve(histoire, 5L, listOf(Question(matiereId = histoire, question = "Qui ?", creeLe = 5L)))
+        // Pendant ce temps, l'apprenant ajoute aussi une matière (même numéro que celle du parent)
+        enfant.acces().enregistrer(Matiere(nom = "Anglais"))
+        assertTrue(Espaces.actualiser(c, id, parent).contains("envoyés"))
+
+        assertTrue(PartageSuivi.synchroniser(c, enfant) > 0)
+        assertEquals(setOf("SVT", "Anglais", "Histoire"), enfant.acces().lireMatieres().map { it.nom }.toSet())
+        assertEquals(720, enfant.acces().lireSeances().single().debut)
+        val chezEnfant = enfant.acces().lireMatieres().first { it.nom == "Histoire" }.id
+        val question = enfant.acces().lireQuestions().single()
+        assertEquals(chezEnfant, question.matiereId)
+        assertTrue(question.epreuveId > 0)
+
+        // Le parent reçoit la version fusionnée, sans doublon
+        Espaces.actualiser(c, id, parent)
+        assertEquals(3, parent.acces().lireMatieres().size)
+        assertEquals(1, parent.acces().lireQuestions().size)
+
+        // Changement des deux côtés au même endroit : celui de l'apprenant reste
+        parent.acces().enregistrer(parent.acces().lireSeances().single().copy(debut = 800))
+        enfant.acces().enregistrer(enfant.acces().lireSeances().single().copy(debut = 900))
+        Espaces.actualiser(c, id, parent)
+        PartageSuivi.synchroniser(c, enfant)
+        assertEquals(900, enfant.acces().lireSeances().single().debut)
+    }
+}

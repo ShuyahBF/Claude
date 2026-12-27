@@ -1,0 +1,210 @@
+package com.ouoba.polleni
+
+import android.content.Context
+import android.util.Base64
+import java.io.File
+import java.security.MessageDigest
+import java.security.SecureRandom
+import org.json.JSONArray
+import org.json.JSONObject
+
+// ===== Suivre son enfant DANS Pollen-i =====
+// Le parent a, pour chaque enfant, un ESPACE À PART : une copie synchronisée. Ses propres données ne sont pas touchées.
+// La clé n'existe que dans le lien : le serveur ne peut rien lire. Le journal intime ne part jamais.
+
+private const val DRAPEAUX_CLE = Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
+private val PHOTO_VALIDE = Regex("[A-Za-z0-9._-]{1,80}")
+
+private fun appel(methode: String, chemin: String, jeton: String = "", corps: JSONObject? = null) =
+    BulletinParents.transport(methode, chemin, jeton, corps?.toString())
+
+private fun refus(r: Pair<Int, JSONObject>) = (r.second.opt("detail") as? String) ?: "Serveur indisponible (${r.first})."
+
+private fun photosConnues(reponse: JSONObject): Set<String> =
+    reponse.optJSONArray("photos")?.let { l -> (0 until l.length()).map { l.getString(it) }.toSet() } ?: emptySet()
+
+private fun empreinte(t: String) = MessageDigest.getInstance("SHA-256").digest(t.toByteArray()).joinToString("") { "%02x".format(it) }
+
+/** Le droit d'envoyer des changements à l'enfant : seul celui qui a le lien sait le calculer. */
+private fun jetonRetour(cle: String) = empreinte("retour:$cle")
+
+private fun envoyerPhotos(c: Context, id: String, jeton: String, cle: ByteArray, export: String) {
+    val compte = CompteEnLigne.jeton(c) ?: return                              // photos : compte en ligne exigé (contre les abus)
+    val dejaLa = photosConnues(appel("GET", "/api/bulletins/$id/photos").second)
+    Donnees.photos(export).filter { it !in dejaLa }.forEach { nom ->
+        val f = File(dossierCours(c), nom)
+        if (f.isFile) appel("PUT", "/api/bulletins/$id/photos/$nom", jeton, JSONObject().put("contenu", Chiffre.chiffrer(cle, f.readBytes())).put("compte", compte))
+    }
+}
+
+/** Côté ENFANT : publie ses données et reprend ce que le parent a apporté. */
+object PartageSuivi {
+    private fun memoire(c: Context) = c.getSharedPreferences("suivi_parent", Context.MODE_PRIVATE)
+    fun actif(c: Context) = memoire(c).contains("id")
+    fun lien(c: Context) = "${BuildConfig.API_SUIVI}/suivre-app#${memoire(c).getString("id", "")}.${memoire(c).getString("cle", "")}"
+
+    /** Ce que le parent reçoit : les données d'étude et de santé, ni journal intime ni réglages du téléphone. */
+    fun contenu(export: String, nom: String, classe: String): String {
+        val o = JSONObject(export)
+        o.getJSONObject("tables").apply { remove("Entree"); remove("Source") }
+        return o.put("profil", JSONObject()).put("enfant", JSONObject().put("nom", nom).put("classe", classe)).toString()
+    }
+
+    /** Un tour : reprendre les apports du parent, puis envoyer mes données. Rend le nombre d'apports repris. */
+    suspend fun synchroniser(c: Context, base: Base = Base.ouvrir(c)): Int {
+        val m = memoire(c)
+        if (!actif(c)) {
+            val r = appel("POST", "/api/bulletins")
+            check(r.first == 201) { refus(r) }
+            val cle = ByteArray(32).also { SecureRandom().nextBytes(it) }
+            m.edit().clear().putString("id", r.second.getString("id")).putString("jeton", r.second.getString("jeton"))
+                .putString("cle", Base64.encodeToString(cle, DRAPEAUX_CLE)).apply()
+        }
+        val id = m.getString("id", "")!!
+        val jeton = m.getString("jeton", "")!!
+        val cleTexte = m.getString("cle", "")!!
+        val cle = Base64.decode(cleTexte, DRAPEAUX_CLE)
+
+        var repris = 0
+        val retours = appel("GET", "/api/bulletins/$id/retour", jeton)
+        if (retours.first == 404) { m.edit().clear().apply(); error("Ce suivi n'existe plus : partagez à nouveau.") }
+        val liste = retours.second.optJSONArray("retours") ?: JSONArray()
+        var dernier = m.getInt("retour", 0)
+        val ids = JSONObject(m.getString("ids", "{}")!!)
+        for (i in 0 until liste.length()) {
+            val r = liste.getJSONObject(i)
+            val n = r.getInt("n")
+            if (n <= dernier) continue
+            val lot = runCatching { JSONObject(String(Chiffre.dechiffrer(cle, r.getString("donnees")))) }.getOrNull()
+            if (lot != null) {
+                val copie = lot.getString("base")                          // les correspondances valent pour une même copie
+                val corr = ids.optJSONObject(copie) ?: JSONObject().also { ids.put(copie, it) }
+                repris += Fusion.appliquer(base, lot.getJSONArray("changements"), corr)
+            }
+            dernier = n
+            m.edit().putInt("retour", n).putString("ids", ids.toString()).remove("signature").apply()
+        }
+        if (liste.length() > 0) appel("DELETE", "/api/bulletins/$id/retour?jusqua=$dernier", jeton)
+        if (repris > 0) Rappels.programmer(c)
+
+        val profil = base.acces().lireProfil()
+        val clair = contenu(Donnees.exporter(base) { null }, profil?.nom ?: "", profil?.classe ?: "")
+        val signature = empreinte(clair + (CompteEnLigne.jeton(c) != null))
+        // Sans changement depuis moins d'un jour, rien n'est renvoyé (le partage s'efface après 30 jours sans envoi)
+        if (signature != m.getString("signature", "") || System.currentTimeMillis() - m.getLong("dernier", 0) > 86_400_000) {
+            envoyerPhotos(c, id, jeton, cle, clair)
+            val r = appel("PUT", "/api/bulletins/$id", jeton, JSONObject().put("donnees", Chiffre.chiffrer(cle, clair.toByteArray()))
+                .put("retour", empreinte(jetonRetour(cleTexte))))
+            if (r.first == 404) { m.edit().clear().apply(); error("Ce suivi n'existe plus : partagez à nouveau.") }
+            check(r.first == 200) { refus(r) }
+            m.edit().putString("signature", signature).putLong("dernier", System.currentTimeMillis()).apply()
+        }
+        return repris
+    }
+
+    fun arreter(c: Context): Boolean {
+        val m = memoire(c)
+        val code = runCatching { appel("DELETE", "/api/bulletins/${m.getString("id", "")}", m.getString("jeton", "")!!).first }.getOrDefault(0)
+        if (code != 200 && code != 404) return false
+        m.edit().clear().apply()
+        return true
+    }
+}
+
+/** Un enfant suivi = un espace. */
+data class Suivi1(val id: String, val nom: String, val dernier: Long)
+
+/** Côté PARENT. */
+object Espaces {
+    /** Espace affiché : vide = le mien. Gardé en mémoire seulement : l'application rouvre toujours sur mon espace. */
+    @Volatile var courant = ""
+    /** Vrai après un changement d'espace : pas besoin de redemander le mot de passe, et le choix est fait. */
+    @Volatile var deverrouille = false
+    @Volatile var choisi = false
+
+    private fun memoire(c: Context) = c.getSharedPreferences("espaces", Context.MODE_PRIVATE)
+    private fun fiches(c: Context) = JSONObject(memoire(c).getString("liste", "{}")!!)
+    private fun ecrire(c: Context, o: JSONObject) = memoire(c).edit().putString("liste", o.toString()).apply()
+    private fun copie(c: Context, id: String) = File(c.filesDir, "copie-$id.json")
+
+    fun liste(c: Context): List<Suivi1> = fiches(c).let { o -> o.keys().asSequence().map { id ->
+        val f = o.getJSONObject(id); Suivi1(id, f.optString("nom"), f.optLong("dernier")) }.sortedBy { it.nom }.toList() }
+
+    fun nom(c: Context, id: String = courant): String = fiches(c).optJSONObject(id)?.optString("nom") ?: ""
+
+    /** La base de l'espace demandé. */
+    fun base(c: Context, id: String = courant): Base = if (id.isEmpty()) Base.ouvrir(c) else Base.espace(c, id)
+
+    /** Retrouve l'identifiant et la clé dans le lien collé ou ouvert ; null si ce n'en est pas un. */
+    fun lireLien(texte: String): Pair<String, String>? =
+        Regex("(b-[A-Za-z0-9_-]{10,40})\\.([A-Za-z0-9_-]{43})").find(texte)?.let { it.groupValues[1] to it.groupValues[2] }
+
+    /** Crée l'espace d'un enfant à partir de son lien (mes propres données ne changent pas). Rend son identifiant. */
+    suspend fun ajouter(c: Context, lien: String, base: Base? = null): String {
+        val (id, cle) = lireLien(lien) ?: error("Collez le lien reçu en entier.")
+        val r = appel("GET", "/api/bulletins/$id")
+        check(r.first == 200) { refus(r) }
+        val clair = runCatching { String(Chiffre.dechiffrer(Base64.decode(cle, DRAPEAUX_CLE), r.second.getString("donnees"))) }.getOrElse { error("Ce lien est incomplet ou abîmé.") }
+        check(JSONObject(clair).has("enfant")) { "Ce lien sert à la page Web : demandez à votre enfant « Suivre Dans Pollen-i »." }
+        val cible = base ?: Base.espace(c, id)
+        // L'espace s'ouvre avec mon mot de passe, et ne sonne jamais
+        Base.ouvrir(c).acces().lireProfil()?.let { cible.acces().enregistrer(it.copy(rappels = false, suiviTrajets = false)) }
+        ecrire(c, fiches(c).put(id, JSONObject().put("cle", cle).put("nom", JSONObject(clair).getJSONObject("enfant").optString("nom"))))
+        copie(c, id).delete()
+        actualiser(c, id, cible)
+        return id
+    }
+
+    /** Un tour : envoyer ce que j'ai changé dans la copie, puis reprendre les nouveautés de l'enfant. Rend le message à afficher. */
+    suspend fun actualiser(c: Context, id: String, base: Base = Base.espace(c, id)): String {
+        val tout = fiches(c)
+        val f = tout.optJSONObject(id) ?: return ""
+        val cleTexte = f.getString("cle")
+        val cle = Base64.decode(cleTexte, DRAPEAUX_CLE)
+        fun noter() = ecrire(c, fiches(c).put(id, f.put("dernier", System.currentTimeMillis())))
+        var envoyes = 0
+        // 1. Mes apports partent d'abord : sans envoi réussi, ma copie n'est pas remplacée
+        val reference = copie(c, id)
+        if (reference.exists()) {
+            val actuel = Donnees.exporter(base) { null }
+            val changements = Fusion.changements(reference.readText(), actuel)
+            if (changements.length() > 0) {
+                val lot = JSONObject().put("base", f.optString("maj")).put("changements", changements).toString()
+                val r = appel("POST", "/api/bulletins/$id/retour", jetonRetour(cleTexte), JSONObject().put("donnees", Chiffre.chiffrer(cle, lot.toByteArray())))
+                check(r.first == 201) { refus(r) }
+                reference.writeText(actuel)
+                envoyes = changements.length()
+            }
+        }
+        // 2. Les nouveautés de l'enfant
+        val r = appel("GET", "/api/bulletins/$id")
+        check(r.first == 200) { if (r.first == 404) "Votre enfant a arrêté ce suivi." else refus(r) }
+        val maj = r.second.optString("maj")
+        val recu = maj != f.optString("maj") || !reference.exists()
+        if (recu) {
+            val clair = String(Chiffre.dechiffrer(cle, r.second.getString("donnees")))
+            val presentes = photosConnues(appel("GET", "/api/bulletins/$id/photos").second)
+            Donnees.photos(clair).filter { it in presentes && PHOTO_VALIDE.matches(it) && !File(dossierCours(c), it).exists() }.forEach { nom ->
+                val p = appel("GET", "/api/bulletins/$id/photos/$nom")
+                if (p.first == 200) File(dossierCours(c), nom).writeBytes(Chiffre.dechiffrer(cle, p.second.getString("contenu")))
+            }
+            Donnees.importer(base, clair) { it }
+            reference.writeText(Donnees.exporter(base) { null })
+            f.put("maj", maj).put("nom", JSONObject(clair).getJSONObject("enfant").optString("nom"))
+        }
+        noter()
+        return when {
+            envoyes > 0 -> "✓ Vos apports sont envoyés ($envoyes)."
+            recu -> "✓ Nouveautés reçues."
+            else -> "✓ Déjà à jour."
+        }
+    }
+
+    /** Retire l'espace de ce téléphone (rien ne change chez l'enfant). */
+    fun retirer(c: Context, id: String) {
+        if (courant == id) courant = ""
+        ecrire(c, fiches(c).apply { remove(id) })
+        copie(c, id).delete()
+        Base.fermerEspace(c, id)
+    }
+}

@@ -251,6 +251,7 @@ private fun FenetreNouvelle(modele: Modele, matieres: List<Matiere>, cours: List
 /** Rythme des évaluations automatiques, matière par matière (rien n'est pris avant « Enregistrer »). */
 @Composable
 private fun FenetreAutomatiques(matieres: List<Matiere>, fermer: () -> Unit) {
+    if (Espaces.courant.isNotEmpty()) return          // les évaluations automatiques se règlent dans l'espace de l'apprenant
     val contexte = LocalContext.current
     var programmes by remember { mutableStateOf(Epreuves.programmes(contexte)) }
     var matiere by rememberSaveable { mutableLongStateOf(matieres.first().id) }

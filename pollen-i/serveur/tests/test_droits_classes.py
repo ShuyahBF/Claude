@@ -81,3 +81,35 @@ def test_classes(monkeypatch):
     assert c.get("/api/classes", headers=a).json()["classes"] == [] and c.get("/api/classes", headers=z).json()["classes"] == []
     c.post(f"/api/classes/{k['id']}/quitter", headers=b)
     assert c.get(f"/api/classes/{k['id']}", headers=b).status_code == 404
+
+
+def test_photos_du_suivi(monkeypatch):
+    c, _ = application(monkeypatch, {"niveau": ""})
+    b = c.post("/api/bulletins").json()
+    url, h = f"/api/bulletins/{b['id']}/photos/page-1.jpg", {"X-Jeton": b["jeton"]}
+    assert c.put(url, json={"contenu": "x" * 40, "compte": "faux-jeton-compte"}, headers=h).status_code == 401      # compte en ligne exigé
+    jeton = compte(c, "70000009")["X-Jeton"]
+    assert c.put(url, json={"contenu": "x" * 40, "compte": jeton}, headers={"X-Jeton": "faux"}).status_code == 404
+    assert c.put(url, json={"contenu": "x" * 40, "compte": jeton}, headers=h).status_code == 200
+    assert c.get(f"/api/bulletins/{b['id']}/photos").json()["photos"] == ["page-1.jpg"]
+    assert c.get(url).json()["contenu"] == "x" * 40
+    assert c.delete(f"/api/bulletins/{b['id']}", headers=h).status_code == 200
+    assert c.get(url).status_code == 404
+    assert c.get("/suivre-app").status_code == 200
+
+
+def test_apports_du_parent(monkeypatch):
+    import hashlib
+    c, _ = application(monkeypatch, {"niveau": ""})
+    b = c.post("/api/bulletins").json()
+    url, enfant = f"/api/bulletins/{b['id']}/retour", {"X-Jeton": b["jeton"]}
+    parent = "p" * 64
+    assert c.post(url, json={"donnees": "x" * 40}, headers={"X-Jeton": parent}).status_code == 404     # droit pas encore ouvert
+    c.put(f"/api/bulletins/{b['id']}", json={"donnees": "d" * 40, "retour": hashlib.sha256(parent.encode()).hexdigest()}, headers=enfant)
+    assert c.post(url, json={"donnees": "x" * 40}, headers={"X-Jeton": "q" * 64}).status_code == 404
+    assert c.post(url, json={"donnees": "x" * 40}, headers={"X-Jeton": parent}).json()["n"] == 1
+    assert c.post(url, json={"donnees": "y" * 40}, headers={"X-Jeton": parent}).json()["n"] == 2
+    assert c.get(url, headers={"X-Jeton": parent}).status_code == 404                               # seul l'enfant lit
+    assert [r["n"] for r in c.get(url, headers=enfant).json()["retours"]] == [1, 2]
+    c.delete(url + "?jusqua=1", headers=enfant)
+    assert [r["n"] for r in c.get(url, headers=enfant).json()["retours"]] == [2]
