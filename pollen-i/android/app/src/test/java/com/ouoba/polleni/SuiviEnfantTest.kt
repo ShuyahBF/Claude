@@ -51,7 +51,8 @@ class SuiviEnfantTest {
         val svt = enfant.acces().lireMatieres().first().id
         enfant.acces().remplacerPlanning(listOf(Seance(jour = 1, debut = 600, fin = 660, matiereId = svt)))
         PartageSuivi.synchroniser(c, enfant)
-        val id = Espaces.ajouter(c, PartageSuivi.lien(c), parent)
+        // Ici les deux téléphones partagent la même mémoire : le « parent » n'a pas de partage à lui
+        val id = Espaces.ajouter(c, PartageSuivi.lien(c), parent, monPartage = "")
         assertEquals("SVT", parent.acces().lireMatieres().single().nom)
 
         // Le parent corrige le planning, ajoute une matière et des questions

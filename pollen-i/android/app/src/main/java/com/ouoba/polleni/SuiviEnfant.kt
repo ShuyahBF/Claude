@@ -41,6 +41,8 @@ private fun envoyerPhotos(c: Context, id: String, jeton: String, cle: ByteArray,
 object PartageSuivi {
     private fun memoire(c: Context) = c.getSharedPreferences("suivi_parent", Context.MODE_PRIVATE)
     fun actif(c: Context) = memoire(c).contains("id")
+    /** Identifiant de MON partage (vide si je n'en ai pas). */
+    fun identifiant(c: Context): String = memoire(c).getString("id", "")!!
     fun lien(c: Context) = "${BuildConfig.API_SUIVI}/suivre-app#${memoire(c).getString("id", "")}.${memoire(c).getString("cle", "")}"
 
     /** Ce que le parent reçoit : les données d'étude et de santé, ni journal intime ni réglages du téléphone. */
@@ -145,12 +147,14 @@ object Espaces {
         Regex("(b-[A-Za-z0-9_-]{10,40})\\.([A-Za-z0-9_-]{43})").find(texte)?.let { it.groupValues[1] to it.groupValues[2] }
 
     /** Crée l'espace d'un enfant à partir de son lien (mes propres données ne changent pas). Rend son identifiant. */
-    suspend fun ajouter(c: Context, lien: String, base: Base? = null): String {
+    suspend fun ajouter(c: Context, lien: String, base: Base? = null, monPartage: String = PartageSuivi.identifiant(c)): String {
         val (id, cle) = lireLien(lien) ?: error("Collez le lien reçu en entier.")
+        // Mon propre lien montrerait MES données sous le nom d'un « enfant »
+        check(id != monPartage) { "Ce lien envoie VOS données. Demandez celui envoyé depuis le téléphone de votre enfant." }
         val r = appel("GET", "/api/bulletins/$id")
         check(r.first == 200) { refus(r) }
         val clair = runCatching { String(Chiffre.dechiffrer(Base64.decode(cle, DRAPEAUX_CLE), r.second.getString("donnees"))) }.getOrElse { error("Ce lien est incomplet ou abîmé.") }
-        check(JSONObject(clair).has("enfant")) { "Ce lien sert à la page Web : demandez à votre enfant « Suivre Dans Pollen-i »." }
+        check(JSONObject(clair).has("enfant")) { "Ce lien sert à la page Web : demandez à votre enfant « Envoyer Mon Travail À Mon Parent »." }
         val cible = base ?: Base.espace(c, id)
         // L'espace s'ouvre avec mon mot de passe, et ne sonne jamais
         Base.ouvrir(c).acces().lireProfil()?.let { cible.acces().enregistrer(it.copy(rappels = false, suiviTrajets = false)) }
