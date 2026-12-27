@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import android.os.Build
 import com.ouoba.polleni.Avis
 import com.ouoba.polleni.MajAuto
@@ -57,7 +58,10 @@ fun BandeauMiseAJour() {
     var autorisee by remember { mutableStateOf(MajAuto.autorisee(contexte)) }
     LaunchedEffect(v) { while (true) { autorisee = MajAuto.autorisee(contexte); delay(2_000L) } }
     val portee = rememberCoroutineScope()
-    var enCours by remember { mutableStateOf(false) }
+    val enCours by MajAuto.enCours
+    val echec by MajAuto.echec
+    // Sans réponse d'Android après trois minutes, le bouton redevient disponible
+    LaunchedEffect(enCours) { if (enCours) { delay(180_000L); MajAuto.enCours.value = false } }
     Column(Modifier.fillMaxWidth().background(Color(0xFFFFF1CC)).padding(horizontal = 12.dp, vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.SystemUpdate, null)
@@ -66,13 +70,16 @@ fun BandeauMiseAJour() {
                 else if (Build.VERSION.SDK_INT >= 31) "Version ${v.nom} prête : elle s'installera toute seule quand vous quitterez Pollen-i"
                 else "Version ${v.nom} prête à installer")
         }
+        if (echec.isNotEmpty()) Text("⚠ Échec : $echec", color = Color(0xFFB3261E), fontSize = 13.sp)
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!autorisee) Button(onClick = { MajAuto.demanderAutorisation(contexte) }) { Icon(Icons.Filled.VerifiedUser, null); Text(" Autoriser") }
             else Button(enabled = !enCours, onClick = {
-                enCours = true
                 Avis.montrer(contexte, "Installation de la mise à jour en cours…", false)
-                portee.launch { withContext(Dispatchers.IO) { MajAuto.installer(contexte.applicationContext) }; delay(8_000L); enCours = false }
-            }) { Icon(Icons.Filled.Download, null); Text(" Installer Maintenant") }
+                portee.launch { withContext(Dispatchers.IO) { MajAuto.installer(contexte.applicationContext) } }
+            }) {
+                Icon(if (echec.isEmpty()) Icons.Filled.Download else Icons.Filled.Refresh, null)
+                Text(if (enCours) " Analyse Et Installation…" else if (echec.isEmpty()) " Installer Maintenant" else " Réessayer")
+            }
             TextButton(onClick = { ouvrirBoutique(contexte) }) { Icon(Icons.Filled.Storefront, null); Text(" ShuyahStore") }
             TextButton(onClick = { reportee = v.nom }) { Icon(Icons.Filled.Schedule, null); Text(" Plus Tard") }
         }
