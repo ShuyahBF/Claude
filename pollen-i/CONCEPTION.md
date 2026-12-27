@@ -146,3 +146,9 @@ Les **prix et les quotas sont réglables par l'administrateur**, dans l'écran d
 | 6 | Abonnements par mobile money, espace parent, publication | Oui |
 
 Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
+
+## 9. Tarifs et parrainage annoncés par le propriétaire (27/12/2026, à réaliser)
+- Quota d'évaluations : **40 séries par mois** pour l'instant ; il évoluera selon la formule d'abonnement.
+- Formule **Basique** : 10 000 F par an, soit 5 000 F par semestre.
+- Parrainage : **10 parrainages réussis** (filleul avec abonnement payant) donnent **30 points** à l'apprenant ; valeurs réglables dans SAWALI.
+- À préciser : ce que les points permettent d'obtenir.
