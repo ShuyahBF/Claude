@@ -15,7 +15,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-// ===== Les écrans d'un inscrit : planning et évaluations seulement, sans rien pouvoir modifier =====
+// ===== Les écrans d'un inscrit : planning, cours et évaluations, sans rien pouvoir modifier =====
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp")
 class ClasseEcransTest {
@@ -24,7 +24,7 @@ class ClasseEcransTest {
     private fun attendre(texte: String) = regle.waitUntil(20_000) { regle.onAllNodesWithText(texte, substring = true).fetchSemanticsNodes().isNotEmpty() }
     private fun nombre(texte: String) = regle.onAllNodesWithText(texte).fetchSemanticsNodes().size
 
-    @Test fun lInscritNeVoitQuePlanningEtEvaluations() {
+    @Test fun lInscritLitSansRienModifier() {
         Droits.reseau = false
         val c = ApplicationProvider.getApplicationContext<android.app.Application>()
         c.getSharedPreferences("classes_espaces", 0).edit().putString("k-abc", """{"nom":"Terminale D"}""").commit()
@@ -41,6 +41,10 @@ class ClasseEcransTest {
         attendre("Planning De La Classe")
         assertEquals(0, nombre("Générer"))
         attendre("Classe Terminale D")
+        regle.onNodeWithText("Cours").performClick()
+        attendre("Cours De La Classe")
+        assertEquals(0, nombre("Photographier"))
+        assertEquals(0, nombre("Importer"))
         regle.onNodeWithText("Eval").performClick()
         attendre("Progression")
         assertEquals(0, nombre("Nouvelle Évaluation"))

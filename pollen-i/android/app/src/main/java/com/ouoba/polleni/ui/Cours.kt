@@ -1,5 +1,7 @@
 package com.ouoba.polleni.ui
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -45,6 +47,7 @@ fun EcranCours(modele: Modele) {
     var chapitre by rememberSaveable { mutableStateOf("") }
     var enCours by rememberSaveable { mutableStateOf("") }        // photo en train d'être prise
     var ouvert by remember { mutableStateOf<Cours?>(null) }
+    val lectureSeule = Espaces.inscrit()     // cours d'une classe : on les lit
     val portee = rememberCoroutineScope()
 
     if (matiere == 0L) matieres.firstOrNull()?.let { matiere = it.id }
@@ -71,14 +74,14 @@ fun EcranCours(modele: Modele) {
     }
 
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Mes Cours", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(if (lectureSeule) "Cours De La Classe" else "Mes Cours", fontSize = 22.sp, fontWeight = FontWeight.Bold)
         if (matieres.isEmpty()) {
-            Text("Créez d'abord vos matières (onglet « Matières »), puis photographiez vos cours.")
+            Text(if (lectureSeule) "Aucun cours publié pour le moment." else "Créez d'abord vos matières (onglet « Matières »), puis photographiez vos cours.")
             return@Column
         }
         Liste("Matière", matiere, choix, { id -> matieres.firstOrNull { it.id == id }?.nom ?: "Sans matière" }, { matiere = it })
-        Champ(chapitre, { chapitre = it }, "Chapitre (filtre, et rangement des nouvelles pages)", Icons.Filled.Bookmark)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Champ(chapitre, { chapitre = it }, if (lectureSeule) "Chapitre (filtre)" else "Chapitre (filtre, et rangement des nouvelles pages)", Icons.Filled.Bookmark)
+        if (!lectureSeule) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(enabled = matiere > 0, onClick = {
                 enCours = nouveauNom()
                 try { photo.launch(adressePhoto(contexte, enCours)) }
@@ -89,14 +92,16 @@ fun EcranCours(modele: Modele) {
             }) { Icon(Icons.Filled.Image, null); Spacer(Modifier.width(6.dp)); Text("Importer") }
         }
         Text("${pages.size} page(s)", fontSize = 12.sp)
+        if (Espaces.administration()) Text("Les inscrits reçoivent le texte des pages, pas les photos : touchez chaque page puis « Lire Le Texte (IA) ».",
+            fontSize = 12.sp, color = Marine)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(pages, key = { it.id }) { c ->
                 Card(Modifier.fillMaxWidth().clickable { ouvert = c }) {
                     Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Vignette(c.fichier, 220, Modifier.width(110.dp).aspectRatio(0.75f), ContentScale.Crop)
+                        if (!lectureSeule) Vignette(c.fichier, 220, Modifier.width(110.dp).aspectRatio(0.75f), ContentScale.Crop)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(c.chapitre.ifBlank { "Sans chapitre" }, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(c.texte.ifBlank { "Texte pas encore lu : touchez la page puis « Lire Le Texte (IA) »." },
+                            Text(c.texte.ifBlank { if (lectureSeule) "Texte pas encore lu par le créateur." else "Texte pas encore lu : touchez la page puis « Lire Le Texte (IA) »." },
                                 fontSize = 12.sp, maxLines = 8, overflow = TextOverflow.Ellipsis)
                         }
                     }
@@ -104,7 +109,22 @@ fun EcranCours(modele: Modele) {
             }
         }
     }
-    ouvert?.let { c -> FenetrePage(c, matieres, modele) { ouvert = null } }
+    ouvert?.let { c -> if (lectureSeule) FenetreLecture(c) { ouvert = null } else FenetrePage(c, matieres, modele) { ouvert = null } }
+}
+
+/** La page d'une classe : le texte lu sur la photo (les photos restent chez le créateur). */
+@Composable
+private fun FenetreLecture(page: Cours, fermer: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = fermer,
+        title = { Text(page.chapitre.ifBlank { "Page De Cours" }) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(page.texte.ifBlank { "Le texte de cette page n'a pas encore été lu par le créateur de la classe." }, fontSize = 14.sp)
+            }
+        },
+        confirmButton = { TextButton(onClick = fermer) { Icon(Icons.Filled.Close, null); Text(" Fermer") } },
+    )
 }
 
 /** Image lue hors de l'écran (l'interface ne se fige pas). */

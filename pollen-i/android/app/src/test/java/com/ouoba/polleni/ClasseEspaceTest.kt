@@ -30,6 +30,7 @@ class ClasseEspaceTest {
         assertEquals("", contenu)                                       // classe encore vide : rien n'est publié
         createur.acces().enregistrer(Matiere(nom = "SVT", coefficient = 4.0))
         val matiere = createur.acces().lireMatieres().single().id
+        createur.acces().enregistrer(Cours(matiereId = matiere, chapitre = "La cellule", fichier = "page-1.jpg", texte = "La cellule est une unité.", ajouteLe = 1L))
         createur.acces().creerEpreuve(matiere, 1L, listOf(Question(matiereId = matiere, question = "Qu'est-ce qu'une cellule ?", creeLe = 1L)))
         ClasseEspaces.synchroniser(c, "a-abc", createur)
         assertEquals(1, tour)
@@ -37,6 +38,7 @@ class ClasseEspaceTest {
         val eleve = base()
         ClasseEspaces.ouvrir(c, "abc", "Terminale D", admin = false, base = eleve)
         assertEquals("SVT", eleve.acces().lireMatieres().single().nom)
+        assertEquals("La cellule est une unité.", eleve.acces().lireCours().single().texte)
         val question = eleve.acces().lireQuestions().single()
         eleve.acces().enregistrer(Reponse(questionId = question.id, quand = 10L, texte = "Une unité", vocal = false, delaiSec = 5,
             note = 7.0, exactitude = 7.0, qualite = 7.0, commentaire = "", corrige = ""))

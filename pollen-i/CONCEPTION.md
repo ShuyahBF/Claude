@@ -199,3 +199,4 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
   « Inscrits » donne la liste et la progression de chacun.
 - **Inscrit** : « Entrer Dans La Classe » ; planning en lecture seule, évaluations et progression seulement. Ses réponses restent quand la classe est mise à jour.
 - À l'ouverture, chacun choisit « Mon Espace » ou une de ses classes. Les corrections de réponses comptent sur la formule de l'inscrit, la préparation des questions sur celle du créateur.
+- Version 1.26 : l'inscrit lit aussi les cours, sous forme du texte lu par l'OCR (aucune photo), sans rien pouvoir modifier.
