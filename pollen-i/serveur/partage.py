@@ -21,6 +21,7 @@ CONSERVATION_BULLETIN = timedelta(days=30)
 PHOTOS_MAX, ESPACE_PHOTOS = 200, 40_000_000
 NOM_PHOTO = r"^[A-Za-z0-9._-]{1,80}$"
 MEMBRES_MAX, CLASSES_MAX, ELEMENTS_GARDES, CONTENU_MAX = 100, 20, 300, 60_000
+ESPACE_CLASSE_MAX = 1_500_000
 ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 
 
@@ -67,6 +68,15 @@ class Element(BaseModel):
     type: Literal["message", "matieres", "planning", "evaluation"]
     titre: str = Field("", max_length=120)
     contenu: str = Field(min_length=1, max_length=CONTENU_MAX)        # texte du message, ou JSON de ce qui est partagé
+
+
+class Contenu(BaseModel):
+    contenu: str = Field(min_length=10, max_length=ESPACE_CLASSE_MAX)  # l'espace de la classe publié par son créateur
+
+
+class Progres(BaseModel):
+    progression: list = Field(default_factory=list, max_length=60)     # par matière : première et dernière note
+    evaluations: list = Field(default_factory=list, max_length=200)    # par évaluation : répondues et note
 
 
 class Score(BaseModel):
@@ -259,11 +269,53 @@ def monter_partage(app: FastAPI, base) -> None:
         compte = await moi(x_jeton)
         c, m = await classe_de(id_, compte)
         elements = await (await base()).elements(id_, ELEMENTS_GARDES)
-        return {"id": id_, "nom": c["nom"], "code": c["code"], "admin": m["admin"],
-                "membres": [{"ref": x["ref"], "nom": x["nom"], "admin": x["admin"], "moi": x["compte"] == compte} for x in c["membres"]],
+        # La progression d'un inscrit n'est montrée qu'au créateur de la classe et à lui-même
+        suivis = c.get("progressions", {})
+        return {"id": id_, "nom": c["nom"], "code": c["code"], "admin": m["admin"], "maj": c.get("maj", ""),
+                "membres": [{"ref": x["ref"], "nom": x["nom"], "admin": x["admin"], "moi": x["compte"] == compte,
+                             **({"progres": suivis[x["ref"]]} if x["ref"] in suivis and (m["admin"] or x["compte"] == compte) else {})}
+                            for x in c["membres"]],
                 "elements": [{"id": e["_id"], "type": e["type"], "titre": e["titre"], "contenu": e["contenu"], "auteur": e["nom"], "le": e["le"],
                               "a_moi": e["auteur"] == compte, "scores": sorted(e.get("scores", {}).values(), key=lambda s: -s["note"])}
                              for e in elements]}
+
+    # L'espace de la classe : publié par le créateur, lu par les inscrits
+    @app.put("/api/classes/{id_}/contenu")
+    async def publier_contenu(id_: str, d: Contenu, x_jeton: Optional[str] = Header(None)):
+        compte = await moi(x_jeton)
+        await classe_de(id_, compte, admin=True)
+        try:
+            if not isinstance(json.loads(d.contenu).get("tables"), dict):
+                raise ValueError
+        except (ValueError, AttributeError):
+            raise HTTPException(422, "Contenu illisible.")
+        limiter(essais, "contenu:" + compte, 120, "Trop d'envois : patientez un peu.")
+        maj = datetime.now(timezone.utc).isoformat()
+        await (await base()).noter_classe(id_, {"contenu": d.contenu, "maj": maj})
+        return {"maj": maj}
+
+    @app.get("/api/classes/{id_}/contenu")
+    async def lire_contenu(id_: str, depuis: str = "", x_jeton: Optional[str] = Header(None)):
+        c, _ = await classe_de(id_, await moi(x_jeton))
+        maj = c.get("maj", "")
+        # Rien de neuf depuis la version que le téléphone a déjà : le contenu n'est pas renvoyé (données mobiles)
+        return {"nom": c["nom"], "contenu": "" if depuis and depuis == maj else c.get("contenu", ""), "maj": maj}
+
+    @app.put("/api/classes/{id_}/progression")
+    async def noter_progression(id_: str, p: Progres, x_jeton: Optional[str] = Header(None)):
+        compte = await moi(x_jeton)
+        _, m = await classe_de(id_, compte)
+        fiche = {"progression": p.progression, "evaluations": p.evaluations, "le": datetime.now(timezone.utc).isoformat()}
+        if len(json.dumps(fiche)) > 40_000:
+            raise HTTPException(413, "Progression trop longue.")
+        limiter(essais, "progres:" + compte, 240, "Trop d'envois : patientez un peu.")
+        await (await base()).noter_classe(id_, {"progressions." + m["ref"]: fiche})
+        return {"ok": True}
+
+    @app.get("/classe", response_class=HTMLResponse)
+    async def page_classe():
+        return HTMLResponse((Path(__file__).parent / "classe.html").read_text(encoding="utf-8"),
+                            headers={"Referrer-Policy": "no-referrer", "Cache-Control": "no-store"})
 
     @app.post("/api/classes/{id_}/renommer")
     async def renommer(id_: str, d: Nom, x_jeton: Optional[str] = Header(None)):

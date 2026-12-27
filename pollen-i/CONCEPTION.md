@@ -191,3 +191,11 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
 - Version 1.22 : « Voir Le Suivi » (progression, évaluations, matières, cours) lu dans la seule base de l'enfant ; boutons renommés (apprenant : « Envoyer Mon Travail À Mon Parent ») ; son propre lien est refusé.
 - Version 1.23 : un échec de mise à jour reste affiché dans le bandeau, avec la raison et la réponse d'Android, et un bouton « Réessayer » ; pas de seconde installation tant que la première attend.
 - Version 1.24 : bulles de nouveautés dans l'espace de l'enfant (Planning, Matières, Cours, Eval, Échéances, Médicaments), effacées à la visite de l'onglet ; total affiché sur « Plus » dans mon espace.
+
+## 12. Version 1.25 — classes comme des espaces
+
+- **Invitation** : « Inviter Par WhatsApp » envoie `/classe#CODE` ; la page ouvre Pollen-i sur « Rejoindre » (compte en ligne exigé).
+- **Créateur** : « Administrer La Classe » ouvre un espace à part (matières, coefficients, cours, horaires, planning, évaluations), publié par « Publier » et à chaque relève.
+  « Inscrits » donne la liste et la progression de chacun.
+- **Inscrit** : « Entrer Dans La Classe » ; planning en lecture seule, évaluations et progression seulement. Ses réponses restent quand la classe est mise à jour.
+- À l'ouverture, chacun choisit « Mon Espace » ou une de ses classes. Les corrections de réponses comptent sur la formule de l'inscrit, la préparation des questions sur celle du créateur.

@@ -38,15 +38,15 @@ private fun erreurDe(e: Throwable) = if (e is IllegalStateException) e.message ?
 fun EcranVerrouille(bloque: Boolean, module: Module?, mesParents: () -> Unit, voirFormules: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Icon(Icons.Filled.Lock, null, tint = Miel, modifier = Modifier.size(72.dp))
-        Text(if (Espaces.courant.isNotEmpty()) "L'accès de votre enfant est terminé" else if (bloque) "Votre essai est terminé" else "Réservé à une formule supérieure", fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(if (Espaces.enfant()) "L'accès de votre enfant est terminé" else if (bloque) "Votre essai est terminé" else "Réservé à une formule supérieure", fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Text(when {
-            Espaces.courant.isNotEmpty() -> "Le suivi est gratuit pour vous, tant que votre enfant a un essai ou un abonnement en cours."
+            Espaces.enfant() -> "Le suivi est gratuit pour vous, tant que votre enfant a un essai ou un abonnement en cours."
             bloque -> "Choisissez un abonnement pour continuer. Vos données restent sur ce téléphone et vos alertes continuent de sonner."
             module == Module.PORTEFEUILLE -> "Le Portefeuille fait partie de la formule PLATINIUM."
             else -> "Ce service fait partie des formules PRO et PLATINIUM."
         }, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 12.dp))
         // Dans l'espace d'un enfant, rien à acheter : c'est son abonnement qui compte
-        if (Espaces.courant.isEmpty()) {
+        if (!Espaces.enfant()) {
             Button(onClick = voirFormules) { Icon(Icons.Filled.WorkspacePremium, null); Text(" Voir Les Formules") }
             if (bloque) OutlinedButton(onClick = mesParents) { Icon(Icons.Filled.FamilyRestroom, null); Text(" Suivre Mon Enfant (gratuit)") }
         } else Button(onClick = mesParents) { Icon(Icons.Filled.Person, null); Text(" Revenir À Mon Espace") }
@@ -115,7 +115,7 @@ fun EcranParents(modele: Modele) {
 }
 
 /** Change d'espace : l'écran est reconstruit sur la base choisie (le mot de passe n'est pas redemandé). */
-private fun ouvrirEspace(contexte: android.content.Context, id: String) {
+internal fun ouvrirEspace(contexte: android.content.Context, id: String) {
     Espaces.courant = id
     Espaces.choisi = true
     Espaces.deverrouille = true
@@ -135,6 +135,12 @@ fun ChoixEspace(fermer: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 LigneChoix("Mon espace" + if (Espaces.courant.isEmpty()) " (ouvert)" else "", Icons.Filled.Person) {
                     fermer(); if (Espaces.courant.isNotEmpty()) ouvrirEspace(contexte, "")
+                }
+                ClasseEspaces.liste(contexte).forEach { k ->
+                    LigneChoix((if (k.admin) "Classe ${k.nom} (j'administre)" else "Classe ${k.nom}") + (if (Espaces.courant == k.cle) " (ouverte)" else "") +
+                        Nouveautes.total(contexte, k.cle).let { if (it > 0) " · $it nouveauté(s)" else "" }, Icons.Filled.Groups) {
+                        fermer(); if (Espaces.courant != k.cle) ouvrirEspace(contexte, k.cle)
+                    }
                 }
                 Espaces.liste(contexte).forEach { e ->
                     LigneChoix("Espace de ${e.nom}" + (if (Espaces.courant == e.id) " (ouvert)" else "") +
@@ -179,7 +185,7 @@ private fun SuiviDansApplication(modele: Modele) {
     }
     LaunchedEffect(modele.suiviDemande.value) { modele.suiviDemande.value?.let { modele.suiviDemande.value = null; lien = it; suivre(it) } }
 
-    if (Espaces.courant.isNotEmpty()) {
+    if (Espaces.enfant()) {
         Text("Espace de ${Espaces.nom(contexte)}", fontWeight = FontWeight.Bold, color = Marine, fontSize = 18.sp)
         Text("Vous travaillez sur une copie synchronisée. Ce que vous ajoutez ou corrigez (questions d'évaluation, planning, matières, échéances) " +
             "arrive chez votre enfant. S'il a changé la même chose, son travail est gardé. Ses réponses et ses prises restent les siennes.", fontSize = 13.sp)
@@ -291,6 +297,7 @@ fun ResumeSuivi(d: JSONObject) {
         Text("${jour(e.getLong("le"))} · ${e.getString("matiere")} : ${e.getInt("repondues")}/${e.getInt("questions")} répondue(s)" +
             (if (e.isNull("note")) "" else " · ${Evaluation.note(e.getDouble("note"))}/10"), fontSize = 13.sp)
     }
+    if (!d.has("matieres")) return
     titre("📚 Matières")
     if (liste("matieres").isEmpty()) Text("Aucune matière.", fontSize = 13.sp)
     liste("matieres").forEach { m -> Text("${m.getString("nom")} · coefficient ${Evaluation.note(m.getDouble("coefficient"))} · ${m.getInt("pages")} page(s)", fontSize = 13.sp) }
@@ -304,6 +311,25 @@ fun ResumeSuivi(d: JSONObject) {
     }
 }
 
+/** Dans l'espace d'une classe : publier (créateur) ou recevoir les nouveautés (inscrit). */
+@Composable
+internal fun BoutonClasse(cle: String) {
+    val contexte = LocalContext.current
+    val portee = rememberCoroutineScope()
+    var occupe by remember { mutableStateOf(false) }
+    TextButton(enabled = !occupe, onClick = {
+        occupe = true
+        portee.launch {
+            Avis.montrer(contexte, if (cle.startsWith("a-")) "Publication en cours…" else "Actualisation en cours…", false)
+            Avis.montrer(contexte, runCatching { withContext(Dispatchers.IO) { ClasseEspaces.synchroniser(contexte, cle) } }.getOrElse { erreurDe(it) })
+            occupe = false
+        }
+    }) {
+        Icon(if (cle.startsWith("a-")) Icons.Filled.CloudUpload else Icons.Filled.Refresh, null, tint = Marine)
+        Text(if (cle.startsWith("a-")) " Publier" else " Actualiser", color = Marine)
+    }
+}
+
 // ===== Mes classes : des groupes d'apprenants =====
 @Composable
 fun EcranClasses(modele: Modele, allerAuCompte: () -> Unit) {
@@ -314,6 +340,11 @@ fun EcranClasses(modele: Modele, allerAuCompte: () -> Unit) {
     var saisie by remember { mutableStateOf("") }          // « creer » ou « rejoindre »
     var tour by remember { mutableIntStateOf(0) }
     val connecte = CompteEnLigne.connecte(contexte)
+    var codeRecu by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(modele.classeDemande.value, connecte) {
+        val code = modele.classeDemande.value ?: return@LaunchedEffect
+        if (connecte) { modele.classeDemande.value = null; codeRecu = code; ouverte = ""; saisie = "rejoindre" }
+    }
 
     LaunchedEffect(tour, ouverte) {
         if (connecte && ouverte.isEmpty()) runCatching { withContext(Dispatchers.IO) { Classes.appeler(contexte, "GET", "").getJSONArray("classes").objets() } }
@@ -323,6 +354,7 @@ fun EcranClasses(modele: Modele, allerAuCompte: () -> Unit) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Mes Classes", fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("Les classes demandent un compte en ligne.")
+            if (modele.classeDemande.value != null) Text("Invitation reçue : créez votre compte, puis revenez ici pour rejoindre la classe.", color = Feuille)
             Button(onClick = allerAuCompte) { Icon(Icons.Filled.Cloud, null); Text(" Mon Compte") }
         }
         return
@@ -358,7 +390,7 @@ fun EcranClasses(modele: Modele, allerAuCompte: () -> Unit) {
     }
     if (saisie.isNotEmpty()) {
         val creer = saisie == "creer"
-        var texte by remember(saisie) { mutableStateOf("") }
+        var texte by remember(saisie) { mutableStateOf(if (creer) "" else codeRecu) }
         var pseudo by remember(saisie) { mutableStateOf(modele.profil.value?.profil?.nom ?: "") }
         AlertDialog(
             onDismissRequest = { saisie = "" },
@@ -429,6 +461,25 @@ private fun UneClasse(modele: Modele, id: String, retour: () -> Unit) {
             IconButton(onClick = { Avis.montrer(contexte, "Actualisation en cours…", false); tour++ }) { Icon(Icons.Filled.Refresh, "Actualiser", tint = Marine) }
             IconButton(enabled = v != null, onClick = { fenetre = "membres" }) { Icon(Icons.Filled.Info, "Membres et réglages", tint = Marine) }
         }
+        if (v != null) {
+            val admin = v.getBoolean("admin")
+            Button(modifier = Modifier.fillMaxWidth(), onClick = {
+                portee.launch {
+                    Avis.montrer(contexte, "Ouverture de la classe en cours…", false)
+                    runCatching { withContext(Dispatchers.IO) { ClasseEspaces.ouvrir(contexte, id, v.getString("nom"), admin) } }
+                        .onSuccess { ouvrirEspace(contexte, it) }.onFailure { Avis.montrer(contexte, erreurDe(it)) }
+                }
+            }) {
+                Icon(if (admin) Icons.Filled.Edit else Icons.Filled.School, null)
+                Text(if (admin) " Administrer La Classe" else " Entrer Dans La Classe")
+            }
+            if (admin) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(modifier = Modifier.weight(1f), onClick = { inviter(contexte, v.getString("nom"), v.getString("code")) }) {
+                    Icon(Icons.Filled.Share, null); Text(" Inviter Par WhatsApp")
+                }
+                OutlinedButton(modifier = Modifier.weight(1f), onClick = { fenetre = "inscrits" }) { Icon(Icons.Filled.TrendingUp, null); Text(" Inscrits") }
+            }
+        }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(v?.getJSONArray("elements")?.objets() ?: emptyList(), key = { it.getString("id") }) { e ->
                 val type = e.getString("type")
@@ -460,13 +511,15 @@ private fun UneClasse(modele: Modele, id: String, retour: () -> Unit) {
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { fenetre = "partager" }) { Icon(Icons.Filled.AttachFile, "Partager un contenu", tint = Marine) }
+            if (v?.optBoolean("admin") == true) IconButton(onClick = { fenetre = "partager" }) { Icon(Icons.Filled.AttachFile, "Partager un contenu", tint = Marine) }
             OutlinedTextField(message, { message = it.take(2000) }, placeholder = { Text("Message") }, modifier = Modifier.weight(1f), maxLines = 3)
             IconButton(enabled = message.isNotBlank(), onClick = { val m = message.trim(); message = ""; envoyer("message", "") { m } }) {
                 Icon(Icons.Filled.Send, "Envoyer", tint = Marine)
             }
         }
     }
+
+    if (fenetre == "inscrits" && v != null) FenetreInscrits(v, { tour++ }) { fenetre = "" }
 
     if (fenetre == "partager") AlertDialog(
         onDismissRequest = { fenetre = "" },
@@ -540,7 +593,7 @@ private fun UneClasse(modele: Modele, id: String, retour: () -> Unit) {
                         fenetre = ""
                         portee.launch {
                             runCatching { withContext(Dispatchers.IO) { Classes.appeler(contexte, "POST", "/$id/quitter") } }
-                                .onSuccess { Avis.montrer(contexte, "✓ Vous avez quitté la classe."); retour() }.onFailure { Avis.montrer(contexte, erreurDe(it)) }
+                                .onSuccess { ClasseEspaces.retirer(contexte, ClasseEspaces.cle(id, false)); ClasseEspaces.retirer(contexte, ClasseEspaces.cle(id, true)); Avis.montrer(contexte, "✓ Vous avez quitté la classe."); retour() }.onFailure { Avis.montrer(contexte, erreurDe(it)) }
                         }
                     }) { Icon(Icons.Filled.ExitToApp, null); Text(" Quitter La Classe") }
                 }
@@ -549,6 +602,44 @@ private fun UneClasse(modele: Modele, id: String, retour: () -> Unit) {
             dismissButton = { TextButton(onClick = { fenetre = "" }) { Icon(Icons.Filled.Close, null); Text(" Fermer") } },
         )
     }
+}
+
+/** Lien d'inscription envoyé par WhatsApp (ou par une autre application s'il n'est pas installé). */
+private fun inviter(contexte: android.content.Context, nom: String, code: String) {
+    val texte = "Inscris-toi à ma classe « $nom » sur Pollen-i : ${BuildConfig.API_SUIVI}/classe#$code (code $code)"
+    runCatching { contexte.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/?text=" + android.net.Uri.encode(texte))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        .onFailure { contexte.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texte), "Inviter")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+/** La liste des inscrits et la progression de chacun (réservée au créateur). */
+@Composable
+private fun FenetreInscrits(v: JSONObject, actualiser: () -> Unit, fermer: () -> Unit) {
+    val contexte = LocalContext.current
+    var choisi by remember { mutableStateOf("") }
+    val inscrits = v.getJSONArray("membres").objets().filter { !it.getBoolean("moi") }
+    AlertDialog(
+        onDismissRequest = fermer,
+        title = { Text("Inscrits (${inscrits.size})") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (inscrits.isEmpty()) Text("Aucun inscrit : envoyez l'invitation.")
+                inscrits.forEach { m ->
+                    val ref = m.getString("ref")
+                    val progres = m.optJSONObject("progres")
+                    val notes = progres?.optJSONArray("progression")?.objets()?.map { it.getDouble("derniere") }.orEmpty()
+                    Column(Modifier.fillMaxWidth().clickable { choisi = if (choisi == ref) "" else ref }.padding(vertical = 6.dp)) {
+                        Text((if (choisi == ref) "▼ " else "▶ ") + m.getString("nom"), fontWeight = FontWeight.Bold)
+                        Text(if (notes.isEmpty()) "Aucune réponse pour le moment" else "Moyenne des dernières notes : ${Evaluation.note(notes.average())}/10",
+                            fontSize = 12.sp, color = Color.Gray)
+                    }
+                    if (choisi == ref && progres != null) ResumeSuivi(progres)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { Avis.montrer(contexte, "Actualisation en cours…", false); actualiser() }) { Icon(Icons.Filled.Refresh, null); Text(" Actualiser") } },
+        dismissButton = { TextButton(onClick = fermer) { Icon(Icons.Filled.Close, null); Text(" Fermer") } },
+    )
 }
 
 @Composable

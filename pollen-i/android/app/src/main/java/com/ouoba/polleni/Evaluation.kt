@@ -66,7 +66,7 @@ object Evaluation {
             .put("deja", JSONArray(deja.takeLast(40))).put("empreinte", Droits.empreinte(c))
         jeton = CompteEnLigne.jeton(c)
         // Dans l'espace d'un enfant : les questions comptent sur SON abonnement
-        if (Espaces.courant.isNotEmpty()) corps.put("suivi", Espaces.courant).put("retour", Espaces.acces(c))
+        if (Espaces.enfant()) corps.put("suivi", Espaces.courant).put("retour", Espaces.acces(c))
         val liste = envoyer("/api/eval/questions", corps).getJSONArray("questions")
         return (0 until liste.length()).map { i -> liste.getJSONObject(i).let { QuestionProposee(it.getString("question"), it.optString("attendu")) } }
     }

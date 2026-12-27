@@ -73,7 +73,8 @@ fun EcranEvaluation(modele: Modele) {
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Évaluation Avec Liluvine", fontSize = 22.sp, fontWeight = FontWeight.Bold)
         if (matieres.isEmpty()) {
-            Text("Créez d'abord vos matières, puis photographiez vos cours et lisez leur texte.")
+            if (Espaces.inscrit()) Text("Aucune évaluation publiée pour le moment.")
+            else Text("Créez d'abord vos matières, puis photographiez vos cours et lisez leur texte.")
             return@Column
         }
         SousOnglets(vue) { vue = it; choisie = 0 }
@@ -83,7 +84,7 @@ fun EcranEvaluation(modele: Modele) {
         }
         val epreuve = epreuves.firstOrNull { it.id == choisie }
         if (epreuve == null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!Espaces.inscrit()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { nouvelle = true }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Filled.AutoAwesome, null); Spacer(Modifier.width(6.dp)); Text("Nouvelle Évaluation")
                 }
@@ -100,7 +101,7 @@ fun EcranEvaluation(modele: Modele) {
                     Text("${nomDe(epreuve.matiereId)} · ${date(epreuve.creeLe)}", fontWeight = FontWeight.Bold)
                     Text("${b.repondues}/${b.questions} répondue(s)" + (b.note?.let { " · ${Evaluation.note(it)}/10" } ?: ""), fontSize = 12.sp)
                 }
-                IconButton(onClick = { effacer = true }) { Icon(Icons.Filled.Delete, "Supprimer cette évaluation") }
+                if (!Espaces.inscrit()) IconButton(onClick = { effacer = true }) { Icon(Icons.Filled.Delete, "Supprimer cette évaluation") }
             }
             if (effacer) AlertDialog(
                 onDismissRequest = { effacer = false },
