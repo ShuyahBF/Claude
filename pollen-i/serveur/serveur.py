@@ -26,6 +26,7 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field
 
+from abonnement import monter_abonnement
 from comptes import monter_comptes
 from depot import DepotMongo
 from evaluation import monter_evaluation
@@ -95,6 +96,7 @@ def creer_application(depot=None, transport=None) -> FastAPI:
     monter_support(app, transport)
     monter_evaluation(app, base, transport)
     monter_comptes(app, base, transport)
+    monter_abonnement(app, transport)
 
     async def fiche_de(id_: str, jeton: str, roles):
         """Rend la fiche et le rôle (« apprenant » ou « parent ») si le jeton est bon."""

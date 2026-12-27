@@ -101,6 +101,8 @@ def monter_comptes(app: FastAPI, base, transport=None):
             raise HTTPException(401, "Identifiant ou mot de passe incorrect.")
         echecs.pop(cle, None)
 
+    app.state.compte_de = compte_de                 # sert aussi aux abonnements (abonnement.py)
+
     @app.post("/api/comptes", status_code=201)
     async def creer(d: Creation, requete: Request):
         if not d.accord_parent:

@@ -79,6 +79,9 @@ class EcransTest {
         regle.onNodeWithText("Mes Médicaments").performClick()
         attendre("Nouveau Traitement")
         regle.onNodeWithText("Plus").performClick()
+        regle.onNodeWithText("Abonnement").performClick()
+        attendre("rattaché à votre compte en ligne")
+        regle.onNodeWithText("Plus").performClick()
         regle.onNodeWithText("Météo").performClick()
         attendre("Voir La Météo")
 
