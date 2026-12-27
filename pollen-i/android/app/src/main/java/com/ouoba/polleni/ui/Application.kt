@@ -38,6 +38,7 @@ import com.ouoba.polleni.Module
 import com.ouoba.polleni.PartageSuivi
 import com.ouoba.polleni.Avis
 import com.ouoba.polleni.Espaces
+import com.ouoba.polleni.Nouveautes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.ouoba.polleni.Modele
@@ -155,6 +156,11 @@ private fun Principal(modele: Modele, rappels: Boolean) {
     val aTraiter = remember(questions, reponses) { nombreATraiter(questions, reponses) }
     LaunchedEffect(questions.size) { modele.rangerQuestions() }
 
+    val tourNouveautes = Nouveautes.version.intValue
+    val nouvellesEnfant = remember(tourNouveautes, enfant) { if (enfant.isEmpty()) emptyMap() else Nouveautes.lire(contexte, enfant) }
+    val nouvellesEspaces = remember(tourNouveautes) { if (enfant.isEmpty()) Espaces.liste(contexte).sumOf { Nouveautes.total(contexte, it.id) } else 0 }
+    LaunchedEffect(onglet, tourNouveautes) { if (enfant.isNotEmpty()) Nouveautes.vu(contexte, enfant, onglet.name) }
+
     // Droits (essai, formule) : relus à l'ouverture et à chaque changement d'écran ; la bulletin des parents suit
     var droit by remember { mutableStateOf(Droits.courant(contexte)) }
     LaunchedEffect(onglet) { droit = withContext(Dispatchers.IO) { Droits.actualiser(contexte) } }
@@ -198,6 +204,7 @@ private fun Principal(modele: Modele, rappels: Boolean) {
             dernierTour = System.currentTimeMillis()
             val apports = withContext(Dispatchers.IO) {
                 if (enfant.isNotEmpty()) { runCatching { Espaces.actualiser(contexte, enfant) }; 0 }
+                else if (Espaces.liste(contexte).onEach { runCatching { Espaces.actualiser(contexte, it.id) } }.isNotEmpty() && !PartageSuivi.actif(contexte)) 0
                 else if (PartageSuivi.actif(contexte)) runCatching { PartageSuivi.synchroniser(contexte) }.getOrDefault(0) else 0
             }
             if (apports > 0) Avis.montrer(contexte, "👨‍👩‍👧 Votre parent a apporté $apports changement(s).", true)
@@ -205,7 +212,7 @@ private fun Principal(modele: Modele, rappels: Boolean) {
         // Qui suit un enfant choisit son espace à l'ouverture
         var choix by remember { mutableStateOf(!Espaces.choisi && Espaces.liste(contexte).isNotEmpty()) }
         if (choix) ChoixEspace { choix = false; Espaces.choisi = true }
-        Scaffold(bottomBar = { BarreOnglets(if (onglet.dansPlus) Onglet.PLUS else onglet, nouveaux, aTraiter) { aller(it) } }) { marges ->
+        Scaffold(bottomBar = { BarreOnglets(if (onglet.dansPlus) Onglet.PLUS else onglet, nouveaux, aTraiter, if (enfant.isEmpty()) null else nouvellesEnfant, nouvellesEspaces) { aller(it) } }) { marges ->
             Column(Modifier.fillMaxSize().padding(marges)) {
             if (enfant.isNotEmpty()) Text("👨‍👩‍👧 Espace de ${Espaces.nom(contexte)} · toucher pour changer d'espace",
                 Modifier.fillMaxWidth().background(Miel).clickable { choix = true }.padding(8.dp), fontSize = 13.sp, color = Marine)
@@ -219,7 +226,7 @@ private fun Principal(modele: Modele, rappels: Boolean) {
                     Onglet.COURS -> EcranCours(modele)
                     Onglet.ECHEANCES -> EcranEcheances(modele)
                     Onglet.EVAL -> EcranEvaluation(modele)
-                    Onglet.PLUS -> EcranPlus(nouveaux) { aller(it) }
+                    Onglet.PLUS -> EcranPlus(nouveaux, nouvellesEnfant, nouvellesEspaces) { aller(it) }
                     Onglet.ACTUALITES -> EcranActualites(modele)
                     Onglet.MEDICAMENTS -> EcranMedicaments(modele)
                     Onglet.METEO -> EcranMeteo()
@@ -243,7 +250,7 @@ private val ONGLETS_ENFANT = setOf(Onglet.PLANNING, Onglet.MATIERES, Onglet.COUR
 
 /** Le menu « Plus » : les autres services de Pollen-i, en pictogrammes posés sur la page (aucun fond de bouton). */
 @Composable
-internal fun EcranPlus(nouveaux: Int, ouvrir: (Onglet) -> Unit) {
+internal fun EcranPlus(nouveaux: Int, enfant: Map<String, Int> = emptyMap(), espaces: Int = 0, ouvrir: (Onglet) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Plus De Services", fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Onglet.entries.filter { it.dansPlus && (Espaces.courant.isEmpty() || it in ONGLETS_ENFANT) }.chunked(3).forEach { rangee ->
@@ -254,6 +261,8 @@ internal fun EcranPlus(nouveaux: Int, ouvrir: (Onglet) -> Unit) {
                         Box {
                             Icon(o.picto, null, tint = Feuille, modifier = Modifier.padding(horizontal = 10.dp).size(44.dp))
                             if (o == Onglet.ACTUALITES && nouveaux > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(nouveaux) }
+                            val n = if (o == Onglet.PARENTS) espaces else enfant[o.name] ?: 0
+                            if (n > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(n, "nouveauté(s)") }
                         }
                         Text(o.libelle, fontSize = 12.sp, textAlign = TextAlign.Center)
                     }
@@ -267,7 +276,7 @@ internal fun EcranPlus(nouveaux: Int, ouvrir: (Onglet) -> Unit) {
 
 /** L'onglet actif, et lui seul : texte blanc en gras sur bleu marine, petit trait miel sous le texte. */
 @Composable
-private fun BarreOnglets(actif: Onglet, nouveaux: Int, aTraiter: Int, choisir: (Onglet) -> Unit) {
+private fun BarreOnglets(actif: Onglet, nouveaux: Int, aTraiter: Int, enfant: Map<String, Int>?, espaces: Int, choisir: (Onglet) -> Unit) {
     Column(Modifier.fillMaxWidth().background(Color.White).navigationBarsPadding()) {
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Onglet.entries.filter { it.enBas }.forEach { o ->
@@ -280,8 +289,14 @@ private fun BarreOnglets(actif: Onglet, nouveaux: Int, aTraiter: Int, choisir: (
             ) {
                 Box {
                     Icon(o.picto, null, tint = couleur, modifier = Modifier.padding(horizontal = 14.dp))
-                    if (o == Onglet.PLUS && nouveaux > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(nouveaux) }
-                    if (o == Onglet.EVAL && aTraiter > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(aTraiter, "évaluation(s) à traiter") }
+                    if (enfant == null) {
+                        if (o == Onglet.PLUS && nouveaux + espaces > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(nouveaux + espaces, "nouveauté(s)") }
+                        if (o == Onglet.EVAL && aTraiter > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(aTraiter, "évaluation(s) à traiter") }
+                    } else {
+                        // Espace d'un enfant : la bulle dit ce qu'il a apporté ; « Plus » réunit ses échéances et ses médicaments
+                        val n = if (o == Onglet.PLUS) (enfant["ECHEANCES"] ?: 0) + (enfant["MEDICAMENTS"] ?: 0) else enfant[o.name] ?: 0
+                        if (n > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(n, "nouveauté(s) de votre enfant") }
+                    }
                 }
                 Column(Modifier.width(IntrinsicSize.Max), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(o.libelle, color = couleur, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 1,

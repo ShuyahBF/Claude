@@ -137,7 +137,8 @@ fun ChoixEspace(fermer: () -> Unit) {
                     fermer(); if (Espaces.courant.isNotEmpty()) ouvrirEspace(contexte, "")
                 }
                 Espaces.liste(contexte).forEach { e ->
-                    LigneChoix("Espace de ${e.nom}" + if (Espaces.courant == e.id) " (ouvert)" else "", Icons.Filled.FamilyRestroom) {
+                    LigneChoix("Espace de ${e.nom}" + (if (Espaces.courant == e.id) " (ouvert)" else "") +
+                        Nouveautes.total(contexte, e.id).let { if (it > 0) " · $it nouveauté(s)" else "" }, Icons.Filled.FamilyRestroom) {
                         fermer(); if (Espaces.courant != e.id) ouvrirEspace(contexte, e.id)
                     }
                 }
@@ -215,7 +216,7 @@ private fun SuiviDansApplication(modele: Modele) {
     enfants.forEach { e ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { voir = e }) { Icon(Icons.Filled.TrendingUp, "Voir le suivi de ${e.nom}", tint = Color(0xFF15803D)) }
-            Button(onClick = { ouvrirEspace(contexte, e.id) }, modifier = Modifier.weight(1f)) { Icon(Icons.Filled.FamilyRestroom, null); Text(" Espace De ${e.nom}") }
+            Button(onClick = { ouvrirEspace(contexte, e.id) }, modifier = Modifier.weight(1f)) { Icon(Icons.Filled.FamilyRestroom, null); Nouveautes.version.intValue; Text(" Espace De ${e.nom}" + Nouveautes.total(contexte, e.id).let { if (it > 0) " ($it nouveau${if (it > 1) "x" else ""})" else "" }) }
             IconButton(onClick = { retrait = e }) { Icon(Icons.Filled.Delete, "Retirer l'espace de ${e.nom}") }
         }
     }

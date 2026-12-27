@@ -197,8 +197,12 @@ object Espaces {
                 val p = appel("GET", "/api/bulletins/$id/photos/$nom")
                 if (p.first == 200) File(dossierCours(c), nom).writeBytes(Chiffre.dechiffrer(cle, p.second.getString("contenu")))
             }
+            val avant = if (reference.exists()) reference.readText() else null
             Donnees.importer(base, clair) { it }
-            reference.writeText(Donnees.exporter(base) { null })
+            val apres = Donnees.exporter(base) { null }
+            reference.writeText(apres)
+            // À la création de l'espace tout est nouveau : pas de bulle
+            if (avant != null) Nouveautes.ajouter(c, id, Nouveautes.comparer(avant, apres))
             f.put("maj", maj).put("nom", JSONObject(clair).getJSONObject("enfant").optString("nom"))
         }
         noter()
@@ -215,5 +219,6 @@ object Espaces {
         ecrire(c, fiches(c).apply { remove(id) })
         copie(c, id).delete()
         Base.fermerEspace(c, id)
+        Nouveautes.oublier(c, id)
     }
 }

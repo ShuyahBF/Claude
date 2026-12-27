@@ -19,8 +19,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // versionCode : +1 à chaque APK livré
-        versionCode = 27
-        versionName = "1.23.1"
+        versionCode = 28
+        versionName = "1.24.0"
         // Adresse du serveur de suivi (pollen-i/serveur, hébergé sur Render)
         // Date et heure de fabrication de l'APK (heure du Burkina Faso = UTC), affichées avec la version
         buildConfigField("String", "DEPLOYE_LE", "\"${LocalDateTime.now(ZoneOffset.UTC).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))}\"")
@@ -53,7 +53,9 @@ android {
         buildConfig = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
     // Les tests dessinent les écrans sur le PC : ils ont besoin des ressources de l'application
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    // Chaque fichier de tests a sa propre machine Java : la base et les réglages gardés en mémoire par un test
+    // ne passent plus au suivant (sinon les essais d'écrans bloquaient selon l'ordre d'exécution)
+    testOptions { unitTests.isIncludeAndroidResources = true; unitTests.all { it.forkEvery = 1 } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
 }

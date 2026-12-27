@@ -190,3 +190,4 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
 - Version 1.21 : la page Web des parents montre aussi les cours et la progression ; bandeau de mise à jour compact ; pied de la page d'ouverture calé en bas.
 - Version 1.22 : « Voir Le Suivi » (progression, évaluations, matières, cours) lu dans la seule base de l'enfant ; boutons renommés (apprenant : « Envoyer Mon Travail À Mon Parent ») ; son propre lien est refusé.
 - Version 1.23 : un échec de mise à jour reste affiché dans le bandeau, avec la raison et la réponse d'Android, et un bouton « Réessayer » ; pas de seconde installation tant que la première attend.
+- Version 1.24 : bulles de nouveautés dans l'espace de l'enfant (Planning, Matières, Cours, Eval, Échéances, Médicaments), effacées à la visite de l'onglet ; total affiché sur « Plus » dans mon espace.
