@@ -47,6 +47,9 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         modele.auRetour()
+        // Mise à jour automatique : Pollen-i est à l'écran, rien ne doit s'installer maintenant
+        MajAuto.aLEcran = true
+        MajAuto.annulerProchain(this)
         // À chaque ouverture, on réarme l'alarme (certains téléphones les suppriment)
         lifecycleScope.launch {
             Rappels.programmer(applicationContext)
@@ -59,5 +62,12 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    override fun onStop() { super.onStop(); if (!isChangingConfigurations) modele.enArrierePlan() }
+    override fun onStop() {
+        super.onStop()
+        if (isChangingConfigurations) return
+        modele.enArrierePlan()
+        // Écran quitté : un passage est programmé dans quelques minutes pour installer la mise à jour
+        MajAuto.aLEcran = false
+        MajAuto.programmer(this)
+    }
 }

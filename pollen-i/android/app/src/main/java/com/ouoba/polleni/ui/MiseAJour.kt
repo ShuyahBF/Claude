@@ -15,11 +15,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.ouoba.polleni.BuildConfig
-import java.net.HttpURLConnection
-import java.net.URL
+import android.os.Build
+import com.ouoba.polleni.Avis
+import com.ouoba.polleni.MajAuto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -31,38 +32,48 @@ fun versionPlusRecente(json: String, installee: Int): String = runCatching {
     if (v.getInt("version_code") > installee) v.getString("version_nom") else ""
 }.getOrDefault("")
 
-private fun lire(): String = runCatching {
-    val c = URL("https://api.shuyahstore.store/api/apps/com.ouoba.polleni").openConnection() as HttpURLConnection
-    c.connectTimeout = 15_000
-    c.readTimeout = 20_000
-    try { c.inputStream.use { String(it.readBytes()) } } finally { c.disconnect() }
-}.getOrDefault("")
-
 private fun ouvrirBoutique(c: Context) = runCatching {
     c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://shuyahstore.store/app/com.ouoba.polleni")))
 }
 
+/**
+ * La mise à jour se fait toute seule (voir MajAuto). Le bandeau n'apparaît que si une action est nécessaire :
+ * donner l'autorisation une fois, ou installer tout de suite (seul moyen sur Android 11 et avant).
+ */
 @Composable
 fun BandeauMiseAJour() {
     val contexte = LocalContext.current
-    var version by remember { mutableStateOf("") }
     var reportee by rememberSaveable { mutableStateOf("") }        // « Plus tard » : jusqu'à la prochaine ouverture
-    LaunchedEffect(Unit) {
+    var essai by remember { mutableStateOf(0) }
+    LaunchedEffect(essai) {
         while (true) {
-            version = withContext(Dispatchers.IO) { versionPlusRecente(lire(), BuildConfig.VERSION_CODE) }
+            withContext(Dispatchers.IO) { MajAuto.preparer(contexte.applicationContext) }
             delay(5 * 60_000L)
         }
     }
-    if (version.isEmpty() || version == reportee) return
+    val v = MajAuto.prete.value ?: return
+    if (v.nom == reportee) return
+    var autorisee by remember { mutableStateOf(MajAuto.autorisee(contexte)) }
+    LaunchedEffect(v) { while (true) { autorisee = MajAuto.autorisee(contexte); delay(2_000L) } }
+    val portee = rememberCoroutineScope()
+    var enCours by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().background(Color(0xFFFFF1CC)).padding(horizontal = 12.dp, vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.SystemUpdate, null)
             Spacer(Modifier.width(8.dp))
-            Text("Nouvelle version $version disponible")
+            Text(if (!autorisee) "Version ${v.nom} : autorisez une fois les mises à jour automatiques"
+                else if (Build.VERSION.SDK_INT >= 31) "Version ${v.nom} prête : elle s'installera toute seule quand vous quitterez Pollen-i"
+                else "Version ${v.nom} prête à installer")
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { ouvrirBoutique(contexte) }) { Icon(Icons.Filled.Download, null); Text(" Mettre À Jour") }
-            TextButton(onClick = { reportee = version }) { Icon(Icons.Filled.Schedule, null); Text(" Plus Tard") }
+            if (!autorisee) Button(onClick = { MajAuto.demanderAutorisation(contexte) }) { Icon(Icons.Filled.VerifiedUser, null); Text(" Autoriser") }
+            else Button(enabled = !enCours, onClick = {
+                enCours = true
+                Avis.montrer(contexte, "Installation de la mise à jour en cours…", false)
+                portee.launch { withContext(Dispatchers.IO) { MajAuto.installer(contexte.applicationContext) }; delay(8_000L); enCours = false }
+            }) { Icon(Icons.Filled.Download, null); Text(" Installer Maintenant") }
+            TextButton(onClick = { ouvrirBoutique(contexte) }) { Icon(Icons.Filled.Storefront, null); Text(" ShuyahStore") }
+            TextButton(onClick = { reportee = v.nom }) { Icon(Icons.Filled.Schedule, null); Text(" Plus Tard") }
         }
     }
 }

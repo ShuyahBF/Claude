@@ -48,6 +48,7 @@ class ServiceTrajets : Service(), LocationListener {
     @SuppressLint("MissingPermission")                        // vérifiée juste au-dessus par autorise()
     override fun onStartCommand(intention: Intent?, drapeaux: Int, numeroDemarrage: Int): Int {
         if (!autorise(this)) { stopSelf(); return START_NOT_STICKY }
+        enCours = true
         val gestion = getSystemService(NotificationManager::class.java)
         gestion.createNotificationChannel(NotificationChannel("trajets", "Enregistrement Des Trajets", NotificationManager.IMPORTANCE_LOW))
         val ouvrir = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
@@ -84,6 +85,7 @@ class ServiceTrajets : Service(), LocationListener {
     override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
 
     override fun onDestroy() {
+        enCours = false
         getSystemService(LocationManager::class.java).removeUpdates(this)
         travail.cancel()
         super.onDestroy()
@@ -91,6 +93,7 @@ class ServiceTrajets : Service(), LocationListener {
 
     companion object {
         private const val NUMERO = 888_888
+        @Volatile var enCours = false
 
         fun autorise(contexte: Context): Boolean =
             contexte.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
