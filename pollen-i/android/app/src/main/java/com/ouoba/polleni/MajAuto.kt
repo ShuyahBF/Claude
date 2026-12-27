@@ -117,6 +117,11 @@ object MajAuto {
 
     /** Un passage quelques minutes après avoir quitté l'écran, et un passage deux fois par jour. */
     fun programmer(c: Context) {
+        // Un refus d'Android ne doit jamais fermer l'application : la mise à jour se fera à l'écran
+        runCatching { planifier(c) }
+    }
+
+    private fun planifier(c: Context) {
         val travaux = c.getSystemService(JobScheduler::class.java) ?: return
         val service = ComponentName(c, TravailMaj::class.java)
         travaux.schedule(JobInfo.Builder(TRAVAIL_SOON, service).setMinimumLatency(3 * 60_000L).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build())
@@ -124,7 +129,7 @@ object MajAuto {
             travaux.schedule(JobInfo.Builder(TRAVAIL_PERIODIQUE, service).setPeriodic(12 * 60 * 60_000L).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build())
     }
 
-    fun annulerProchain(c: Context) { c.getSystemService(JobScheduler::class.java)?.cancel(TRAVAIL_SOON) }
+    fun annulerProchain(c: Context) { runCatching { c.getSystemService(JobScheduler::class.java)?.cancel(TRAVAIL_SOON) } }
 }
 
 /** Travail de fond confié à Android : préparer puis installer, sans rien afficher. */
