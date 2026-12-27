@@ -4,6 +4,8 @@
     <!-- Alertes de Liluvine : notifications, heure exacte, vibration, reprise après redémarrage. Internet : actualités, météo et suivi par un parent (positions chiffrées). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Mise à jour automatique de Pollen-i par lui-même (MajAuto) -->
+    <!-- Exigée par Android 14+ pour programmer un travail « quand le réseau est là » : sans elle, l'application se ferme -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
