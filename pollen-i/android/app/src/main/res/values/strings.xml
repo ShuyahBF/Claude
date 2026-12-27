@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="description_verrou">Pollen-i, concentration : pendant les plages horaires choisies, ramène à l\'accueil les applications bloquées. Seul le nom de l\'application ouverte est connu ; le contenu de l\'écran n\'est jamais lu, rien n\'est saisi ni envoyé.</string>
+</resources>

@@ -18,11 +18,18 @@ class MainActivity : FragmentActivity() {
         super.onCreate(etat)
         setContent { ThemePollen { Application(modele) } }
         if (etat == null) retourGoogle(intent)
+        if (etat == null) ouvrirDemande(intent)
     }
 
     override fun onNewIntent(intention: Intent) {
         super.onNewIntent(intention)
         retourGoogle(intention)
+        ouvrirDemande(intention)
+    }
+
+    /** La fenêtre « État » de la concentration peut demander d'ouvrir ses réglages. */
+    private fun ouvrirDemande(intention: Intent?) {
+        if (intention?.getStringExtra("ouvrir") == "concentration") modele.ongletDemande.value = "concentration"
     }
 
     /** Retour du navigateur après Google : « polleni://google?code=… » (ou lie=1, erreur=…). */
@@ -50,6 +57,8 @@ class MainActivity : FragmentActivity() {
         // Mise à jour automatique : Pollen-i est à l'écran, rien ne doit s'installer maintenant
         MajAuto.aLEcran = true
         MajAuto.annulerProchain(this)
+        // Concentration : pare-feu, garde en vie et réveils remis dans l'état voulu
+        Thread { runCatching { com.ouoba.polleni.concentration.Pare.appliquer(applicationContext) } }.start()
         // À chaque ouverture, on réarme l'alarme (certains téléphones les suppriment)
         lifecycleScope.launch {
             Rappels.programmer(applicationContext)

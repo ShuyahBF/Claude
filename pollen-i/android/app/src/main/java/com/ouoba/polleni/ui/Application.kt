@@ -52,6 +52,7 @@ enum class Onglet(val libelle: String, val picto: ImageVector, val enBas: Boolea
     METEO("Météo", Icons.Filled.WbSunny, dansPlus = true),
     JOURNAL("Journal Intime", Icons.Filled.AutoStories, dansPlus = true),
     COMPTE("Mon Compte En Ligne", Icons.Filled.CloudSync, dansPlus = true),
+    CONCENTRATION("Concentration", Icons.Filled.CenterFocusStrong, dansPlus = true),
     CRENEAUX("Mes Horaires", Icons.Filled.Schedule),       // dans la barre du haut
     PROFIL("Mon Profil", Icons.Filled.Person),             // dans la barre du haut
 }
@@ -137,6 +138,9 @@ private fun Principal(modele: Modele, rappels: Boolean) {
     }) {
         // Depuis un écran du menu « Plus », la touche Retour ramène au menu
         BackHandler(onglet.dansPlus) { onglet = Onglet.PLUS }
+        LaunchedEffect(modele.ongletDemande.value) {
+            if (modele.ongletDemande.value == "concentration") { onglet = Onglet.CONCENTRATION; modele.ongletDemande.value = null }
+        }
         Scaffold(bottomBar = { BarreOnglets(if (onglet.dansPlus) Onglet.PLUS else onglet, nouveaux) { onglet = it } }) { marges ->
             Box(Modifier.fillMaxSize().padding(marges)) {
                 when (onglet) {
@@ -153,6 +157,7 @@ private fun Principal(modele: Modele, rappels: Boolean) {
                     Onglet.CRENEAUX -> EcranCreneaux(modele)
                     Onglet.PROFIL -> EcranProfil(modele)
                     Onglet.COMPTE -> EcranCompte()
+                    Onglet.CONCENTRATION -> com.ouoba.polleni.concentration.EcranConcentration()
                 }
             }
         }
@@ -179,6 +184,7 @@ internal fun EcranPlus(nouveaux: Int, ouvrir: (Onglet) -> Unit) {
                 repeat(3 - rangee.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+        TelechargerEtInstaller()
     }
 }
 

@@ -21,6 +21,9 @@ data class Lu(val profil: Profil?)
 
 // ===== Le « cerveau » des écrans : lit la base et exécute les actions =====
 class Modele(application: Application) : AndroidViewModel(application) {
+    /** Écran demandé de l'extérieur (ex. « Réglages » de la fenêtre de concentration) ; repris puis effacé par l'affichage. */
+    val ongletDemande = androidx.compose.runtime.mutableStateOf<String?>(null)
+
     private val acces = Base.ouvrir(application).acces()
     private val partage = SharingStarted.Eagerly
 
