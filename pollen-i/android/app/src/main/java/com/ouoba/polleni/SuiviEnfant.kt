@@ -26,7 +26,7 @@ private fun photosConnues(reponse: JSONObject): Set<String> =
 private fun empreinte(t: String) = MessageDigest.getInstance("SHA-256").digest(t.toByteArray()).joinToString("") { "%02x".format(it) }
 
 /** Le droit d'envoyer des changements à l'enfant : seul celui qui a le lien sait le calculer. */
-private fun jetonRetour(cle: String) = empreinte("retour:$cle")
+internal fun jetonRetour(cle: String) = empreinte("retour:$cle")
 
 private fun envoyerPhotos(c: Context, id: String, jeton: String, cle: ByteArray, export: String) {
     val compte = CompteEnLigne.jeton(c) ?: return                              // photos : compte en ligne exigé (contre les abus)
@@ -89,12 +89,14 @@ object PartageSuivi {
 
         val profil = base.acces().lireProfil()
         val clair = contenu(Donnees.exporter(base) { null }, profil?.nom ?: "", profil?.classe ?: "")
-        val signature = empreinte(clair + (CompteEnLigne.jeton(c) != null))
+        val signature = empreinte("2" + clair + (CompteEnLigne.jeton(c) != null))
         // Sans changement depuis moins d'un jour, rien n'est renvoyé (le partage s'efface après 30 jours sans envoi)
         if (signature != m.getString("signature", "") || System.currentTimeMillis() - m.getLong("dernier", 0) > 86_400_000) {
             envoyerPhotos(c, id, jeton, cle, clair)
             val r = appel("PUT", "/api/bulletins/$id", jeton, JSONObject().put("donnees", Chiffre.chiffrer(cle, clair.toByteArray()))
-                .put("retour", empreinte(jetonRetour(cleTexte))))
+                .put("retour", empreinte(jetonRetour(cleTexte)))
+                // Qui je suis : mon abonnement couvre le suivi gratuit de mon parent
+                .put("qui", JSONObject().put("appareil", Droits.appareil(c)).put("empreinte", Droits.empreinte(c)).put("compte", CompteEnLigne.jeton(c) ?: "")))
             if (r.first == 404) { m.edit().clear().apply(); error("Ce suivi n'existe plus : partagez à nouveau.") }
             check(r.first == 200) { refus(r) }
             m.edit().putString("signature", signature).putLong("dernier", System.currentTimeMillis()).apply()
@@ -129,6 +131,9 @@ object Espaces {
 
     fun liste(c: Context): List<Suivi1> = fiches(c).let { o -> o.keys().asSequence().map { id ->
         val f = o.getJSONObject(id); Suivi1(id, f.optString("nom"), f.optLong("dernier")) }.sortedBy { it.nom }.toList() }
+
+    /** Le droit du parent sur cet espace (calculé à partir de la clé du lien). */
+    fun acces(c: Context, id: String = courant): String = fiches(c).optJSONObject(id)?.optString("cle")?.let { jetonRetour(it) } ?: ""
 
     fun nom(c: Context, id: String = courant): String = fiches(c).optJSONObject(id)?.optString("nom") ?: ""
 

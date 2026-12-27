@@ -113,3 +113,27 @@ def test_apports_du_parent(monkeypatch):
     assert [r["n"] for r in c.get(url, headers=enfant).json()["retours"]] == [1, 2]
     c.delete(url + "?jusqua=1", headers=enfant)
     assert [r["n"] for r in c.get(url, headers=enfant).json()["retours"]] == [2]
+
+
+def test_suivi_gratuit_couvert_par_l_enfant(monkeypatch):
+    import hashlib
+    etat = {"niveau": ""}
+    c, depot = application(monkeypatch, etat)
+    b = c.post("/api/bulletins").json()
+    parent, enfant = "p" * 64, {"appareil": "c" * 32, "empreinte": "d" * 32}
+    c.put(f"/api/bulletins/{b['id']}", json={"donnees": "d" * 40, "retour": hashlib.sha256(parent.encode()).hexdigest(), "qui": enfant},
+          headers={"X-Jeton": b["jeton"]})
+    url, h = f"/api/bulletins/{b['id']}/droits", {"X-Jeton": parent}
+    assert c.get(url, headers={"X-Jeton": "faux"}).status_code == 404
+    assert c.get(url, headers=h).json()["niveau"] == "essai"
+    # Le parent, dont l'essai est fini, prépare des questions dans l'espace : elles comptent sur le quota de l'enfant
+    depot.essais["appareil:" + "e" * 32] = datetime.now(timezone.utc) - timedelta(days=30)
+    demande = {"appareil": "a" * 32, "empreinte": "e" * 32, "matiere": "SVT", "nombre": 10, "textes": "La cellule est l'unité de base de tous les êtres vivants."}
+    assert c.post("/api/eval/questions", json=demande).status_code == 402
+    assert c.post("/api/eval/questions", json={**demande, "suivi": b["id"], "retour": "faux"}).status_code == 404
+    assert c.post("/api/eval/questions", json={**demande, "suivi": b["id"], "retour": parent}).status_code == 200
+    assert c.get(url, headers=h).json()["restant"] == 0
+    # Enfant sans essai ni abonnement : son espace se ferme aussi (un compte bloqué ne contourne rien en se suivant lui-même)
+    depot.essais["appareil:" + "d" * 32] = datetime.now(timezone.utc) - timedelta(days=30)
+    assert c.get(url, headers=h).json()["bloque"]
+    assert c.post("/api/eval/questions", json={**demande, "suivi": b["id"], "retour": parent}).status_code == 402

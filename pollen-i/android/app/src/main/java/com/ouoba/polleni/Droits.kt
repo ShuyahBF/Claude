@@ -64,12 +64,26 @@ object Droits {
     fun lire(o: JSONObject) = Droit(o.optString("niveau"), o.optBoolean("blocage"), instant(o.optString("essai_fin")), instant(o.optString("expire_le")),
         o.optString("periode", "semaine"), o.optInt("quota", 10), o.optInt("restant", 10))
 
-    fun courant(c: Context): Droit = memoire(c).getString("reponse", null)?.let { runCatching { lire(JSONObject(it)) }.getOrNull() } ?: Droit()
+    // Dans l'espace d'un enfant, ce sont SES droits qui comptent (le suivi est gratuit pour le parent)
+    private fun cleReponse() = if (Espaces.courant.isEmpty()) "reponse" else "reponse-${Espaces.courant}"
 
-    fun garder(c: Context, reponse: JSONObject) = memoire(c).edit().putString("reponse", reponse.toString()).apply()
+    fun courant(c: Context): Droit = memoire(c).getString(cleReponse(), null)?.let { runCatching { lire(JSONObject(it)) }.getOrNull() } ?: Droit()
+
+    fun garder(c: Context, reponse: JSONObject) = memoire(c).edit().putString(cleReponse(), reponse.toString()).apply()
 
     /** Demande les droits au serveur (hors du fil principal). Sans réseau : la dernière réponse reste valable. */
+    /** Coupé dans les essais d'écrans : ils ne doivent pas dépendre du vrai serveur. */
+    internal var reseau = true
+
     fun actualiser(c: Context): Droit {
+        if (!reseau) return courant(c)
+        if (Espaces.courant.isNotEmpty()) {
+            runCatching {
+                val (code, reponse) = BulletinParents.transport("GET", "/api/bulletins/${Espaces.courant}/droits", Espaces.acces(c), null)
+                if (code == 200) garder(c, reponse)
+            }
+            return courant(c)
+        }
         runCatching {
             val liaison = URL("${BuildConfig.API_SUIVI}/api/droits?appareil=${appareil(c)}&empreinte=${empreinte(c)}").openConnection() as HttpURLConnection
             try {

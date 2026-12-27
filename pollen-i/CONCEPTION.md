@@ -183,3 +183,6 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
   médicaments, évaluations et questions) reviennent chez l'apprenant. Si les deux ont changé la même chose, l'apprenant garde la sienne.
 - Restent à l'apprenant : journal intime (jamais envoyé), réponses aux évaluations, prises de médicaments.
 - Tout est chiffré avec la clé du lien. Le lien donne le droit de modifier : il se partage au seul parent ; « Arrêter Le Suivi » le coupe.
+
+- Version 1.20 : le suivi est **gratuit pour le parent**. L'espace de l'enfant suit les droits de l'ENFANT (essai ou abonnement), et les questions
+  préparées par le parent comptent sur le quota de l'enfant. Un parent sans abonnement garde accès à « Mes Parents » ; son propre espace reste soumis à sa formule.
