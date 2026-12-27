@@ -59,7 +59,16 @@ class EcransTest {
         attendre("Photographier")
 
         regle.onNodeWithText("Eval").performClick()
-        attendre("Générer Des Questions")
+        attendre("Nouvelle Évaluation")
+        // Une question arrive : elle forme une évaluation « à traiter », comptée par la bulle de l'onglet
+        regle.waitUntil(20_000) { modele.matieres.value.isNotEmpty() }
+        modele.enregistrer(Question(matiereId = modele.matieres.value.first().id, question = "Combien font 2 et 2 ?", creeLe = System.currentTimeMillis()))
+        attendre("À traiter")
+        regle.onNodeWithContentDescription("1 évaluation(s) à traiter", useUnmergedTree = true).assertExists()
+        regle.onNodeWithText("À traiter").performClick()
+        attendre("Pas encore répondu")
+        regle.onNodeWithContentDescription("Retour à la liste").performClick()
+        attendre("Automatiques")
         regle.onNodeWithText("Plus").performClick()
         regle.onNodeWithText("Échéances").performClick()
         attendre("Nouvelle Échéance")

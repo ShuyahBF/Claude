@@ -8,7 +8,9 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.ouoba.polleni.ui.Application
 import com.ouoba.polleni.ui.ThemePollen
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** L'unique fenêtre Android : tout le reste est dessiné par Compose. (FragmentActivity est exigée par la biométrie.) */
 class MainActivity : FragmentActivity() {
@@ -30,6 +32,7 @@ class MainActivity : FragmentActivity() {
     /** La fenêtre « État » de la concentration peut demander d'ouvrir ses réglages. */
     private fun ouvrirDemande(intention: Intent?) {
         if (intention?.getStringExtra("ouvrir") == "concentration") modele.ongletDemande.value = "concentration"
+        if (intention?.getStringExtra("ouvrir") == "eval") modele.ongletDemande.value = "eval"
     }
 
     /** Retour du navigateur après Google : « polleni://google?code=… » (ou lie=1, erreur=…). */
@@ -62,6 +65,9 @@ class MainActivity : FragmentActivity() {
         // À chaque ouverture, on réarme l'alarme (certains téléphones les suppriment)
         lifecycleScope.launch {
             Rappels.programmer(applicationContext)
+            // Évaluations programmées : réveil réarmé, et celles dont l'heure est passée sont préparées
+            Epreuves.planifier(applicationContext)
+            runCatching { withContext(Dispatchers.IO) { Epreuves.preparer(applicationContext) } }
             // Reprise de l'enregistrement des trajets (après un redémarrage, par exemple)
             val p = Base.ouvrir(applicationContext).acces().lireProfil()
             if (p?.suiviTrajets == true) ServiceTrajets.demarrer(applicationContext)
