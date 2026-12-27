@@ -40,6 +40,7 @@ private fun ouvrirBoutique(c: Context) = runCatching {
  * La mise à jour se fait toute seule (voir MajAuto). Le bandeau n'apparaît que si une action est nécessaire :
  * donner l'autorisation une fois, ou installer tout de suite (seul moyen sur Android 11 et avant).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BandeauMiseAJour() {
     val contexte = LocalContext.current
@@ -65,7 +66,7 @@ fun BandeauMiseAJour() {
                 else if (Build.VERSION.SDK_INT >= 31) "Version ${v.nom} prête : elle s'installera toute seule quand vous quitterez Pollen-i"
                 else "Version ${v.nom} prête à installer")
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!autorisee) Button(onClick = { MajAuto.demanderAutorisation(contexte) }) { Icon(Icons.Filled.VerifiedUser, null); Text(" Autoriser") }
             else Button(enabled = !enCours, onClick = {
                 enCours = true

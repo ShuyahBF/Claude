@@ -76,6 +76,14 @@ class SuiviEnfantTest {
         assertEquals(3, parent.acces().lireMatieres().size)
         assertEquals(1, parent.acces().lireQuestions().size)
 
+        // Les réponses et les notes de l'apprenant arrivent chez le parent (évaluations et progression)
+        enfant.acces().enregistrer(Reponse(questionId = question.id, quand = 10L, texte = "Moi", vocal = false, delaiSec = 5, note = 7.0, exactitude = 7.0, qualite = 7.0))
+        PartageSuivi.synchroniser(c, enfant)
+        Espaces.actualiser(c, id, parent)
+        assertEquals(7.0, parent.acces().lireReponses().single().note, 0.0)
+        val bulletin = BulletinParents.contenu(parent.acces(), setOf("cours", "evaluations"))
+        assertEquals(1, bulletin.getJSONArray("progression").length())
+
         // Changement des deux côtés au même endroit : celui de l'apprenant reste
         parent.acces().enregistrer(parent.acces().lireSeances().single().copy(debut = 800))
         enfant.acces().enregistrer(enfant.acces().lireSeances().single().copy(debut = 900))
