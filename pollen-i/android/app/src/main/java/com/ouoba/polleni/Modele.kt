@@ -27,6 +27,9 @@ class Modele(application: Application) : AndroidViewModel(application) {
     /** Demande de lien de suivi ouvert depuis la page reçue par le parent. */
     val suiviDemande = androidx.compose.runtime.mutableStateOf<String?>(null)
 
+    /** Code d'inscription à une classe reçu par un lien. */
+    val classeDemande = androidx.compose.runtime.mutableStateOf<String?>(null)
+
     // Les écrans montrent l'espace choisi : le mien, ou la copie d'un enfant suivi
     private val acces = Espaces.base(application).acces()
     private val partage = SharingStarted.Eagerly
@@ -97,7 +100,7 @@ class Modele(application: Application) : AndroidViewModel(application) {
         getApplication<Application>().getSharedPreferences("compte", 0).edit().clear().apply()
         getApplication<Application>().getSharedPreferences("suivi_parent", 0).edit().clear().apply()
         getApplication<Application>().getSharedPreferences("bulletin", 0).edit().clear().apply()
-        withContext(Dispatchers.IO) { Espaces.liste(getApplication()).forEach { Espaces.retirer(getApplication(), it.id) } }
+        withContext(Dispatchers.IO) { Espaces.liste(getApplication()).forEach { Espaces.retirer(getApplication(), it.id) }; ClasseEspaces.toutRetirer(getApplication()) }
         withContext(Dispatchers.IO) {
             Base.ouvrir(getApplication()).clearAllTables()
             dossierCours(getApplication()).deleteRecursively()

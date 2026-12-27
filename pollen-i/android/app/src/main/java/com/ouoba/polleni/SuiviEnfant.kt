@@ -122,6 +122,10 @@ data class Suivi1(val id: String, val nom: String, val dernier: Long)
 object Espaces {
     /** Espace affiché : vide = le mien. Gardé en mémoire seulement : l'application rouvre toujours sur mon espace. */
     @Volatile var courant = ""
+    /** Natures d'espace : « b- » enfant suivi, « k- » classe où je suis inscrit, « a- » classe que j'administre. */
+    fun enfant() = courant.startsWith("b-")
+    fun inscrit() = courant.startsWith("k-")
+    fun administration() = courant.startsWith("a-")
     /** Vrai après un changement d'espace : pas besoin de redemander le mot de passe, et le choix est fait. */
     @Volatile var deverrouille = false
     @Volatile var choisi = false

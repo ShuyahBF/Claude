@@ -32,6 +32,7 @@ fun EcranPlanning(modele: Modele) {
     var jour by remember { mutableIntStateOf(LocalDate.now().dayOfWeek.value) }
     var choisie by remember { mutableStateOf<Seance?>(null) }
     var confirmer by remember { mutableStateOf(false) }
+    val lectureSeule = com.ouoba.polleni.Espaces.inscrit()     // planning d'une classe : on le consulte
     val noms = matieres.associate { it.id to it.nom }
     val conflits = decouper(creneaux).second
 
@@ -40,9 +41,9 @@ fun EcranPlanning(modele: Modele) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BanniereAccueil()                                        // annonces de la régie SAWALI (rien s'il n'y en a pas)
-        Text("Mon Planning", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(if (lectureSeule) "Planning De La Classe" else "Mon Planning", fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = { if (seances.isEmpty()) generer() else confirmer = true }) {
+            if (!lectureSeule) Button(onClick = { if (seances.isEmpty()) generer() else confirmer = true }) {
                 Icon(Icons.Filled.AutoAwesome, null); Spacer(Modifier.width(6.dp)); Text(if (seances.isEmpty()) "Générer" else "Régénérer")
             }
             FilterChip(!semaine, { semaine = false }, { Text("Jour") })
@@ -53,7 +54,7 @@ fun EcranPlanning(modele: Modele) {
             Text("⚠️ ${JOURS[it.jour - 1]} : « ${it.activite} » chevauche l'étude de ${heure(it.debut)} à ${heure(it.fin)} (temps retiré).",
                 color = Color(0xFF9A4D00), fontSize = 13.sp)
         }
-        if (seances.isEmpty()) Text("Ajoutez vos matières et vos horaires, puis touchez « Générer ».")
+        if (seances.isEmpty()) Text(if (lectureSeule) "Aucun planning publié pour le moment." else "Ajoutez vos matières et vos horaires, puis touchez « Générer ».")
         else if (semaine) Tableau(seances, noms) { choisie = it }
         else {
             Liste("Jour", jour, (1..7).toList(), { JOURS[it - 1] }, { jour = it })
@@ -88,7 +89,7 @@ fun EcranPlanning(modele: Modele) {
         dismissButton = { TextButton(onClick = { confirmer = false }) { Text("Annuler") } },
     )
 
-    choisie?.let { s ->
+    choisie?.takeIf { !lectureSeule }?.let { s ->
         Fenetre("${JOURS[s.jour - 1]} ${heure(s.debut)} – ${heure(s.fin)}", Icons.Filled.MenuBook, { choisie = null }) {
             Liste("Matière", s.matiereId, matieres.map { it.id }, { noms[it] ?: "?" }, { modele.changerMatiere(s, it); choisie = null })
             Button(modifier = Modifier.fillMaxWidth(), onClick = { modele.noter(s, Statut.FAITE); choisie = null }) { Text("✅ Séance faite") }

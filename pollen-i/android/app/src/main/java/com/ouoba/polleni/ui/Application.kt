@@ -37,6 +37,7 @@ import com.ouoba.polleni.Droits
 import com.ouoba.polleni.Module
 import com.ouoba.polleni.PartageSuivi
 import com.ouoba.polleni.Avis
+import com.ouoba.polleni.ClasseEspaces
 import com.ouoba.polleni.Espaces
 import com.ouoba.polleni.Nouveautes
 import kotlinx.coroutines.Dispatchers
@@ -159,6 +160,7 @@ private fun Principal(modele: Modele, rappels: Boolean) {
     val tourNouveautes = Nouveautes.version.intValue
     val nouvellesEnfant = remember(tourNouveautes, enfant) { if (enfant.isEmpty()) emptyMap() else Nouveautes.lire(contexte, enfant) }
     val nouvellesEspaces = remember(tourNouveautes) { if (enfant.isEmpty()) Espaces.liste(contexte).sumOf { Nouveautes.total(contexte, it.id) } else 0 }
+    val nouvellesClasses = remember(tourNouveautes) { if (enfant.isEmpty()) ClasseEspaces.liste(contexte).sumOf { Nouveautes.total(contexte, it.cle) } else 0 }
     LaunchedEffect(onglet, tourNouveautes) { if (enfant.isNotEmpty()) Nouveautes.vu(contexte, enfant, onglet.name) }
 
     // Droits (essai, formule) : relus à l'ouverture et à chaque changement d'écran ; la bulletin des parents suit
@@ -168,7 +170,8 @@ private fun Principal(modele: Modele, rappels: Boolean) {
     val heureSure = Droits.maintenant(contexte)
     val toujours = listOf(Onglet.PLUS, Onglet.ABONNEMENT, Onglet.COMPTE, Onglet.PROFIL, Onglet.PARENTS)
     val module = when (onglet) { Onglet.JOURNAL -> Module.JOURNAL; Onglet.CONCENTRATION -> Module.CONCENTRATION; Onglet.PORTEFEUILLE -> Module.PORTEFEUILLE; else -> null }
-    val horsEspace = enfant.isNotEmpty() && onglet !in ONGLETS_ENFANT
+    val permis = ongletsPermis()
+    val horsEspace = permis != null && onglet !in permis
     if (horsEspace) onglet = Onglet.PLANNING
     val verrouille = (droit.bloque(heureSure) && onglet !in toujours) || (module != null && !droit.permet(module, heureSure))
 
@@ -183,7 +186,7 @@ private fun Principal(modele: Modele, rappels: Boolean) {
     )
 
     SousLaBarre({
-        listOf(Onglet.CRENEAUX, Onglet.PROFIL).filter { enfant.isEmpty() || it in ONGLETS_ENFANT }.forEach { o ->
+        listOf(Onglet.CRENEAUX, Onglet.PROFIL).filter { permis == null || it in permis }.forEach { o ->
             IconButton(onClick = { aller(o) }, modifier = Modifier.semantics { selected = o == onglet }) {
                 Icon(o.picto, o.libelle, tint = if (o == onglet) Miel else Color.White)
             }
@@ -197,25 +200,39 @@ private fun Principal(modele: Modele, rappels: Boolean) {
         }
         // Lien de suivi ouvert depuis la page reçue par le parent
         LaunchedEffect(modele.suiviDemande.value) { if (modele.suiviDemande.value != null) aller(Onglet.PARENTS) }
+        LaunchedEffect(modele.classeDemande.value) { if (modele.classeDemande.value != null) aller(Onglet.CLASSES) }
         // Partage et suivi : l'enfant reprend les apports du parent et publie ; le parent synchronise sa copie
         var dernierTour by remember { mutableLongStateOf(0L) }
         LaunchedEffect(onglet) {
             if (System.currentTimeMillis() - dernierTour < 60_000) return@LaunchedEffect
             dernierTour = System.currentTimeMillis()
             val apports = withContext(Dispatchers.IO) {
-                if (enfant.isNotEmpty()) { runCatching { Espaces.actualiser(contexte, enfant) }; 0 }
-                else if (Espaces.liste(contexte).onEach { runCatching { Espaces.actualiser(contexte, it.id) } }.isNotEmpty() && !PartageSuivi.actif(contexte)) 0
-                else if (PartageSuivi.actif(contexte)) runCatching { PartageSuivi.synchroniser(contexte) }.getOrDefault(0) else 0
+                when {
+                    Espaces.enfant() -> { runCatching { Espaces.actualiser(contexte, enfant) }; 0 }
+                    enfant.isNotEmpty() -> { runCatching { ClasseEspaces.synchroniser(contexte, enfant) }; 0 }
+                    else -> {
+                        // Dans mon espace : relève des enfants suivis et des classes, puis mon propre partage
+                        Espaces.liste(contexte).forEach { runCatching { Espaces.actualiser(contexte, it.id) } }
+                        ClasseEspaces.liste(contexte).forEach { runCatching { ClasseEspaces.synchroniser(contexte, it.cle) } }
+                        if (PartageSuivi.actif(contexte)) runCatching { PartageSuivi.synchroniser(contexte) }.getOrDefault(0) else 0
+                    }
+                }
             }
             if (apports > 0) Avis.montrer(contexte, "👨‍👩‍👧 Votre parent a apporté $apports changement(s).", true)
         }
         // Qui suit un enfant choisit son espace à l'ouverture
-        var choix by remember { mutableStateOf(!Espaces.choisi && Espaces.liste(contexte).isNotEmpty()) }
+        var choix by remember { mutableStateOf(!Espaces.choisi && (Espaces.liste(contexte).isNotEmpty() || ClasseEspaces.liste(contexte).isNotEmpty())) }
         if (choix) ChoixEspace { choix = false; Espaces.choisi = true }
-        Scaffold(bottomBar = { BarreOnglets(if (onglet.dansPlus) Onglet.PLUS else onglet, nouveaux, aTraiter, if (enfant.isEmpty()) null else nouvellesEnfant, nouvellesEspaces) { aller(it) } }) { marges ->
+        Scaffold(bottomBar = { BarreOnglets(if (onglet.dansPlus) Onglet.PLUS else onglet, nouveaux, aTraiter, if (enfant.isEmpty()) null else nouvellesEnfant, nouvellesEspaces + nouvellesClasses) { aller(it) } }) { marges ->
             Column(Modifier.fillMaxSize().padding(marges)) {
-            if (enfant.isNotEmpty()) Text("👨‍👩‍👧 Espace de ${Espaces.nom(contexte)} · toucher pour changer d'espace",
-                Modifier.fillMaxWidth().background(Miel).clickable { choix = true }.padding(8.dp), fontSize = 13.sp, color = Marine)
+            if (enfant.isNotEmpty()) Row(Modifier.fillMaxWidth().background(Miel), verticalAlignment = Alignment.CenterVertically) {
+                Text(when {
+                    Espaces.enfant() -> "👨‍👩‍👧 Espace de ${Espaces.nom(contexte)}"
+                    Espaces.administration() -> "🏫 ${ClasseEspaces.nom(contexte, enfant)} (j'administre)"
+                    else -> "🏫 Classe ${ClasseEspaces.nom(contexte, enfant)}"
+                } + " · toucher pour changer", Modifier.weight(1f).clickable { choix = true }.padding(8.dp), fontSize = 13.sp, color = Marine)
+                if (!Espaces.enfant()) BoutonClasse(enfant)
+            }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (verrouille) EcranVerrouille(droit.bloque(heureSure), module, { aller(Onglet.PARENTS) }) { aller(Onglet.ABONNEMENT) }
                 else when (onglet) {
@@ -226,7 +243,7 @@ private fun Principal(modele: Modele, rappels: Boolean) {
                     Onglet.COURS -> EcranCours(modele)
                     Onglet.ECHEANCES -> EcranEcheances(modele)
                     Onglet.EVAL -> EcranEvaluation(modele)
-                    Onglet.PLUS -> EcranPlus(nouveaux, nouvellesEnfant, nouvellesEspaces) { aller(it) }
+                    Onglet.PLUS -> EcranPlus(nouveaux, nouvellesEnfant, nouvellesEspaces, nouvellesClasses) { aller(it) }
                     Onglet.ACTUALITES -> EcranActualites(modele)
                     Onglet.MEDICAMENTS -> EcranMedicaments(modele)
                     Onglet.METEO -> EcranMeteo()
@@ -245,15 +262,26 @@ private fun Principal(modele: Modele, rappels: Boolean) {
 }
 
 /** Écrans disponibles dans l'espace d'un enfant suivi. */
+private val ONGLETS_CLASSE = setOf(Onglet.PLANNING, Onglet.EVAL, Onglet.PLUS, Onglet.CLASSES)
+private val ONGLETS_ADMINISTRATION = setOf(Onglet.PLANNING, Onglet.MATIERES, Onglet.COURS, Onglet.EVAL, Onglet.PLUS, Onglet.CRENEAUX, Onglet.CLASSES)
+
+/** Les écrans de l'espace affiché ; null dans mon propre espace (tout est permis). */
+private fun ongletsPermis(): Set<Onglet>? = when {
+    Espaces.enfant() -> ONGLETS_ENFANT
+    Espaces.inscrit() -> ONGLETS_CLASSE
+    Espaces.administration() -> ONGLETS_ADMINISTRATION
+    else -> null
+}
+
 private val ONGLETS_ENFANT = setOf(Onglet.PLANNING, Onglet.MATIERES, Onglet.COURS, Onglet.EVAL, Onglet.PLUS, Onglet.ECHEANCES,
     Onglet.MEDICAMENTS, Onglet.CRENEAUX, Onglet.PARENTS)
 
 /** Le menu « Plus » : les autres services de Pollen-i, en pictogrammes posés sur la page (aucun fond de bouton). */
 @Composable
-internal fun EcranPlus(nouveaux: Int, enfant: Map<String, Int> = emptyMap(), espaces: Int = 0, ouvrir: (Onglet) -> Unit) {
+internal fun EcranPlus(nouveaux: Int, enfant: Map<String, Int> = emptyMap(), espaces: Int = 0, classes: Int = 0, ouvrir: (Onglet) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Plus De Services", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Onglet.entries.filter { it.dansPlus && (Espaces.courant.isEmpty() || it in ONGLETS_ENFANT) }.chunked(3).forEach { rangee ->
+        Onglet.entries.filter { o -> o.dansPlus && ongletsPermis().let { it == null || o in it } }.chunked(3).forEach { rangee ->
             Row(Modifier.fillMaxWidth()) {
                 rangee.forEach { o ->
                     Column(Modifier.weight(1f).clickable(role = Role.Button) { ouvrir(o) }.padding(vertical = 8.dp),
@@ -261,7 +289,7 @@ internal fun EcranPlus(nouveaux: Int, enfant: Map<String, Int> = emptyMap(), esp
                         Box {
                             Icon(o.picto, null, tint = Feuille, modifier = Modifier.padding(horizontal = 10.dp).size(44.dp))
                             if (o == Onglet.ACTUALITES && nouveaux > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(nouveaux) }
-                            val n = if (o == Onglet.PARENTS) espaces else enfant[o.name] ?: 0
+                            val n = if (o == Onglet.PARENTS) espaces else if (o == Onglet.CLASSES) classes else enfant[o.name] ?: 0
                             if (n > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(n, "nouveauté(s)") }
                         }
                         Text(o.libelle, fontSize = 12.sp, textAlign = TextAlign.Center)
@@ -289,13 +317,13 @@ private fun BarreOnglets(actif: Onglet, nouveaux: Int, aTraiter: Int, enfant: Ma
             ) {
                 Box {
                     Icon(o.picto, null, tint = couleur, modifier = Modifier.padding(horizontal = 14.dp))
-                    if (enfant == null) {
+                    if (enfant == null || (!Espaces.enfant() && o == Onglet.EVAL)) {
                         if (o == Onglet.PLUS && nouveaux + espaces > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(nouveaux + espaces, "nouveauté(s)") }
                         if (o == Onglet.EVAL && aTraiter > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(aTraiter, "évaluation(s) à traiter") }
                     } else {
                         // Espace d'un enfant : la bulle dit ce qu'il a apporté ; « Plus » réunit ses échéances et ses médicaments
                         val n = if (o == Onglet.PLUS) (enfant["ECHEANCES"] ?: 0) + (enfant["MEDICAMENTS"] ?: 0) else enfant[o.name] ?: 0
-                        if (n > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(n, "nouveauté(s) de votre enfant") }
+                        if (n > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(n, "nouveauté(s)") }
                     }
                 }
                 Column(Modifier.width(IntrinsicSize.Max), horizontalAlignment = Alignment.CenterHorizontally) {

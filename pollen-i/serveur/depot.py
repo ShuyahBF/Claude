@@ -100,6 +100,15 @@ class DepotMemoire:
             self.classes, self.partages = {}, {}
         return self.classes
 
+    async def noter_classe(self, id_, champs):
+        c = self._k()[id_]
+        for cle, valeur in champs.items():
+            if "." in cle:
+                a, b = cle.split(".", 1)
+                c.setdefault(a, {})[b] = valeur
+            else:
+                c[cle] = valeur
+
     async def lire_classe(self, id_):
         c = self._k().get(id_)
         return None if c is None else {**c, "membres": [dict(m) for m in c["membres"]]}
@@ -329,6 +338,9 @@ class DepotMongo:
 
     async def ecrire_classe(self, c):
         await self.classes.replace_one({"_id": c["_id"]}, c, upsert=True)
+
+    async def noter_classe(self, id_, champs):
+        await self.classes.update_one({"_id": id_}, {"$set": champs})
 
     async def ajouter_membre(self, id_, m):
         await self.classes.update_one({"_id": id_}, {"$push": {"membres": m}})

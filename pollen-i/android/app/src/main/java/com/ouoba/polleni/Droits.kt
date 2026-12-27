@@ -65,7 +65,7 @@ object Droits {
         o.optString("periode", "semaine"), o.optInt("quota", 10), o.optInt("restant", 10))
 
     // Dans l'espace d'un enfant, ce sont SES droits qui comptent (le suivi est gratuit pour le parent)
-    private fun cleReponse() = if (Espaces.courant.isEmpty()) "reponse" else "reponse-${Espaces.courant}"
+    private fun cleReponse() = if (!Espaces.enfant()) "reponse" else "reponse-${Espaces.courant}"
 
     fun courant(c: Context): Droit = memoire(c).getString(cleReponse(), null)?.let { runCatching { lire(JSONObject(it)) }.getOrNull() } ?: Droit()
 
@@ -77,7 +77,7 @@ object Droits {
 
     fun actualiser(c: Context): Droit {
         if (!reseau) return courant(c)
-        if (Espaces.courant.isNotEmpty()) {
+        if (Espaces.enfant()) {
             runCatching {
                 val (code, reponse) = BulletinParents.transport("GET", "/api/bulletins/${Espaces.courant}/droits", Espaces.acces(c), null)
                 if (code == 200) garder(c, reponse)

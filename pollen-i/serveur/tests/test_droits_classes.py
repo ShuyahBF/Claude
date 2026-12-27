@@ -137,3 +137,23 @@ def test_suivi_gratuit_couvert_par_l_enfant(monkeypatch):
     depot.essais["appareil:" + "d" * 32] = datetime.now(timezone.utc) - timedelta(days=30)
     assert c.get(url, headers=h).json()["bloque"]
     assert c.post("/api/eval/questions", json={**demande, "suivi": b["id"], "retour": parent}).status_code == 402
+
+
+def test_espace_de_classe(monkeypatch):
+    c, _ = application(monkeypatch, {"niveau": ""})
+    a, b, z = compte(c, "awa.badini@gmail.com"), compte(c, "eleve@gmail.com"), compte(c, "autre@gmail.com")
+    k = c.post("/api/classes", json={"nom": "Terminale D", "pseudo": "Awa"}, headers=a).json()
+    c.post("/api/classes/rejoindre", json={"code": k["code"], "pseudo": "Ali"}, headers=b)
+    c.post("/api/classes/rejoindre", json={"code": k["code"], "pseudo": "Zoe"}, headers=z)
+    url = f"/api/classes/{k['id']}"
+    contenu = '{"profil":{},"tables":{"Matiere":[]}}'
+    assert c.put(url + "/contenu", json={"contenu": contenu}, headers=b).status_code == 403      # un inscrit ne publie pas
+    assert c.put(url + "/contenu", json={"contenu": "pas du json"}, headers=a).status_code == 422
+    assert c.put(url + "/contenu", json={"contenu": contenu}, headers=a).status_code == 200
+    r = c.get(url + "/contenu", headers=b).json()
+    assert r["contenu"] == contenu
+    assert c.get(url + "/contenu", params={"depuis": r["maj"]}, headers=b).json()["contenu"] == ""
+    assert c.put(url + "/progression", json={"progression": [{"matiere": "SVT", "derniere": 8}]}, headers=b).status_code == 200
+    vus = lambda h: {m["nom"]: "progres" in m for m in c.get(url, headers=h).json()["membres"]}
+    assert vus(a)["Ali"] and vus(b)["Ali"] and not vus(z)["Ali"]      # le créateur et l'intéressé seulement
+    assert c.get("/classe").status_code == 200

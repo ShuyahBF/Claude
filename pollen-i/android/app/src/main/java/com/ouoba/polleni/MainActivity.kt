@@ -31,6 +31,10 @@ class MainActivity : FragmentActivity() {
 
     /** La fenêtre « État » de la concentration peut demander d'ouvrir ses réglages. */
     private fun ouvrirDemande(intention: Intent?) {
+        // Invitation à une classe : « polleni://classe?code=… »
+        intention?.data?.takeIf { it.scheme == "polleni" && it.host == "classe" }?.getQueryParameter("code")?.let { code ->
+            Espaces.courant.let { if (it.isNotEmpty()) Avis.montrer(this, "Revenez à « Mon Espace » pour rejoindre la classe.", true) else modele.classeDemande.value = code.take(12) }
+        }
         if (intention?.getStringExtra("ouvrir") == "concentration") modele.ongletDemande.value = "concentration"
         if (intention?.getStringExtra("ouvrir") == "eval") modele.ongletDemande.value = "eval"
         intention?.data?.takeIf { it.scheme == "polleni" && it.host == "suivi" }?.getQueryParameter("c")?.let {
