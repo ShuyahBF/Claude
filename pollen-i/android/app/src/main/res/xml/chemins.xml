@@ -3,4 +3,5 @@
 <paths>
     <files-path name="cours" path="cours/" />
     <cache-path name="partage" path="partage/" />
+    <cache-path name="tickets" path="tickets/" />
 </paths>

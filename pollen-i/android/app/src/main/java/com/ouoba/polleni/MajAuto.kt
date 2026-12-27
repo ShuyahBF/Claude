@@ -110,6 +110,8 @@ object MajAuto {
     /** Installation discrète : écran quitté, Android 12+, autorisation donnée, et rien d'important en cours. */
     fun installerSiDiscret(c: Context) {
         if (Build.VERSION.SDK_INT < 31 || aLEcran || ServiceSonnerie.enCours) return
+        // Une plage de concentration est en cours : une mise à jour peut couper le verrou (Android désactive l'accessibilité), on attend sa fin
+        if (com.ouoba.polleni.concentration.Reglages.minutesRestantesPlage(c) != null) return
         // Trajets en cours sans « toujours autoriser » : la mise à jour les arrêterait jusqu'à la prochaine ouverture
         if (ServiceTrajets.enCours && !ServiceTrajets.autoriseEnFond(c)) return
         installer(c)
@@ -149,7 +151,13 @@ class TravailMaj : JobService() {
 /** Réponse d'Android à une installation : la confirmation n'est montrée que si Pollen-i est à l'écran. */
 class RecepteurInstallation : BroadcastReceiver() {
     override fun onReceive(contexte: Context, intention: Intent) {
-        if (intention.getIntExtra(PackageInstaller.EXTRA_STATUS, -1) != PackageInstaller.STATUS_PENDING_USER_ACTION || !MajAuto.aLEcran) return
+        val etat = intention.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)
+        if (etat != PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            // Installation demandée depuis « Plus » : le résultat est dit à la personne
+            if (MajAuto.aLEcran) Avis.montrer(contexte, if (etat == PackageInstaller.STATUS_SUCCESS) "✓ Application installée." else "Installation abandonnée ou refusée par Android.", true)
+            return
+        }
+        if (!MajAuto.aLEcran) return
         @Suppress("DEPRECATION")
         val confirmation = intention.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
         runCatching { contexte.startActivity(confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
