@@ -29,6 +29,8 @@ class DemandeQuestions(Appareil):
     textes: str = Field(min_length=40, max_length=14_000)
     nombre: int = Field(5, ge=1, le=10)
     deja: List[str] = Field(default_factory=list, max_length=40)
+    suivi: str = Field("", pattern=r"^(b-[A-Za-z0-9_-]{10,40})?$")   # parent : espace d'enfant dans lequel il prépare les questions
+    retour: str = Field("", max_length=80)                            # droit donné par le lien de suivi
     empreinte: str = Field("", pattern=r"^([a-f0-9]{32})?$")       # empreinte stable du téléphone (essai et quota sans compte)
 
 
@@ -57,7 +59,7 @@ def monter_evaluation(app, base, transport=None):
                 raise HTTPException(429, message)
             pris.append(nom)
             rang = rang or n
-        corps = json.dumps(demande.model_dump(exclude={"appareil", "empreinte"}), ensure_ascii=False)
+        corps = json.dumps(demande.model_dump(exclude={"appareil", "empreinte", "suivi", "retour"}), ensure_ascii=False)
         ts = str(int(time.time()))
         entetes = {"Content-Type": "application/json", "X-Emetteur": "polleni", "X-Timestamp": ts,
                    "X-Signature": hmac.new(cle.encode(), f"{ts}.{corps}".encode(), hashlib.sha256).hexdigest()}
@@ -76,7 +78,8 @@ def monter_evaluation(app, base, transport=None):
     @app.post("/api/eval/questions")
     async def questions(d: DemandeQuestions, x_jeton: Optional[str] = Header(None)):
         # Quota compté en QUESTIONS, selon l'abonnement : la demande est réduite à ce qui reste
-        droits = await app.state.droits_de(d.appareil, d.empreinte, x_jeton)
+        droits = await app.state.droits_enfant(d.suivi, d.retour) if d.suivi else None
+        droits = droits or await app.state.droits_de(d.appareil, d.empreinte, x_jeton)
         if droits["bloque"]:
             raise HTTPException(402, BLOQUE)
         nombre = min(d.nombre, droits["restant"])

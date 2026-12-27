@@ -160,7 +160,7 @@ private fun Principal(modele: Modele, rappels: Boolean) {
     LaunchedEffect(onglet) { droit = withContext(Dispatchers.IO) { Droits.actualiser(contexte) } }
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { if (BulletinParents.actif(contexte)) runCatching { BulletinParents.publier(contexte) } } }
     val heureSure = Droits.maintenant(contexte)
-    val toujours = listOf(Onglet.PLUS, Onglet.ABONNEMENT, Onglet.COMPTE, Onglet.PROFIL)
+    val toujours = listOf(Onglet.PLUS, Onglet.ABONNEMENT, Onglet.COMPTE, Onglet.PROFIL, Onglet.PARENTS)
     val module = when (onglet) { Onglet.JOURNAL -> Module.JOURNAL; Onglet.CONCENTRATION -> Module.CONCENTRATION; Onglet.PORTEFEUILLE -> Module.PORTEFEUILLE; else -> null }
     val horsEspace = enfant.isNotEmpty() && onglet !in ONGLETS_ENFANT
     if (horsEspace) onglet = Onglet.PLANNING
@@ -210,7 +210,7 @@ private fun Principal(modele: Modele, rappels: Boolean) {
             if (enfant.isNotEmpty()) Text("👨‍👩‍👧 Espace de ${Espaces.nom(contexte)} · toucher pour changer d'espace",
                 Modifier.fillMaxWidth().background(Miel).clickable { choix = true }.padding(8.dp), fontSize = 13.sp, color = Marine)
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (verrouille) EcranVerrouille(droit.bloque(heureSure), module) { aller(Onglet.ABONNEMENT) }
+                if (verrouille) EcranVerrouille(droit.bloque(heureSure), module, { aller(Onglet.PARENTS) }) { aller(Onglet.ABONNEMENT) }
                 else when (onglet) {
                     Onglet.CLASSES -> EcranClasses(modele) { aller(Onglet.COMPTE) }
                     Onglet.PARENTS -> EcranParents(modele)

@@ -21,6 +21,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp")
 class EcransTest {
+    // Sans cela, la réponse du vrai serveur (essai gratuit) verrouillerait des écrans selon sa vitesse
+    @org.junit.Before fun sansServeurDeDroits() { Droits.reseau = false }
+
     @get:Rule val regle = createComposeRule()
 
     private fun attendre(texte: String) = regle.waitUntil(20_000) {

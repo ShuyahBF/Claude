@@ -24,9 +24,16 @@ MEMBRES_MAX, CLASSES_MAX, ELEMENTS_GARDES, CONTENU_MAX = 100, 20, 300, 60_000
 ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 
 
+class Qui(BaseModel):
+    appareil: str = Field(pattern=r"^[a-f0-9]{32}$")
+    empreinte: str = Field("", pattern=r"^([a-f0-9]{32})?$")
+    compte: str = Field("", max_length=200)                           # session du compte en ligne, si l'apprenant en a un
+
+
 class Bulletin(BaseModel):
     donnees: str = Field(min_length=20, max_length=3_000_000)
     retour: str = Field("", pattern=r"^([a-f0-9]{64})?$")     # empreinte du droit d'écriture donné au parent
+    qui: Optional[Qui] = None                               # l'apprenant, pour que son abonnement couvre le suivi
 
 
 class Retour(BaseModel):
@@ -98,7 +105,17 @@ def monter_partage(app: FastAPI, base) -> None:
     @app.put("/api/bulletins/{id_}")
     async def deposer(id_: str, b: Bulletin, x_jeton: Optional[str] = Header(None)):
         await bulletin_a_moi(id_, x_jeton)
-        await (await base()).noter(id_, {"donnees": b.donnees, "maj": datetime.now(timezone.utc).isoformat(), **({"retour": b.retour} if b.retour else {}),
+        qui = {}
+        if b.qui:
+            compte = None
+            if b.qui.compte:
+                try:
+                    c = await app.state.compte_de(b.qui.compte)
+                    compte = {"_id": c["_id"], "identifiant": c.get("identifiant", "")}
+                except HTTPException:
+                    pass
+            qui = {"qui": {"appareil": b.qui.appareil, "empreinte": b.qui.empreinte, "compte": compte}}
+        await (await base()).noter(id_, {**qui, "donnees": b.donnees, "maj": datetime.now(timezone.utc).isoformat(), **({"retour": b.retour} if b.retour else {}),
                                          "expire": datetime.now(timezone.utc) + CONSERVATION_BULLETIN})
         await (await base()).prolonger_photos(id_, datetime.now(timezone.utc) + CONSERVATION_BULLETIN)
         return {"ok": True}

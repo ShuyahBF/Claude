@@ -35,16 +35,21 @@ private fun erreurDe(e: Throwable) = if (e is IllegalStateException) e.message ?
 
 /** Écran affiché à la place d'un module que la formule n'ouvre pas, ou quand l'essai est terminé. */
 @Composable
-fun EcranVerrouille(bloque: Boolean, module: Module?, voirFormules: () -> Unit) {
+fun EcranVerrouille(bloque: Boolean, module: Module?, mesParents: () -> Unit, voirFormules: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Icon(Icons.Filled.Lock, null, tint = Miel, modifier = Modifier.size(72.dp))
-        Text(if (bloque) "Votre essai est terminé" else "Réservé à une formule supérieure", fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(if (Espaces.courant.isNotEmpty()) "L'accès de votre enfant est terminé" else if (bloque) "Votre essai est terminé" else "Réservé à une formule supérieure", fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Text(when {
+            Espaces.courant.isNotEmpty() -> "Le suivi est gratuit pour vous, tant que votre enfant a un essai ou un abonnement en cours."
             bloque -> "Choisissez un abonnement pour continuer. Vos données restent sur ce téléphone et vos alertes continuent de sonner."
             module == Module.PORTEFEUILLE -> "Le Portefeuille fait partie de la formule PLATINIUM."
             else -> "Ce service fait partie des formules PRO et PLATINIUM."
         }, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 12.dp))
-        Button(onClick = voirFormules) { Icon(Icons.Filled.WorkspacePremium, null); Text(" Voir Les Formules") }
+        // Dans l'espace d'un enfant, rien à acheter : c'est son abonnement qui compte
+        if (Espaces.courant.isEmpty()) {
+            Button(onClick = voirFormules) { Icon(Icons.Filled.WorkspacePremium, null); Text(" Voir Les Formules") }
+            if (bloque) OutlinedButton(onClick = mesParents) { Icon(Icons.Filled.FamilyRestroom, null); Text(" Suivre Mon Enfant (gratuit)") }
+        } else Button(onClick = mesParents) { Icon(Icons.Filled.Person, null); Text(" Revenir À Mon Espace") }
         val contexte = LocalContext.current
         // Une concentration lancée avant la fin de l'essai doit pouvoir être arrêtée
         if ((bloque || module == Module.CONCENTRATION) && com.ouoba.polleni.concentration.Reglages.actif(contexte)) OutlinedButton(onClick = {
@@ -184,7 +189,7 @@ private fun SuiviDansApplication(modele: Modele) {
     }
 
     Text("Suivi Dans Pollen-i", fontWeight = FontWeight.Bold, color = Marine)
-    Text("Le parent travaille sur une copie de vos matières, cours, planning, échéances, médicaments et évaluations, et peut vous aider : " +
+    Text("Gratuit pour le parent, couvert par votre abonnement. Le parent travaille sur une copie de vos matières, cours, planning, échéances, médicaments et évaluations, et peut vous aider : " +
         "questions, corrections du planning… Votre journal intime ne part pas. Donnez ce lien seulement à votre parent : il peut modifier vos données." +
         if (CompteEnLigne.connecte(contexte)) "" else " Sans compte en ligne, les photos des pages ne partent pas (le texte oui).", fontSize = 13.sp)
     Button(enabled = !occupe, modifier = Modifier.fillMaxWidth(), onClick = {

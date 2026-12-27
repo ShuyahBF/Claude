@@ -42,8 +42,7 @@ def monter_droits(app: FastAPI, base, transport=None) -> None:
         except (httpx.HTTPError, ValueError, TypeError):
             return secours
 
-    async def droits_de(appareil: str, empreinte: str, x_jeton: Optional[str]) -> dict:
-        compte = None
+    async def droits_de(appareil: str, empreinte: str, x_jeton: Optional[str], compte: Optional[dict] = None) -> dict:
         if x_jeton:
             try:
                 compte = await app.state.compte_de(x_jeton)
@@ -72,7 +71,22 @@ def monter_droits(app: FastAPI, base, transport=None) -> None:
                 "periode": periode, "quota": int(maxi), "restant": max(0, int(maxi) - await depot.lire_compteur(nom)), "compteur": nom,
                 "fin_compteur": maintenant + timedelta(days=40)}
 
+    async def droits_enfant(id_: str, x_retour: str) -> Optional[dict]:
+        """Droits de l'apprenant suivi, pour le parent qui détient le lien (suivi gratuit : c'est l'abonnement de l'enfant qui couvre).
+        L'identité de l'enfant est celle qu'IL a présentée en publiant : le parent ne peut ni la choisir ni la changer."""
+        f = await (await base()).lire(id_)
+        if not f or f.get("type") != "bulletin" or not f.get("retour") or not hmac.compare_digest(f["retour"], hashlib.sha256((x_retour or "").encode()).hexdigest()):
+            raise HTTPException(404, "Partage introuvable ou arrêté.")
+        q = f.get("qui")
+        return await droits_de(q["appareil"], q["empreinte"], None, q["compte"]) if q else None
+
     app.state.droits_de = droits_de
+    app.state.droits_enfant = droits_enfant
+
+    @app.get("/api/bulletins/{id_}/droits")
+    async def droits_suivi(id_: str, x_jeton: Optional[str] = Header(None)):
+        d = await droits_enfant(id_, x_jeton or "")
+        return {k: v for k, v in (d or {"niveau": "", "bloque": False, "blocage": False}).items() if k not in ("compteur", "fin_compteur")}
 
     @app.get("/api/droits")
     async def droits(appareil: str = Query(pattern=r"^[a-f0-9]{32}$"), empreinte: str = Query("", pattern=r"^([a-f0-9]{32})?$"),
