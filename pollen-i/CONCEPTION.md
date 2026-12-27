@@ -151,4 +151,6 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
 - Quota d'évaluations : **40 séries par mois** pour l'instant ; il évoluera selon la formule d'abonnement.
 - Formule **Basique** : 10 000 F par an, soit 5 000 F par semestre.
 - Parrainage : **10 parrainages réussis** (filleul avec abonnement payant) donnent **30 points** à l'apprenant ; valeurs réglables dans SAWALI.
-- À préciser : ce que les points permettent d'obtenir.
+- Les points **prolongent l'abonnement**, au prorata : coût journalier = prix de la formule ÷ nombre de jours couverts
+  (Basique : 10 000 F ÷ 365 = 27,40 F par jour) ; la valeur des points est convertie en jours sur cette base.
+- À préciser : la valeur en francs d'un point (réglable dans SAWALI), nécessaire au calcul.
