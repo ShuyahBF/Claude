@@ -156,3 +156,20 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
 - **1 point = 100 F** (valeur réglable dans SAWALI). Ainsi 30 points = 3 000 F, soit 109 jours de la formule Basique annuelle
   (3 000 ÷ 27,40 ; jours entiers, arrondis à l'inférieur).
 - Réalisé (Pollen-i 1.17.0, SAWALI lot 641) : « Plus » → « Abonnement », paiement PawaPay, parrainage à points. Aucune fonction n'est encore réservée aux abonnés.
+
+## 10. Version 1.18 — formules, essai, parents et Classes
+
+| Formule | Contenu | Questions générées |
+|---|---|---|
+| Essai (10 jours) | comme Basique | 10 par semaine |
+| Basique | sans Journal Intime, Concentration ni Portefeuille | 10 par semaine |
+| PRO | Basique + Journal Intime + Concentration | 30 par mois (total strict) |
+| PLATINIUM | tous les services | 60 par mois |
+
+- Après l'essai, sans abonnement : application bloquée (restent Plus, Abonnement, Compte, Profil ; les alertes sonnent toujours).
+  Le blocage n'agit que si le paiement est activé dans SAWALI et qu'une formule est en vente.
+- Réglages (durée d'essai, quotas, interrupteur du blocage, prix) : SAWALI → Paramètres → Formules des plateformes.
+- `POLLENI_COMPTES_LIBRES` (Render, serveur Pollen-i) : numéros ou e-mails de comptes dispensés d'abonnement, séparés par des virgules.
+- **Mes Parents** : bulletin (matières, planning, évaluations au choix) chiffré sur le téléphone, lu par un lien ; effacé après 30 jours sans mise à jour.
+- **Mes Classes** : compte en ligne obligatoire ; code à 8 caractères ; messages, matières et cours, planning, évaluations avec scores.
+  Le contenu d'une classe est conservé **lisible** sur le serveur (seuls les membres y ont accès par l'application).

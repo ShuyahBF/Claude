@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<!-- Page du parent : le bulletin est déchiffré DANS LE NAVIGATEUR (la clé est après le « # » du lien). -->
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pollen-i — Le Travail De Mon Enfant</title>
+<style>
+  body{font-family:sans-serif;margin:0;background:#fffaf0;color:#0a1e3d}
+  header{background:#0a1e3d;color:#fff;padding:14px 16px;font-size:20px;font-weight:bold}
+  main{padding:12px;max-width:760px;margin:auto}
+  h2{font-size:18px;margin:18px 0 6px;border-left:5px solid #e9a100;padding-left:8px}
+  .defile{max-height:calc(30 * 40px + 44px);overflow:auto;border:1px solid #e2e8f0;border-radius:12px;background:#fff}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:9px 6px;font-size:14px;border-bottom:1px solid #e2e8f0;text-align:left}
+  th{position:sticky;top:0;background:#f1f5f9;cursor:pointer;white-space:nowrap}
+  .nombre{text-align:right;font-variant-numeric:tabular-nums}
+  tbody tr:hover{background:rgba(56,189,248,.16)}
+  button{padding:11px 14px;min-height:44px;border:0;border-radius:10px;background:#0a1e3d;color:#fff}
+</style>
+</head>
+<body>
+<header>🐝 Pollen-i — <span id="qui">Bulletin</span></header>
+<main>
+  <p id="message" role="status">Chargement…</p>
+  <button id="actualiser">🔄 Actualiser</button>
+  <div id="contenu"></div>
+</main>
+<script>
+const [id, cle] = location.hash.slice(1).split('.');
+const el = (i) => document.getElementById(i);
+const octets = (b64) => Uint8Array.from(atob(b64.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+const heure = (m) => Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0');
+const date = (ms) => new Date(ms).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+
+// Tableau triable : [titre, valeur pour le tri, texte affiché, nombre ?]
+function tableau(titre, lignes, colonnes) {
+  const h = document.createElement('h2'); h.textContent = titre;
+  const cadre = document.createElement('div'); cadre.className = 'defile';
+  let tri = -1, sens = 1;
+  const dessiner = () => {
+    const t = document.createElement('table');
+    const tete = t.createTHead().insertRow();
+    colonnes.forEach(([nom, , , nombre], i) => {
+      const th = document.createElement('th'); th.textContent = nom + (tri === i ? (sens > 0 ? ' ▲' : ' ▼') : ' ⇅');
+      if (nombre) th.className = 'nombre';
+      th.onclick = () => { sens = tri === i ? -sens : 1; tri = i; dessiner(); };
+      tete.append(th);
+    });
+    const corps = t.createTBody();
+    const rangees = tri < 0 ? lignes : [...lignes].sort((a, b) => { const x = colonnes[tri][1](a), y = colonnes[tri][1](b); return (x > y ? 1 : x < y ? -1 : 0) * sens; });
+    rangees.forEach((l) => { const tr = corps.insertRow(); colonnes.forEach(([, , texte, nombre]) => { const c = tr.insertCell(); c.textContent = texte(l); if (nombre) c.className = 'nombre'; }); });
+    cadre.replaceChildren(t);
+  };
+  dessiner();
+  el('contenu').append(h, cadre);
+}
+
+async function lire() {
+  el('message').textContent = 'Actualisation en cours…';
+  const r = await fetch('/api/bulletins/' + encodeURIComponent(id));
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.detail || 'Partage introuvable.');
+  const k = await crypto.subtle.importKey('raw', octets(cle), 'AES-GCM', false, ['decrypt']);
+  const b = octets(d.donnees);
+  const p = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12))));
+  el('qui').textContent = (p.nom || 'Bulletin') + (p.classe ? ' · ' + p.classe : '');
+  el('contenu').replaceChildren();
+  if (p.matieres) tableau('Matières', p.matieres, [['Matière', (m) => m.nom.toLowerCase(), (m) => m.nom], ['Coefficient', (m) => m.coefficient, (m) => m.coefficient, true], ['Pages de cours', (m) => m.pages, (m) => m.pages, true]]);
+  if (p.planning) tableau('Planning de la semaine', p.planning, [['Jour', (s) => s.jour * 10000 + s.debut, (s) => JOURS[(s.jour + 6) % 7]], ['Heure', (s) => s.debut, (s) => heure(s.debut) + ' – ' + heure(s.fin)], ['Matière', (s) => s.matiere.toLowerCase(), (s) => s.matiere], ['État', (s) => s.statut, (s) => s.statut]]);
+  if (p.evaluations) tableau('Évaluations', p.evaluations, [['Date', (e) => e.le, (e) => date(e.le)], ['Matière', (e) => e.matiere.toLowerCase(), (e) => e.matiere], ['Questions', (e) => e.questions, (e) => e.repondues + ' / ' + e.questions, true], ['Note /10', (e) => e.note ?? -1, (e) => e.note == null ? 'À traiter' : e.note.toFixed(1), true]]);
+  el('message').textContent = '✅ Mis à jour le ' + new Date(d.maj).toLocaleString('fr-FR');
+}
+const erreur = (e) => { el('message').textContent = '⚠️ ' + e.message; };
+el('actualiser').onclick = () => lire().catch(erreur);
+if (!id || !cle) erreur(new Error('Lien incomplet : ouvrez le lien reçu en entier.')); else lire().catch(erreur);
+</script>
+</body>
+</html>

@@ -66,8 +66,86 @@ class DepotMemoire:
         self.compteurs[nom] = self.compteurs.get(nom, 0) + 1
         return self.compteurs[nom]
 
-    async def rendre(self, nom):
-        self.compteurs[nom] -= 1
+    async def rendre(self, nom, n=1):
+        self.compteurs[nom] -= n
+
+    async def lire_compteur(self, nom):
+        return (self.compteurs or {}).get(nom, 0)
+
+    async def ajouter_au_compteur(self, nom, n, maxi, expire):
+        """Ajoute n d'un coup, seulement si le maximum n'est pas dépassé."""
+        if self.compteurs is None:
+            self.compteurs = {}
+        if self.compteurs.get(nom, 0) + n > maxi:
+            return False
+        self.compteurs[nom] = self.compteurs.get(nom, 0) + n
+        return True
+
+    # ----- Essai gratuit : date de début, gardée sans échéance -----
+    essais = None
+
+    async def debut_essai(self, cle, maintenant):
+        if self.essais is None:
+            self.essais = {}
+        return self.essais.setdefault(cle, maintenant)
+
+    async def reculer_essai(self, cle, debut):
+        self.essais[cle] = min(self.essais[cle], debut)
+
+    # ----- Classes -----
+    classes = None
+
+    def _k(self):
+        if self.classes is None:
+            self.classes, self.partages = {}, {}
+        return self.classes
+
+    async def lire_classe(self, id_):
+        c = self._k().get(id_)
+        return None if c is None else {**c, "membres": [dict(m) for m in c["membres"]]}
+
+    async def classe_par_code(self, code):
+        for c in list(self._k().values()):
+            if c["code"] == code:
+                return await self.lire_classe(c["_id"])
+        return None
+
+    async def classes_de(self, compte):
+        return [await self.lire_classe(c["_id"]) for c in self._k().values() if any(m["compte"] == compte for m in c["membres"])]
+
+    async def ecrire_classe(self, c):
+        self._k()[c["_id"]] = dict(c)
+
+    async def ajouter_membre(self, id_, m):
+        self._k()[id_]["membres"] = self._k()[id_]["membres"] + [m]
+
+    async def supprimer_classe(self, id_):
+        self._k().pop(id_, None)
+        for e in [k for k, v in self.partages.items() if v["classe"] == id_]:
+            del self.partages[e]
+
+    async def elements(self, classe, maxi):
+        self._k()
+        return [dict(e) for e in self.partages.values() if e["classe"] == classe][-maxi:]
+
+    async def element(self, id_):
+        self._k()
+        return self.partages.get(id_)
+
+    async def ecrire_element(self, e):
+        self._k()
+        self.partages[e["_id"]] = dict(e)
+
+    async def supprimer_element(self, id_):
+        self.partages.pop(id_, None)
+
+    async def noter_score(self, id_, compte, score):
+        self.partages[id_]["scores"] = {**self.partages[id_].get("scores", {}), compte: score}
+
+    async def elaguer(self, classe, garder):
+        self._k()
+        for e in [k for k, v in self.partages.items() if v["classe"] == classe][:-garder]:
+            del self.partages[e]
 
     async def lire_presse(self):
         return self.presse
@@ -146,6 +224,7 @@ class DepotMongo:
         self.presse = bd["presse"]                           # une seule fiche : le dernier passage des actualités
         self.compteurs = bd["compteurs"]                     # quotas (lecture des pages)
         self.comptes, self.blocs, self.codes = bd["comptes"], bd["blocs"], bd["codes_google"]
+        self.essais, self.classes, self.partages = bd["essais"], bd["classes"], bd["classe_elements"]
 
     async def preparer(self):
         await self.table.create_index("expire", expireAfterSeconds=0)
@@ -154,6 +233,9 @@ class DepotMongo:
         await self.comptes.create_index("google.sub", unique=True, sparse=True)
         await self.blocs.create_index([("compte", 1), ("nom", 1)], unique=True)
         await self.codes.create_index("efface_le", expireAfterSeconds=0)
+        await self.classes.create_index("code", unique=True)
+        await self.classes.create_index("membres.compte")
+        await self.partages.create_index([("classe", 1), ("le", -1)])
 
     async def creer(self, fiche):
         await self.table.insert_one(fiche)
@@ -201,8 +283,71 @@ class DepotMongo:
             return 0
         return f["n"]
 
-    async def rendre(self, nom):
-        await self.compteurs.update_one({"_id": nom}, {"$inc": {"n": -1}})
+    async def rendre(self, nom, n=1):
+        await self.compteurs.update_one({"_id": nom}, {"$inc": {"n": -n}})
+
+    async def lire_compteur(self, nom):
+        f = await self.compteurs.find_one({"_id": nom})
+        return (f or {}).get("n", 0)
+
+    async def ajouter_au_compteur(self, nom, n, maxi, expire):
+        from pymongo.errors import DuplicateKeyError
+        if n > maxi:
+            return False
+        try:
+            await self.compteurs.update_one({"_id": nom, "n": {"$lte": maxi - n}}, {"$inc": {"n": n}, "$set": {"expire": expire}}, upsert=True)
+        except DuplicateKeyError:                            # la fiche existe et il ne reste pas assez de place
+            return False
+        return True
+
+    async def debut_essai(self, cle, maintenant):
+        from pymongo import ReturnDocument
+        f = await self.essais.find_one_and_update({"_id": cle}, {"$setOnInsert": {"debut": maintenant}}, upsert=True,
+                                                  return_document=ReturnDocument.AFTER)
+        return f["debut"]
+
+    async def reculer_essai(self, cle, debut):
+        await self.essais.update_one({"_id": cle}, {"$min": {"debut": debut}})
+
+    # ----- Classes -----
+    async def lire_classe(self, id_):
+        return await self.classes.find_one({"_id": id_})
+
+    async def classe_par_code(self, code):
+        return await self.classes.find_one({"code": code})
+
+    async def classes_de(self, compte):
+        return await self.classes.find({"membres.compte": compte}).to_list(100)
+
+    async def ecrire_classe(self, c):
+        await self.classes.replace_one({"_id": c["_id"]}, c, upsert=True)
+
+    async def ajouter_membre(self, id_, m):
+        await self.classes.update_one({"_id": id_}, {"$push": {"membres": m}})
+
+    async def supprimer_classe(self, id_):
+        await self.partages.delete_many({"classe": id_})
+        await self.classes.delete_one({"_id": id_})
+
+    async def elements(self, classe, maxi):
+        return list(reversed(await self.partages.find({"classe": classe}).sort("le", -1).to_list(maxi)))
+
+    async def element(self, id_):
+        return await self.partages.find_one({"_id": id_})
+
+    async def ecrire_element(self, e):
+        await self.partages.insert_one(e)
+
+    async def supprimer_element(self, id_):
+        await self.partages.delete_one({"_id": id_})
+
+    async def noter_score(self, id_, compte, score):
+        await self.partages.update_one({"_id": id_}, {"$set": {f"scores.{compte}": score}})
+
+    async def elaguer(self, classe, garder):
+        trop = await self.partages.find({"classe": classe}, {"_id": 1}).sort("le", -1).skip(garder).to_list(100)
+        if trop:
+            await self.partages.delete_many({"_id": {"$in": [e["_id"] for e in trop]}})
 
     # ----- Comptes des apprenants -----
     async def lire_compte(self, id_):

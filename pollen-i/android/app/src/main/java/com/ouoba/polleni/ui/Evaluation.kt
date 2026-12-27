@@ -216,6 +216,7 @@ private fun FenetreNouvelle(modele: Modele, matieres: List<Matiere>, cours: List
                 val n = withContext(Dispatchers.IO) {
                     modele.composer(contexte, m, if (chapitre == TOUS) "" else chapitre, pages, nombre, profil?.classe ?: "", profil?.niveau?.libelle ?: "")
                 }
+                withContext(Dispatchers.IO) { Droits.actualiser(contexte) }
                 "✓ Évaluation créée : $n question(s)."
             }.getOrElse { message(it) }
             Avis.montrer(contexte, dit)
@@ -232,6 +233,8 @@ private fun FenetreNouvelle(modele: Modele, matieres: List<Matiere>, cours: List
                 Liste("Matière", matiere, matieres.map { it.id }, { id -> matieres.firstOrNull { it.id == id }?.nom ?: "Sans matière" }, { matiere = it; chapitre = TOUS })
                 Liste("Chapitre", chapitre, chapitres, { it }, { chapitre = it })
                 Liste("Nombre", nombre, listOf(3, 5, 10), { "$it" }, { nombre = it })
+                val droit = Droits.courant(contexte)
+                if (droit.niveau.isNotEmpty()) Text("Il vous reste ${droit.restant} question(s) sur ${droit.quota} par ${droit.periode}.", fontSize = 13.sp, color = Marine)
                 if (pages.isEmpty()) Text("Aucune page lue ici : dans « Cours », ouvrez une page puis « Lire Le Texte (IA) ».", color = Orange, fontSize = 13.sp)
                 if (enCours) LinearProgressIndicator(Modifier.fillMaxWidth())
             }

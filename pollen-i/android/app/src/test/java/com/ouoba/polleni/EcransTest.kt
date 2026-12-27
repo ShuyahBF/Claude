@@ -82,6 +82,12 @@ class EcransTest {
         regle.onNodeWithText("Abonnement").performClick()
         attendre("rattaché à votre compte en ligne")
         regle.onNodeWithText("Plus").performClick()
+        regle.onNodeWithText("Mes Classes").performClick()
+        attendre("demandent un compte en ligne")
+        regle.onNodeWithText("Plus").performClick()
+        regle.onNodeWithText("Mes Parents").performClick()
+        attendre("Partager Avec Mes Parents")
+        regle.onNodeWithText("Plus").performClick()
         regle.onNodeWithText("Météo").performClick()
         attendre("Voir La Météo")
 

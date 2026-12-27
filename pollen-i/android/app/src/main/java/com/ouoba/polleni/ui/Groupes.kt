@@ -1,0 +1,360 @@
+package com.ouoba.polleni.ui
+
+import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ouoba.polleni.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+
+private fun JSONArray.objets() = (0 until length()).map { getJSONObject(it) }
+private fun erreurDe(e: Throwable) = if (e is IllegalStateException) e.message ?: "Impossible." else "Impossible : vérifiez la connexion Internet."
+
+/** Écran affiché à la place d'un module que la formule n'ouvre pas, ou quand l'essai est terminé. */
+@Composable
+fun EcranVerrouille(bloque: Boolean, module: Module?, voirFormules: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Icon(Icons.Filled.Lock, null, tint = Miel, modifier = Modifier.size(72.dp))
+        Text(if (bloque) "Votre essai est terminé" else "Réservé à une formule supérieure", fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(when {
+            bloque -> "Choisissez un abonnement pour continuer. Vos données restent sur ce téléphone et vos alertes continuent de sonner."
+            module == Module.PORTEFEUILLE -> "Le Portefeuille fait partie de la formule PLATINIUM."
+            else -> "Ce service fait partie des formules PRO et PLATINIUM."
+        }, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 12.dp))
+        Button(onClick = voirFormules) { Icon(Icons.Filled.WorkspacePremium, null); Text(" Voir Les Formules") }
+        val contexte = LocalContext.current
+        // Une concentration lancée avant la fin de l'essai doit pouvoir être arrêtée
+        if ((bloque || module == Module.CONCENTRATION) && com.ouoba.polleni.concentration.Reglages.actif(contexte)) OutlinedButton(onClick = {
+            com.ouoba.polleni.concentration.Reglages.actif(contexte, false)
+            com.ouoba.polleni.concentration.Reglages.verrou(contexte, false)
+            com.ouoba.polleni.concentration.Pare.appliquer(contexte.applicationContext)
+            Avis.montrer(contexte, "✓ Concentration arrêtée.")
+        }) { Icon(Icons.Filled.Stop, null); Text(" Arrêter La Concentration") }
+    }
+}
+
+// ===== Mes parents : un bulletin chiffré, consultable par lien =====
+@Composable
+fun EcranParents() {
+    val contexte = LocalContext.current
+    val portee = rememberCoroutineScope()
+    var choix by remember { mutableStateOf(BulletinParents.choix(contexte)) }
+    var actif by remember { mutableStateOf(BulletinParents.actif(contexte)) }
+    var occupe by remember { mutableStateOf(false) }
+
+    fun publier(partager: Boolean) = portee.launch {
+        occupe = true
+        Avis.montrer(contexte, "Envoi en cours…", false)
+        runCatching { withContext(Dispatchers.IO) { BulletinParents.choisir(contexte, choix); BulletinParents.publier(contexte) } }
+            .onSuccess { lien ->
+                actif = true
+                Avis.montrer(contexte, "✓ Bulletin à jour.")
+                if (partager) contexte.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT, "Voici mon travail sur Pollen-i (lien à garder pour vous) : $lien"), "Envoyer à mes parents"))
+            }.onFailure { Avis.montrer(contexte, erreurDe(it)) }
+        occupe = false
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Mes Parents", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text("Vos parents suivent votre travail par un lien, sans installer l'application. Le contenu est chiffré : seul le lien permet de le lire. " +
+            "Ni votre journal intime ni vos réponses écrites ne partent.", fontSize = 13.sp)
+        Text("Ce que mes parents voient", fontWeight = FontWeight.Bold, color = Marine)
+        listOf("matieres" to "Mes matières", "planning" to "Mon planning", "evaluations" to "Mes évaluations et mes notes").forEach { (cle, libelle) ->
+            Coche(libelle, cle in choix) { coche -> choix = if (coche) choix + cle else choix - cle }
+        }
+        Button(enabled = !occupe && choix.isNotEmpty(), onClick = { publier(true) }, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Filled.Share, null); Text(if (actif) " Renvoyer Le Lien" else " Partager Avec Mes Parents")
+        }
+        if (actif) {
+            OutlinedButton(enabled = !occupe, onClick = { publier(false) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Filled.Refresh, null); Text(" Actualiser Le Bulletin") }
+            OutlinedButton(enabled = !occupe, onClick = {
+                portee.launch {
+                    occupe = true
+                    val ok = withContext(Dispatchers.IO) { BulletinParents.arreter(contexte) }
+                    Avis.montrer(contexte, if (ok) "✓ Partage arrêté : le lien ne montre plus rien." else "Serveur injoignable : réessayez.")
+                    actif = BulletinParents.actif(contexte)
+                    occupe = false
+                }
+            }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Filled.Stop, null); Text(" Arrêter Le Partage") }
+            Text("Mis à jour à chaque ouverture de Pollen-i. Effacé après 30 jours sans mise à jour.", fontSize = 12.sp, color = Color.Gray)
+        }
+    }
+}
+
+// ===== Mes classes : des groupes d'apprenants =====
+@Composable
+fun EcranClasses(modele: Modele, allerAuCompte: () -> Unit) {
+    val contexte = LocalContext.current
+    val portee = rememberCoroutineScope()
+    var classes by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var ouverte by rememberSaveable { mutableStateOf("") }
+    var saisie by remember { mutableStateOf("") }          // « creer » ou « rejoindre »
+    var tour by remember { mutableIntStateOf(0) }
+    val connecte = CompteEnLigne.connecte(contexte)
+
+    LaunchedEffect(tour, ouverte) {
+        if (connecte && ouverte.isEmpty()) runCatching { withContext(Dispatchers.IO) { Classes.appeler(contexte, "GET", "").getJSONArray("classes").objets() } }
+            .onSuccess { classes = it }.onFailure { Avis.montrer(contexte, erreurDe(it)) }
+    }
+    if (!connecte) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Mes Classes", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("Les classes demandent un compte en ligne.")
+            Button(onClick = allerAuCompte) { Icon(Icons.Filled.Cloud, null); Text(" Mon Compte") }
+        }
+        return
+    }
+    if (ouverte.isNotEmpty()) {
+        UneClasse(modele, ouverte) { ouverte = "" }
+        return
+    }
+    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Mes Classes", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            IconButton(onClick = { Avis.montrer(contexte, "Actualisation en cours…", false); tour++ }) { Icon(Icons.Filled.Refresh, "Actualiser", tint = Marine) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { saisie = "creer" }, modifier = Modifier.weight(1f)) { Icon(Icons.Filled.GroupAdd, null); Text(" Créer") }
+            OutlinedButton(onClick = { saisie = "rejoindre" }, modifier = Modifier.weight(1f)) { Icon(Icons.Filled.Login, null); Text(" Rejoindre") }
+        }
+        if (classes.isEmpty()) Text("Aucune classe pour le moment.")
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(classes, key = { it.getString("id") }) { k ->
+                Card(Modifier.fillMaxWidth().clickable { ouverte = k.getString("id") }) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Groups, null, tint = Feuille)
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(k.getString("nom"), fontWeight = FontWeight.Bold)
+                            Text("${k.getInt("membres")} membre(s)" + if (k.getBoolean("admin")) " · vous l'administrez" else "", fontSize = 12.sp, color = Color.Gray)
+                        }
+                        Icon(Icons.Filled.ChevronRight, "Ouvrir")
+                    }
+                }
+            }
+        }
+    }
+    if (saisie.isNotEmpty()) {
+        val creer = saisie == "creer"
+        var texte by remember(saisie) { mutableStateOf("") }
+        var pseudo by remember(saisie) { mutableStateOf(modele.profil.value?.profil?.nom ?: "") }
+        AlertDialog(
+            onDismissRequest = { saisie = "" },
+            title = { Text(if (creer) "Nouvelle Classe" else "Rejoindre Une Classe") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(texte, { texte = it.take(if (creer) 60 else 12) }, label = { Text(if (creer) "Nom de la classe *" else "Code de la classe *") },
+                        leadingIcon = { Icon(Icons.Filled.Groups, null) }, singleLine = true)
+                    OutlinedTextField(pseudo, { pseudo = it.take(60) }, label = { Text("Mon nom dans la classe *") }, leadingIcon = { Icon(Icons.Filled.Person, null) }, singleLine = true,
+                        supportingText = { Text("Les membres ne voient ni votre numéro ni votre e-mail.") })
+                }
+            },
+            confirmButton = {
+                Button(enabled = texte.trim().length >= 2 && pseudo.trim().length >= 2, onClick = {
+                    saisie = ""
+                    portee.launch {
+                        Avis.montrer(contexte, "Enregistrement en cours…", false)
+                        runCatching { withContext(Dispatchers.IO) {
+                            val corps = JSONObject().put("pseudo", pseudo.trim()).put(if (creer) "nom" else "code", texte.trim())
+                            Classes.appeler(contexte, "POST", if (creer) "" else "/rejoindre", corps).getString("id")
+                        } }.onSuccess { Avis.montrer(contexte, "✓ C'est fait."); ouverte = it }.onFailure { Avis.montrer(contexte, erreurDe(it)) }
+                    }
+                }) { Icon(Icons.Filled.Check, null); Text(" Enregistrer") }
+            },
+            dismissButton = { TextButton(onClick = { saisie = "" }) { Icon(Icons.Filled.Close, null); Text(" Fermer") } },
+        )
+    }
+}
+
+/** Une classe ouverte : discussion et partages, comme un groupe. */
+@Composable
+private fun UneClasse(modele: Modele, id: String, retour: () -> Unit) {
+    val contexte = LocalContext.current
+    val portee = rememberCoroutineScope()
+    val epreuves by modele.epreuves.collectAsState()
+    val questions by modele.questions.collectAsState()
+    val matieres by modele.matieres.collectAsState()
+    var vue by remember { mutableStateOf<JSONObject?>(null) }
+    var tour by remember { mutableIntStateOf(0) }
+    var message by remember { mutableStateOf("") }
+    var fenetre by remember { mutableStateOf("") }       // « membres », « partager » ou « planning:<id> »
+    BackHandler(onBack = retour)
+
+    LaunchedEffect(tour) {
+        runCatching { withContext(Dispatchers.IO) {
+            val base = Base.ouvrir(contexte).acces()
+            Classes.envoyerScores(contexte, base, id)
+            Classes.appeler(contexte, "GET", "/$id")
+        } }.onSuccess { vue = it }.onFailure { Avis.montrer(contexte, erreurDe(it)) }
+    }
+
+    /** Un appel au serveur ou un import, avec message avant et après, puis relecture. */
+    fun faire(annonce: String, travail: suspend () -> String) = portee.launch {
+        Avis.montrer(contexte, annonce, false)
+        Avis.montrer(contexte, runCatching { withContext(Dispatchers.IO) { travail() } }.getOrElse { erreurDe(it) })
+        tour++
+    }
+    fun envoyer(type: String, titre: String, contenu: suspend () -> String) = faire("Envoi en cours…") {
+        Classes.appeler(contexte, "POST", "/$id/elements", JSONObject().put("type", type).put("titre", titre).put("contenu", contenu()))
+        "✓ Envoyé à la classe."
+    }
+
+    val v = vue
+    Column(Modifier.fillMaxSize().padding(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = retour) { Icon(Icons.Filled.ArrowBack, "Retour aux classes") }
+            Text(v?.getString("nom") ?: "Classe", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            IconButton(onClick = { Avis.montrer(contexte, "Actualisation en cours…", false); tour++ }) { Icon(Icons.Filled.Refresh, "Actualiser", tint = Marine) }
+            IconButton(enabled = v != null, onClick = { fenetre = "membres" }) { Icon(Icons.Filled.Info, "Membres et réglages", tint = Marine) }
+        }
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(v?.getJSONArray("elements")?.objets() ?: emptyList(), key = { it.getString("id") }) { e ->
+                val type = e.getString("type")
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(e.getString("auteur"), fontWeight = FontWeight.Bold, color = Feuille, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            Text(Abonnement.dateFin(e.getString("le")), fontSize = 11.sp, color = Color.Gray)
+                            if (e.getBoolean("a_moi") || v!!.getBoolean("admin")) IconButton(onClick = {
+                                faire("Suppression en cours…") { Classes.appeler(contexte, "DELETE", "/$id/elements/${e.getString("id")}"); "✓ Supprimé." }
+                            }) { Icon(Icons.Filled.Delete, "Supprimer", modifier = Modifier.size(18.dp)) }
+                        }
+                        if (type == "message") Text(e.getString("contenu"))
+                        else {
+                            Text(when (type) { "matieres" -> "📚 Matières et cours"; "planning" -> "🗓️ Planning"; else -> "📝 Évaluation · ${e.getString("titre")}" }, fontWeight = FontWeight.Bold)
+                            OutlinedButton(onClick = {
+                                if (type == "planning") fenetre = "planning:${e.getString("id")}"
+                                else faire("Reprise en cours…") {
+                                    val base = Base.ouvrir(contexte).acces()
+                                    if (type == "matieres") "✓ ${Classes.reprendreMatieres(base, e.getString("contenu"))} page(s) ajoutée(s)."
+                                    else if (Classes.reprendreEvaluation(contexte, base, id, e.getString("id"), e.getString("contenu"))) "✓ Évaluation ajoutée dans l'onglet Eval."
+                                    else "Cette évaluation est déjà chez vous."
+                                }
+                            }) { Icon(Icons.Filled.Download, null); Text(if (type == "evaluation") " La Traiter" else " Reprendre Chez Moi") }
+                            e.getJSONArray("scores").objets().forEach { s -> Text("• ${s.getString("nom")} : ${Evaluation.note(s.getDouble("note"))}/10", fontSize = 13.sp) }
+                        }
+                    }
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { fenetre = "partager" }) { Icon(Icons.Filled.AttachFile, "Partager un contenu", tint = Marine) }
+            OutlinedTextField(message, { message = it.take(2000) }, placeholder = { Text("Message") }, modifier = Modifier.weight(1f), maxLines = 3)
+            IconButton(enabled = message.isNotBlank(), onClick = { val m = message.trim(); message = ""; envoyer("message", "") { m } }) {
+                Icon(Icons.Filled.Send, "Envoyer", tint = Marine)
+            }
+        }
+    }
+
+    if (fenetre == "partager") AlertDialog(
+        onDismissRequest = { fenetre = "" },
+        title = { Text("Partager Avec La Classe") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                LigneChoix("Mes matières et le texte de mes cours", Icons.Filled.MenuBook) { fenetre = ""; envoyer("matieres", "Matières") { Classes.exporterMatieres(Base.ouvrir(contexte).acces()) } }
+                LigneChoix("Mon planning de la semaine", Icons.Filled.CalendarMonth) { fenetre = ""; envoyer("planning", "Planning") { Classes.exporterPlanning(Base.ouvrir(contexte).acces()) } }
+                epreuves.take(10).forEach { ep ->
+                    val siennes = questions.filter { it.epreuveId == ep.id }
+                    val nom = matieres.firstOrNull { it.id == ep.matiereId }?.nom ?: return@forEach
+                    if (siennes.isNotEmpty()) LigneChoix("Évaluation $nom (${siennes.size} questions)", Icons.Filled.Quiz) {
+                        fenetre = ""; envoyer("evaluation", nom) { Classes.exporterEvaluation(nom, siennes) }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = { fenetre = "" }) { Icon(Icons.Filled.Close, null); Text(" Fermer") } },
+    )
+
+    if (fenetre.startsWith("planning:")) {
+        val e = v?.getJSONArray("elements")?.objets()?.firstOrNull { it.getString("id") == fenetre.removePrefix("planning:") }
+        AlertDialog(
+            onDismissRequest = { fenetre = "" },
+            title = { Text("Remplacer mon planning ?") },
+            text = { Text("Vos séances de la semaine seront remplacées par celles de ${e?.getString("auteur")}.") },
+            confirmButton = { Button(enabled = e != null, onClick = {
+                fenetre = ""
+                faire("Reprise en cours…") { "✓ ${Classes.reprendrePlanning(Base.ouvrir(contexte).acces(), e!!.getString("contenu"))} séance(s) reprises." }
+            }) { Icon(Icons.Filled.Check, null); Text(" Remplacer") } },
+            dismissButton = { TextButton(onClick = { fenetre = "" }) { Icon(Icons.Filled.Close, null); Text(" Annuler") } },
+        )
+    }
+
+    if (fenetre == "membres" && v != null) {
+        val admin = v.getBoolean("admin")
+        var nom by remember { mutableStateOf(v.getString("nom")) }
+        AlertDialog(
+            onDismissRequest = { fenetre = "" },
+            title = { Text("Membres Et Réglages") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Code : ${v.getString("code")}", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Marine, modifier = Modifier.weight(1f))
+                        IconButton(onClick = {
+                            contexte.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+                                .putExtra(Intent.EXTRA_TEXT, "Rejoins ma classe « ${v.getString("nom")} » sur Pollen-i (Plus → Mes Classes → Rejoindre) avec le code ${v.getString("code")}"), "Inviter"))
+                        }) { Icon(Icons.Filled.Share, "Partager le code", tint = Marine) }
+                    }
+                    if (admin) {
+                        OutlinedTextField(nom, { nom = it.take(60) }, label = { Text("Nom de la classe") }, singleLine = true)
+                        if (nom != v.getString("nom")) Text("Modifié, non enregistré", color = Miel, fontSize = 12.sp)
+                        Button(enabled = nom.trim().length >= 2 && nom != v.getString("nom"), onClick = {
+                            fenetre = ""; faire("Enregistrement en cours…") { Classes.appeler(contexte, "POST", "/$id/renommer", JSONObject().put("nom", nom.trim())); "✓ Classe renommée." }
+                        }) { Icon(Icons.Filled.Check, null); Text(" Enregistrer") }
+                        TextButton(onClick = { fenetre = ""; faire("Changement en cours…") { Classes.appeler(contexte, "POST", "/$id/code"); "✓ Nouveau code : l'ancien ne marche plus." } }) {
+                            Icon(Icons.Filled.Autorenew, null); Text(" Changer Le Code")
+                        }
+                    }
+                    v.getJSONArray("membres").objets().forEach { m ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(if (m.getBoolean("admin")) Icons.Filled.Star else Icons.Filled.Person, null, tint = Feuille)
+                            Text(m.getString("nom") + if (m.getBoolean("moi")) " (moi)" else "", modifier = Modifier.weight(1f).padding(start = 8.dp))
+                            if (admin && !m.getBoolean("moi")) IconButton(onClick = {
+                                fenetre = ""; faire("Retrait en cours…") { Classes.appeler(contexte, "POST", "/$id/retirer", JSONObject().put("membre", m.getString("ref"))); "✓ Membre retiré." }
+                            }) { Icon(Icons.Filled.PersonRemove, "Retirer ${m.getString("nom")}") }
+                        }
+                    }
+                    OutlinedButton(onClick = {
+                        fenetre = ""
+                        portee.launch {
+                            runCatching { withContext(Dispatchers.IO) { Classes.appeler(contexte, "POST", "/$id/quitter") } }
+                                .onSuccess { Avis.montrer(contexte, "✓ Vous avez quitté la classe."); retour() }.onFailure { Avis.montrer(contexte, erreurDe(it)) }
+                        }
+                    }) { Icon(Icons.Filled.ExitToApp, null); Text(" Quitter La Classe") }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { fenetre = "" }) { Icon(Icons.Filled.Close, null); Text(" Fermer") } },
+        )
+    }
+}
+
+@Composable
+private fun LigneChoix(texte: String, picto: ImageVector, choisir: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = choisir).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(picto, null, tint = Marine); Text(texte, modifier = Modifier.padding(start = 12.dp))
+    }
+}

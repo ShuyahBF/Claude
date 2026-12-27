@@ -24,6 +24,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.ouoba.polleni.Abonnement
 import com.ouoba.polleni.Avis
 import com.ouoba.polleni.CompteEnLigne
+import com.ouoba.polleni.Droits
 import com.ouoba.polleni.Formule
 import com.ouoba.polleni.Offre
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +32,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val Vert = Color(0xFF2E7D32)
+
+private fun jour(ms: Long) = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.FRANCE).format(java.util.Date(ms))
+
+/** Ce que chaque formule ouvre. */
+private fun contenu(f: Formule) = when {
+    "polleni_platinium" in f.fonctions -> "Tous les services, 60 questions par mois"
+    "polleni_pro" in f.fonctions -> "Basique + Journal Intime + Concentration, 30 questions par mois"
+    else -> "Sans Journal Intime, Concentration ni Portefeuille, 10 questions par semaine"
+}
 
 // ===== Mon abonnement : formule en cours, achat, et parrainage à points =====
 @Composable
@@ -100,6 +110,10 @@ fun EcranAbonnement(allerAuCompte: () -> Unit) {
             }
         }
 
+        val droit = Droits.courant(contexte)
+        if (droit.niveau.isNotEmpty()) Text(
+            (if (droit.niveau == "essai") "Essai gratuit jusqu'au ${jour(droit.essaiFin)}. " else "") +
+                "Questions : ${droit.restant} restante(s) sur ${droit.quota} par ${droit.periode}.", color = Marine)
         Carte("Formules", Icons.Filled.WorkspacePremium) {
             if (o.formules.isEmpty()) Text("Aucune formule n'est proposée pour le moment.")
             o.formules.forEach { f ->
@@ -107,11 +121,12 @@ fun EcranAbonnement(allerAuCompte: () -> Unit) {
                     Column(Modifier.weight(1f)) {
                         Text(f.nom, fontWeight = FontWeight.Bold)
                         Text("${Abonnement.francs(f.prix)} · ${f.jours} jours", color = Marine)
+                        Text(contenu(f), fontSize = 12.sp, color = Color.Gray)
                     }
                     Button(enabled = !occupe, onClick = { aPayer = f }) { Icon(Icons.Filled.Payments, null); Text(" Payer") }
                 }
             }
-            Text("Payer avant la fin ajoute la durée au temps restant.", fontSize = 12.sp, color = Color.Gray)
+            Text("PRO et PLATINIUM apparaissent dès que leur prix est fixé. Payer avant la fin ajoute la durée au temps restant.", fontSize = 12.sp, color = Color.Gray)
         }
 
         Carte("Parrainage", Icons.Filled.CardGiftcard) {
