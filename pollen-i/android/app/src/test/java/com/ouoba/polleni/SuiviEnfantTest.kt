@@ -92,4 +92,12 @@ class SuiviEnfantTest {
         PartageSuivi.synchroniser(c, enfant)
         assertEquals(900, enfant.acces().lireSeances().single().debut)
     }
+
+    // Les bulles de l'espace enfant : ajouts et modifications comptés par onglet, une renumérotation ne compte pas
+    @Test fun ajoutsEtModificationsParOnglet() {
+        val avant = """{"tables":{"Matiere":[{"id":1,"nom":"SVT","coefficient":2}],"Seance":[{"id":1,"jour":1,"statut":"PREVUE","matiereId":1}]}}"""
+        val apres = """{"tables":{"Matiere":[{"id":9,"nom":"SVT","coefficient":2.0},{"id":10,"nom":"Chimie","coefficient":1}],
+            "Seance":[{"id":4,"jour":1,"statut":"FAITE","matiereId":9}],"Echeance":[{"id":1,"titre":"Devoir"}]}}"""
+        assertEquals(mapOf("MATIERES" to 1, "PLANNING" to 1, "ECHEANCES" to 1), Nouveautes.comparer(avant, apres))
+    }
 }
