@@ -153,4 +153,7 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
 - Parrainage : **10 parrainages réussis** (filleul avec abonnement payant) donnent **30 points** à l'apprenant ; valeurs réglables dans SAWALI.
 - Les points **prolongent l'abonnement**, au prorata : coût journalier = prix de la formule ÷ nombre de jours couverts
   (Basique : 10 000 F ÷ 365 = 27,40 F par jour) ; la valeur des points est convertie en jours sur cette base.
-- À préciser : la valeur en francs d'un point (réglable dans SAWALI), nécessaire au calcul.
+- **1 point = 100 F** (valeur réglable dans SAWALI). Ainsi 30 points = 3 000 F, soit 109 jours de la formule Basique annuelle
+  (3 000 ÷ 27,40 ; jours entiers, arrondis à l'inférieur).
+- Existe déjà dans SAWALI (lot 227) : formules des plateformes, paiement PawaPay et parrainage (en jours offerts) : à réutiliser
+  en y ajoutant les points.
