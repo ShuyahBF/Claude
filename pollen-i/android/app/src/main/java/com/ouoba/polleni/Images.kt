@@ -21,6 +21,25 @@ fun photoAEnvoyer(fichier: File): ByteArray {
     return java.io.ByteArrayOutputStream().also { image.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
 }
 
+// ----- Photos de la sauvegarde en ligne : taille selon la formule (1.42.0) -----
+const val PHOTO_STANDARD = 2_000_000          // octets (environ 2 Mo)
+const val PHOTO_GRANDE = 5_900_000            // PLATINIUM et comptes LIBRE (environ 6 Mo)
+
+fun limitePhoto(niveau: String): Int = if (niveau == "platinium" || niveau == "libre") PHOTO_GRANDE else PHOTO_STANDARD
+
+/** La photo telle quelle si elle tient dans la limite ; sinon une copie réduite (le fichier du téléphone n'est pas touché). */
+fun photoPourSauvegarde(fichier: File, limite: Int): ByteArray {
+    if (fichier.length() <= limite) return fichier.readBytes()
+    var image = lireImage(fichier, 1600) ?: return fichier.readBytes()
+    var qualite = 85
+    while (true) {
+        val sortie = java.io.ByteArrayOutputStream().also { image.compress(Bitmap.CompressFormat.JPEG, qualite, it) }
+        if (sortie.size() <= limite || image.width <= 600) return sortie.toByteArray()
+        if (qualite > 60) qualite -= 12                                    // d'abord la qualité, ensuite la taille
+        else image = Bitmap.createScaledBitmap(image, image.width * 4 / 5, image.height * 4 / 5, true)
+    }
+}
+
 /** Adresse prêtée à l'appareil photo pour qu'il enregistre la page dans notre dossier. */
 fun adressePhoto(contexte: Context, nom: String): Uri =
     FileProvider.getUriForFile(contexte, "com.ouoba.polleni.fichiers", File(dossierCours(contexte), nom))

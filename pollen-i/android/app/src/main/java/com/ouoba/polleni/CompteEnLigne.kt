@@ -283,7 +283,15 @@ object CompteEnLigne {
                     val noms = Donnees.photos(export)
                     noms.filter { it !in presentes }.forEach { nom ->
                         val f = File(dossierCours(c), nom)
-                        if (f.exists()) exiger(appeler(c, "PUT", "/api/comptes/photos/$nom", JSONObject().put("contenu", Chiffre.chiffrer(cle, f.readBytes()))))
+                        if (f.exists()) {
+                            val limite = limitePhoto(Droits.courant(c).niveau)
+                            fun deposer(max: Int) = appeler(c, "PUT", "/api/comptes/photos/$nom",
+                                JSONObject().put("contenu", Chiffre.chiffrer(cle, photoPourSauvegarde(f, max))))
+                            var reponse = deposer(limite)
+                            // Formule changée depuis la dernière réponse connue : le serveur refuse, on réduit et on renvoie
+                            if (reponse.first == 413 && limite > PHOTO_STANDARD) reponse = deposer(PHOTO_STANDARD)
+                            exiger(reponse)
+                        }
                     }
                     val corps = JSONObject().put("contenu", Chiffre.chiffrer(cle, export.toByteArray())).put("base_version", serveur).put("photos", JSONArray(noms))
                     noter(exiger(appeler(c, "PUT", "/api/comptes/donnees", corps)).getInt("version"), signature)
