@@ -103,6 +103,11 @@ def monter_partage(app: FastAPI, base) -> None:
             raise HTTPException(404, "Partage introuvable ou arrêté.")
         return f
 
+    async def exiger_parent(f: dict, x_compte: Optional[str]) -> None:
+        """Celui qui suit un enfant est un adulte vérifié (et abonné, ou couvert par l'enfant si le réglage le permet)."""
+        enfant = ((f.get("qui") or {}).get("compte") or {}).get("_id")
+        await app.state.exiger(await app.state.compte_de_session(x_compte), "adulte", enfant)
+
     @app.post("/api/bulletins", status_code=201)
     async def creer_bulletin(requete: Request):
         ip = (requete.headers.get("x-forwarded-for") or (requete.client.host if requete.client else "?")).split(",")[-1].strip()
@@ -115,6 +120,8 @@ def monter_partage(app: FastAPI, base) -> None:
     @app.put("/api/bulletins/{id_}")
     async def deposer(id_: str, b: Bulletin, x_jeton: Optional[str] = Header(None)):
         await bulletin_a_moi(id_, x_jeton)
+        session = b.qui.compte if b.qui else ""
+        await app.state.exiger(await app.state.compte_de_session(session), "apprenant")
         qui = {}
         if b.qui:
             compte = None
@@ -132,10 +139,11 @@ def monter_partage(app: FastAPI, base) -> None:
 
     # Apports du parent : déposés avec le droit d'écriture du lien, repris puis effacés par l'apprenant
     @app.post("/api/bulletins/{id_}/retour", status_code=201)
-    async def deposer_retour(id_: str, r: Retour, x_jeton: Optional[str] = Header(None)):
+    async def deposer_retour(id_: str, r: Retour, x_jeton: Optional[str] = Header(None), x_compte: Optional[str] = Header(None)):
         f = await (await base()).lire(id_)
         if not f or f.get("type") != "bulletin" or not f.get("retour") or not hmac.compare_digest(f["retour"], empreinte(x_jeton or "")):
             raise HTTPException(404, "Partage introuvable ou arrêté.")
+        await exiger_parent(f, x_compte)
         limiter(essais, "retour:" + id_, 120, "Trop d'envois : patientez un peu.")
         attente = f.get("retours", [])
         if len(attente) >= 50 or sum(len(x["donnees"]) for x in attente) + len(r.donnees) > 4_000_000:
@@ -197,10 +205,11 @@ def monter_partage(app: FastAPI, base) -> None:
         return {"ok": True}
 
     @app.get("/api/bulletins/{id_}")
-    async def lire_bulletin(id_: str):
+    async def lire_bulletin(id_: str, x_compte: Optional[str] = Header(None)):
         f = await (await base()).lire(id_)
         if not f or f.get("type") != "bulletin" or not f.get("donnees"):
             raise HTTPException(404, "Partage introuvable ou arrêté.")
+        await exiger_parent(f, x_compte)
         return {"donnees": f["donnees"], "maj": f.get("maj", "")}
 
     @app.get("/bulletin", response_class=HTMLResponse)
@@ -212,7 +221,9 @@ def monter_partage(app: FastAPI, base) -> None:
     async def moi(x_jeton: Optional[str]) -> str:
         return (await app.state.compte_de(x_jeton))["_id"]
 
-    async def classe_de(id_: str, compte: str, admin: bool = False):
+    async def classe_de(id_: str, compte: str, admin: bool = False, controle: bool = True):
+        if controle:
+            await app.state.exiger(compte, "adulte" if admin else "apprenant")
         c = await (await base()).lire_classe(id_)
         m = next((m for m in (c or {}).get("membres", []) if m["compte"] == compte), None)
         if not m:
@@ -245,6 +256,7 @@ def monter_partage(app: FastAPI, base) -> None:
     @app.post("/api/classes", status_code=201)
     async def creer_classe(d: Creation, x_jeton: Optional[str] = Header(None)):
         compte = await moi(x_jeton)
+        await app.state.exiger(compte, "adulte")
         await limite_classes(compte)
         c = {"_id": secrets.token_hex(12), "nom": d.nom.strip(), "code": await nouveau_code(), "membres": [membre(compte, d.pseudo, True)]}
         await (await base()).ecrire_classe(c)
@@ -253,6 +265,7 @@ def monter_partage(app: FastAPI, base) -> None:
     @app.post("/api/classes/rejoindre")
     async def rejoindre(d: Entree, x_jeton: Optional[str] = Header(None)):
         compte = await moi(x_jeton)
+        await app.state.exiger(compte, "apprenant")
         limiter(essais, compte, 10, "Trop d'essais de code : réessayez dans une heure.")
         c = await (await base()).classe_par_code(d.code.strip().upper())
         if not c:
@@ -343,7 +356,7 @@ def monter_partage(app: FastAPI, base) -> None:
     @app.post("/api/classes/{id_}/quitter")
     async def quitter(id_: str, x_jeton: Optional[str] = Header(None)):
         compte = await moi(x_jeton)
-        c, _ = await classe_de(id_, compte)
+        c, _ = await classe_de(id_, compte, controle=False)              # on peut toujours quitter
         await sortir(c, compte)
         return {"ok": True}
 

@@ -40,7 +40,18 @@ def monter_droits(app: FastAPI, base, transport=None) -> None:
             r.raise_for_status()
             return {**secours, **r.json()}
         except (httpx.HTTPError, ValueError, TypeError):
-            return secours
+            return {**secours, "injoignable": True}
+
+    async def abonne(compte: dict) -> Optional[bool]:
+        """Vrai si le compte a un abonnement en cours ; None si on ne peut pas le savoir (service injoignable)."""
+        if compte.get("identifiant", "").lower() in _libres():
+            return True
+        s = await depuis_sawali(f"polleni-{compte['_id']}")
+        if s.get("injoignable"):
+            return None
+        return s["niveau"] in ("basique", "pro", "platinium")
+
+    app.state.abonne = abonne
 
     async def droits_de(appareil: str, empreinte: str, x_jeton: Optional[str], compte: Optional[dict] = None) -> dict:
         if x_jeton:

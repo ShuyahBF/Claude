@@ -203,3 +203,9 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
 - Version 1.27 : dans l'espace de l'enfant, les cours montrent le texte seul (aucune photo transférée) ; abonnement et parrainage de l'enfant visibles par le parent ; après un refus « Permission denied », la mise à jour demande une confirmation visible.
 - Version 1.28 : « partages » = contacts différents à qui le lien a été envoyé par WhatsApp depuis Pollen-i (empreinte du numéro seule, gardée sur le téléphone ; envoi non vérifiable), visible par le parent.
 - Version 1.29 : Plus → Formations ouvre le Centre de formations dans un navigateur intégré ; réservé aux abonnés (toutes formules, essai exclu), contrôle fait dans l'application seulement.
+
+## Version 1.30 : identité et accès (sécurité)
+- Page /admin du serveur (super-administrateur, code WhatsApp) : valider, forcer, refuser, dispenser d'abonnement, journal, et l'interrupteur des règles (éteint par défaut).
+- Règles allumées : parent et créateur de classe = CNIB (18 ans) ; apprenant = CNIB ou justificatif d'établissement (toujours validé à la main) ; abonnement exigé ; contrôles faits par le SERVEUR.
+- Non concerné : le suivi des trajets sur la page Web du parent (positions seulement).
+- Tout message destiné à un parent porte l'identité de l'apprenant ; une invitation de classe porte le nom de la classe.

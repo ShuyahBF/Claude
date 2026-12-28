@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field
 
 from abonnement import monter_abonnement
 from droits import monter_droits
+from identite import monter_identite
 from partage import monter_partage
 from comptes import monter_comptes
 from depot import DepotMongo
@@ -100,6 +101,7 @@ def creer_application(depot=None, transport=None) -> FastAPI:
     monter_comptes(app, base, transport)
     monter_abonnement(app, transport)
     monter_droits(app, base, transport)
+    monter_identite(app, base, transport)
     monter_partage(app, base)
 
     async def fiche_de(id_: str, jeton: str, roles):

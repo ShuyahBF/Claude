@@ -1,5 +1,7 @@
 package com.ouoba.polleni.ui
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.graphics.Color
 import android.Manifest
 import android.content.ActivityNotFoundException
@@ -212,6 +214,8 @@ internal fun AlerteNonRemise() = Card(Modifier.fillMaxWidth(), colors = CardDefa
 private fun FenetreTrajets(modele: Modele, fermer: () -> Unit) {
     val contexte = LocalContext.current
     val positions by modele.positions.collectAsState()
+    var nomApprenant by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { nomApprenant = withContext(Dispatchers.IO) { com.ouoba.polleni.Identite.apprenant(contexte) } }
     var jour by remember { mutableStateOf("") }
     var croissant by remember { mutableStateOf(false) }
     var confirmer by remember { mutableStateOf(false) }
@@ -231,7 +235,7 @@ private fun FenetreTrajets(modele: Modele, fermer: () -> Unit) {
             Liste("Jour", choisi, parJour.keys.toList(), { it }, { jour = it; combien = 30 })
             Button(modifier = Modifier.fillMaxWidth(), onClick = {
                 val p = positions.first()
-                val texte = "Ma position à ${moment(p).format(DateTimeFormatter.ofPattern("HH:mm 'le' dd/MM"))} : ${lienCarte(p.latitude, p.longitude)}"
+                val texte = (if (nomApprenant.isEmpty()) "" else "👤 $nomApprenant\n") + "Ma position à ${moment(p).format(DateTimeFormatter.ofPattern("HH:mm 'le' dd/MM"))} : ${lienCarte(p.latitude, p.longitude)}"
                 ouvrir(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texte), "Envoyer à un proche"))
             }) { Icon(Icons.Filled.Share, null); Spacer(Modifier.width(8.dp)); Text("Envoyer ma dernière position") }
             Row(Modifier.fillMaxWidth()) {

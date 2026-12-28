@@ -229,6 +229,24 @@ class DepotMemoire:
         self._c()
         return self.codes.pop(empreinte, None)
 
+    # ----- Identité : réglages, journal, liste des comptes -----
+    reglages, lignes = None, None
+
+    async def lire_reglages(self):
+        return dict(self.reglages or {})
+
+    async def ecrire_reglages(self, r):
+        self.reglages = dict(r)
+
+    async def ajouter_journal(self, ligne):
+        self.lignes = (self.lignes or []) + [dict(ligne)]
+
+    async def lire_journal(self, maxi):
+        return list(reversed(self.lignes or []))[:maxi]
+
+    async def lister_comptes(self):
+        return [dict(c) for c in self._c().values()]
+
 
 class DepotMongo:
     """Collection « suivis » : MongoDB efface tout seul les fiches expirées (index TTL)."""
@@ -241,6 +259,7 @@ class DepotMongo:
         self.compteurs = bd["compteurs"]                     # quotas (lecture des pages)
         self.comptes, self.blocs, self.codes = bd["comptes"], bd["blocs"], bd["codes_google"]
         self.essais, self.classes, self.partages = bd["essais"], bd["classes"], bd["classe_elements"]
+        self.reglages, self.journal = bd["reglages"], bd["journal_identite"]
 
     async def preparer(self):
         await self.table.create_index("expire", expireAfterSeconds=0)
@@ -253,6 +272,8 @@ class DepotMongo:
         await self.classes.create_index("code", unique=True)
         await self.classes.create_index("membres.compte")
         await self.partages.create_index([("classe", 1), ("le", -1)])
+        await self.comptes.create_index("identite.empreinte", sparse=True)
+        await self.journal.create_index("le")
 
     async def creer(self, fiche):
         await self.table.insert_one(fiche)
@@ -411,3 +432,18 @@ class DepotMongo:
 
     async def prendre_code(self, empreinte):
         return await self.codes.find_one_and_delete({"_id": empreinte})
+
+    async def lire_reglages(self):
+        return await self.reglages.find_one({"_id": "acces"}, {"_id": 0}) or {}
+
+    async def ecrire_reglages(self, r):
+        await self.reglages.replace_one({"_id": "acces"}, r, upsert=True)
+
+    async def ajouter_journal(self, ligne):
+        await self.journal.insert_one(dict(ligne))
+
+    async def lire_journal(self, maxi):
+        return await self.journal.find({}, {"_id": 0}).sort("le", -1).to_list(maxi)
+
+    async def lister_comptes(self):
+        return await self.comptes.find({}, {"sessions": 0, "preuve": 0, "sel": 0}).to_list(5000)

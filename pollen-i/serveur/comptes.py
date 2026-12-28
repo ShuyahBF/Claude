@@ -155,7 +155,7 @@ def monter_comptes(app: FastAPI, base, transport=None):
         if not version:
             raise HTTPException(409, "Un autre téléphone a enregistré une version plus récente.")
         await depot.ecrire_bloc(c["_id"], "donnees", d.contenu)
-        await depot.garder_blocs(c["_id"], {"donnees"} | {f"photo:{n}" for n in d.photos})
+        await depot.garder_blocs(c["_id"], {"donnees", "identite"} | {f"photo:{n}" for n in d.photos})
         return {"version": version}
 
     def nom_photo(nom: str) -> str:
