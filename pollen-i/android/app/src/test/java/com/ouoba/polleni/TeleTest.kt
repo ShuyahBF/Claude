@@ -64,9 +64,6 @@ class TeleTest {
         }
         Tele.appairer(c, "123 456")
         assertEquals("abc", Tele.reliee)
-        assertTrue(Tele.couche)                                                // format télé par défaut
-        Tele.choisirPaysage(c, false); assertFalse(Tele.couche)
-        Tele.choisirPaysage(c, true)
         assertThrows(IllegalStateException::class.java) { Tele.envoyer(c, JSONObject()) }
         assertEquals("", Tele.reliee)
     }

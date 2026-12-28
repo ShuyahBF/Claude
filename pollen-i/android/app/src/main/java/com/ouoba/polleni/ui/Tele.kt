@@ -6,7 +6,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -33,11 +32,7 @@ internal fun FenetreTele(fermer: () -> Unit) {
     AlertDialog(onDismissRequest = fermer, title = { Text("📺 Ma Télé") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (Tele.reliee.isNotEmpty()) Text("✓ Télé reliée. L'écran de Pollen-i s'y affiche. Le journal intime, le portefeuille, la pièce d'identité et le compte restent cachés.")
-                if (Tele.reliee.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(Tele.paysage, { Tele.choisirPaysage(c, it); Avis.montrer(c, if (it) "✓ Format télé : téléphone à l'horizontale." else "✓ Format téléphone.", false) })
-                    Text("  📺 Format télé (horizontal)\n  enregistré automatiquement", fontSize = 13.sp)
-                }
+                if (Tele.reliee.isNotEmpty()) Text("✓ Télé reliée. L'écran de Pollen-i s'y affiche. Le journal intime, le portefeuille, la pièce d'identité et le compte restent cachés. Gardez le téléphone droit : la télé met l'écran en deux colonnes.")
                 else {
                     Text("1. Sur la télé, ouvrez le navigateur Internet à l'adresse :")
                     Text(BuildConfig.API_SUIVI.removePrefix("https://") + "/tv", color = Marine, fontSize = 15.sp)

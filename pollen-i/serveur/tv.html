@@ -13,7 +13,7 @@
   p{font-size:2.4vw;line-height:1.5}
   #vue{display:none;min-height:100vh;background:#FFF9EC;color:#0A1E3D}
   header{position:sticky;top:0;background:#0A1E3D;color:#fff;padding:1.2vh 3vw;font-size:2.2vw;font-weight:bold}
-  #image{display:block;width:100%;height:96vh;object-fit:contain;margin:1vh auto}
+  #image,#colonnes{display:block;margin:1vh auto}
   #texte{white-space:pre-wrap;font-size:2.8vw;line-height:1.55;padding:2vh 5vw 40vh}
   #etat{position:fixed;right:1vw;bottom:1vh;font-size:1.5vw;background:#0A1E3D;color:#fff;padding:.6vh 1vw;border-radius:8px}
   button{font-size:2.2vw;padding:1.2vh 2vw;border-radius:40px;border:0;background:#E5A100;color:#0A1E3D;font-weight:bold}
@@ -30,6 +30,7 @@
 <div id="vue">
   <header id="titre"></header>
   <img id="image" alt="Écran de Pollen-i">
+  <canvas id="colonnes"></canvas>
   <div id="texte"></div>
 </div>
 <div id="etat"></div>
@@ -57,11 +58,63 @@ function nouveauCode() {
     interroger();
   });
 }
+// L'écran d'un téléphone est haut, la télé est large : un écran haut est montré en deux colonnes, le haut à gauche, le bas à droite.
+var numero = 0;
+function ajuster(e, largeur, hauteur) {
+  var k = Math.min(window.innerWidth * 0.98 / largeur, window.innerHeight * 0.96 / hauteur);
+  e.style.width = Math.floor(largeur * k) + 'px';
+  e.style.height = Math.floor(hauteur * k) + 'px';
+  e.style.display = 'block';
+}
+// La coupure se fait sur la ligne la plus unie près du milieu, pour ne pas trancher une phrase
+function coupure(image) {
+  var l = image.width, h = image.height, debut = Math.floor(h * 0.42), fin = Math.floor(h * 0.58);
+  var essai = document.createElement('canvas');
+  essai.width = l; essai.height = fin - debut;
+  var trace = essai.getContext('2d');
+  trace.drawImage(image, 0, debut, l, fin - debut, 0, 0, l, fin - debut);
+  var points = trace.getImageData(0, 0, l, fin - debut).data;
+  var meilleure = Math.floor(h / 2), score = Infinity;
+  for (var y = 0; y < fin - debut; y++) {
+    var bas = 765, haut = 0;
+    for (var x = 0; x < l; x += 4) {
+      var i = (y * l + x) * 4, clarte = points[i] + points[i + 1] + points[i + 2];
+      if (clarte < bas) bas = clarte;
+      if (clarte > haut) haut = clarte;
+    }
+    var note = Math.round((haut - bas) / 30) * 10000 + Math.abs(debut + y - h / 2);
+    if (note < score) { score = note; meilleure = debut + y; }
+  }
+  return meilleure;
+}
+function montrerImage(donnees) {
+  var moi = ++numero;
+  if (!donnees) { el('image').style.display = el('colonnes').style.display = 'none'; return; }
+  var image = new Image();
+  image.onload = function () {
+    if (moi !== numero) return;                     // une image plus récente est arrivée
+    var l = image.width, h = image.height;
+    if (h < l * 1.3) {                              // déjà large ou presque carrée : montrée telle quelle
+      el('colonnes').style.display = 'none';
+      el('image').src = image.src;
+      return ajuster(el('image'), l, h);
+    }
+    var c = el('colonnes'), y = coupure(image), ecart = Math.round(l * 0.04);
+    c.width = l * 2 + ecart; c.height = Math.max(y, h - y);
+    var trace = c.getContext('2d');
+    trace.fillStyle = '#0A1E3D';
+    trace.fillRect(0, 0, c.width, c.height);
+    trace.drawImage(image, 0, 0, l, y, 0, 0, l, y);
+    trace.drawImage(image, 0, y, l, h - y, l + ecart, 0, l, h - y);
+    el('image').style.display = 'none';
+    ajuster(c, c.width, c.height);
+  };
+  image.src = 'data:image/jpeg;base64,' + donnees;
+}
 function afficher(v) {
   el('titre').textContent = v.titre;
   el('titre').style.display = v.titre ? 'block' : 'none';
-  el('image').style.display = v.image ? 'block' : 'none';
-  if (v.image) el('image').src = 'data:image/jpeg;base64,' + v.image;
+  montrerImage(v.image);
   var zone = el('texte'), t = v.texte || '', ici = 0;
   zone.textContent = '';
   var marques = (v.surlignes || []).slice().sort(function (a, b) { return a[0] - b[0]; });
