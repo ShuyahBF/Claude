@@ -82,21 +82,14 @@ internal fun Lecteur(pages: List<Cours>, depart: Int, ecriture: Boolean, avecPho
         if (page == null) { fermer(); return@Dialog }
         // Télé reliée : ce qui est à l'écran part aussitôt (page, onglet, surlignages, dessins, défilement)
         var fenetreTele by remember { mutableStateOf(false) }
-        var defile by remember(page.id, photo) { mutableIntStateOf(0) }
-        var surTele by remember { mutableStateOf("") }
+        var defile by remember(page.id, photo) { mutableIntStateOf(0) }       // de 0 (haut) à 1000 (bas)
+        // Chez le parent, les photos de l'enfant sont absentes : seules les images présentes ici s'affichent
+        val voirPhoto = avecPhoto || (page.fichier.isNotBlank() && java.io.File(dossierCours(contexte), page.fichier).isFile)
+        val pageTele = org.json.JSONObject().put("ecran", "lecture").put("page", page.id).put("photo", photo && voirPhoto).put("defile", defile)
+        SideEffect { Tele.lecture = pageTele }
+        DisposableEffect(Unit) { onDispose { Tele.lecture = null } }
         LaunchedEffect(Unit) { Tele.charger(contexte) }
         if (fenetreTele) FenetreTele { fenetreTele = false }
-        val enGrand = aExpliquer.isEmpty() && !reserve && !fenetreTele        // sinon la télé recopie l'écran, fenêtre comprise
-        DisposableEffect(enGrand) { Miroir.lecture = enGrand; onDispose { Miroir.lecture = false } }
-        LaunchedEffect(Tele.reliee, Tele.actif, page.id, page.texte, page.marques, photo, defile, enGrand) {
-            if (!Tele.diffuse || !enGrand) return@LaunchedEffect
-            surTele = "Envoi à la télé…"
-            delay(400)
-            surTele = runCatching {
-                withContext(Dispatchers.IO) { Tele.envoyer(contexte, Tele.vue(contexte, page.chapitre.ifBlank { matiere.ifBlank { "Page De Cours" } }, page, photo && avecPhoto, defile)) }
-                "✓ Affiché sur la télé"
-            }.getOrElse { erreurTele(it) }
-        }
         fun garder(m: Marques) {
             enregistrer(page.copy(marques = m.ecrire()))
             enregistreLe = SimpleDateFormat("HH:mm:ss", Locale.FRANCE).format(Date())
@@ -112,7 +105,7 @@ internal fun Lecteur(pages: List<Cours>, depart: Int, ecriture: Boolean, avecPho
                     Text(page.chapitre.ifBlank { "Page De Cours" }, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     IconButton(onClick = { fenetreTele = true }) { Icon(Icons.Filled.Tv, "Afficher sur la télé", tint = if (Tele.diffuse) Miel else Color.White) }
-                    if (ecriture) IconButton(enabled = !dessine && page.texte.isNotBlank(), onClick = {
+                    if (ecriture || Espaces.enfant()) IconButton(enabled = !dessine && page.texte.isNotBlank(), onClick = {
                         if (!Platinium.ouvert(contexte)) reserve = true else {
                             dessine = true
                             Avis.montrer(contexte, "Liluvine dessine l'illustration…", false)
@@ -120,11 +113,11 @@ internal fun Lecteur(pages: List<Cours>, depart: Int, ecriture: Boolean, avecPho
                                 val dit = runCatching {
                                     val (fichier, legende) = withContext(Dispatchers.IO) {
                                         val s = Platinium.schema(contexte, matiere.ifBlank { "Cours" }, classe, page.texte, false)
-                                        Platinium.dessiner(contexte, s) to (s.optString("titre") + "\n" + s.optString("legende"))
+                                        Platinium.dessiner(contexte, s).also { if (Espaces.enfant()) Platinium.garderPourEnfant(contexte, it, s) } to (s.optString("titre") + "\n" + s.optString("legende"))
                                     }
                                     enregistrer(Cours(matiereId = page.matiereId, chapitre = page.chapitre, fichier = fichier, texte = legende.trim(),
                                         note = "Illustration de Liluvine", ajouteLe = System.currentTimeMillis()))
-                                    "✓ Illustration ajoutée aux pages de ce cours."
+                                    if (Espaces.enfant()) "✓ Illustration ajoutée : votre enfant la recevra à la prochaine synchronisation." else "✓ Illustration ajoutée aux pages de ce cours."
                                 }.getOrElse { if (it is IllegalStateException) it.message ?: "Impossible." else "Impossible : vérifiez la connexion Internet." }
                                 Avis.montrer(contexte, dit, true)
                                 dessine = false
@@ -136,7 +129,7 @@ internal fun Lecteur(pages: List<Cours>, depart: Int, ecriture: Boolean, avecPho
                         TextButton(onClick = { taille = minOf(34, taille + 2) }) { Text("A+", color = Color.White, fontSize = 20.sp) }
                     }
                 }
-                if (avecPhoto) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (voirPhoto) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(false to "📄 Texte", true to "🖼️ Photo").forEach { (valeur, nom) ->
                         val choisi = photo == valeur
                         // Onglet actif : blanc en gras sur bleu marine, petit trait miel sous le texte
@@ -150,16 +143,9 @@ internal fun Lecteur(pages: List<Cours>, depart: Int, ecriture: Boolean, avecPho
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     key(page.id) {
-                        if (photo && avecPhoto) PagePhoto(page, ecriture, ::garder) else PageTexte(page, ecriture, taille, ::garder) { passage ->
+                        if (photo && voirPhoto) PagePhoto(page, ecriture, ::garder) else PageTexte(page, ecriture, taille, ::garder, { defile = it }) { passage ->
                             if (Platinium.ouvert(contexte)) aExpliquer = passage else reserve = true
                         }
-                    }
-                }
-                if (Tele.diffuse) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("📺 $surTele", Modifier.weight(1f), fontSize = 12.sp, color = Marine)
-                    if (!photo) {
-                        IconButton(enabled = defile > 0, onClick = { defile-- }) { Icon(Icons.Filled.KeyboardArrowUp, "Remonter le texte sur la télé") }
-                        IconButton(enabled = defile < 200, onClick = { defile++ }) { Icon(Icons.Filled.KeyboardArrowDown, "Descendre le texte sur la télé") }
                     }
                 }
                 if (enregistreLe.isNotEmpty()) Text("✓ Enregistré automatiquement à $enregistreLe", color = Color(0xFF2E7D32), fontSize = 12.sp,
@@ -175,7 +161,7 @@ internal fun Lecteur(pages: List<Cours>, depart: Int, ecriture: Boolean, avecPho
 
 /** Le texte de la page : on sélectionne des mots (appui long), puis on surligne ou on note. */
 @Composable
-private fun PageTexte(page: Cours, ecriture: Boolean, taille: Int, garder: (Marques) -> Unit, expliquer: (String) -> Unit) {
+private fun PageTexte(page: Cours, ecriture: Boolean, taille: Int, garder: (Marques) -> Unit, defiler: (Int) -> Unit, expliquer: (String) -> Unit) {
     val marques = Marques.lire(page.marques)
     var selection by remember { mutableStateOf(TextRange.Zero) }
     var noter by remember { mutableStateOf<Surligne?>(null) }
@@ -192,7 +178,11 @@ private fun PageTexte(page: Cours, ecriture: Boolean, taille: Int, garder: (Marq
     }.toAnnotatedString()
 
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val defilement = rememberScrollState()
+        LaunchedEffect(defilement.value, defilement.maxValue) {
+            if (defilement.maxValue in 1 until Int.MAX_VALUE) defiler((defilement.value * 1000L / defilement.maxValue).toInt())
+        }
+        Column(Modifier.weight(1f).verticalScroll(defilement).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (page.texte.isBlank()) Text("Le texte de cette page n'est pas encore lu : fermez, touchez la page puis « Lire Le Texte (IA) ».")
             else BasicTextField(TextFieldValue(page.texte, TextRange(debut, fin)), { selection = it.selection }, Modifier.fillMaxWidth(), readOnly = true,
                 textStyle = TextStyle(fontSize = taille.sp, lineHeight = (taille * 1.45f).sp, color = Marine),

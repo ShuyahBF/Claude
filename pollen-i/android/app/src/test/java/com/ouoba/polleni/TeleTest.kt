@@ -75,31 +75,50 @@ class TeleTest {
         assertEquals("", Tele.reliee)
     }
 
-    @Test fun leTelephoneNEnvoieSonEcranQueSiLaTeleLeDemande() {
+    @Test fun laTeleSuitLaPageDuTelephoneSeulementSiElleLeDemande() {
         c.getSharedPreferences("tele", 0).edit().clear().commit()
         var demande = false
-        val appels = mutableListOf<String>()
-        Tele.transport = { _, methode, chemin, _ ->
-            appels += "$methode $chemin"
+        val envois = mutableListOf<String>()
+        Tele.transport = { _, _, chemin, corps ->
             when {
                 chemin.endsWith("appairer") -> JSONObject().put("id", "abc").put("code", "123456")
                 chemin.endsWith("mienne") -> JSONObject().put("allumee", true).put("suivre", demande)
-                chemin.endsWith("vue") -> JSONObject().put("suivre", demande).put("allumee", true)
+                chemin.endsWith("/ou") -> { envois += corps!!.toString(); JSONObject().put("suivre", demande) }
                 else -> JSONObject()
             }
         }
         Tele.appairer(c, "123456")
-        assertTrue(Tele.regarder(c)); assertFalse(Tele.suit)
-        demande = true
-        Tele.regarder(c); assertTrue(Tele.suit)
-        assertTrue(Tele.envoyer(c, JSONObject().put("titre", "Essai")))
-        demande = false                                                        // case décochée sur la télé
-        assertFalse(Tele.envoyer(c, JSONObject())); assertFalse(Tele.suit)
-        demande = true; Tele.regarder(c)
-        Tele.arreterSuivi(c)                                                   // « Arrêter » sur le téléphone
-        assertFalse(Tele.suit); assertEquals("PUT /api/tv/abc/suivre", appels.last())
-        Tele.choisirActif(c, false)
-        assertFalse(Tele.envoyer(c, JSONObject()))
+        // Planning en jour puis en semaine ; une page ouverte passe devant l'onglet ; les pages privées n'envoient rien
+        Tele.onglet = "PLANNING"; Tele.planningSemaine = false; Tele.jourVu = 3
+        assertEquals("jour", Tele.ou()!!.getString("ecran"))
+        Tele.planningSemaine = true
+        assertEquals("semaine", Tele.ou()!!.getString("ecran"))
+        Tele.lecture = JSONObject().put("ecran", "lecture").put("page", 4)
+        assertEquals("lecture", Tele.ou()!!.getString("ecran"))
+        Tele.lecture = null; Tele.onglet = "JOURNAL"
+        assertNull(Tele.ou())
+        Tele.envoyerOu(c, JSONObject().put("ecran", "semaine"))
+        assertTrue(envois.isEmpty())                                           // la télé n'a rien demandé
+        demande = true; assertTrue(Tele.regarder(c)); assertTrue(Tele.suit)
+        Tele.envoyerOu(c, JSONObject().put("ecran", "semaine"))
+        assertEquals(1, envois.size)
+        demande = false; Tele.envoyerOu(c, JSONObject().put("ecran", "semaine"))  // bascule éteinte sur la télé
+        assertFalse(Tele.suit)
         Tele.oublier(c)
+    }
+
+    @Test fun lIllustrationDuParentEstRedessineeChezLEnfant() {
+        val schema = JSONObject().put("titre", "L'eau").put("formes", org.json.JSONArray()).put("legende", "Le cycle")
+        Platinium.garderPourEnfant(c, "parent1.jpg", schema)
+        val changements = org.json.JSONArray().put(JSONObject().put("t", "Cours").put("op", "ajout").put("ligne", JSONObject().put("fichier", "parent1.jpg")))
+        Platinium.joindre(c, changements)
+        assertEquals("L'eau", changements.getJSONObject(0).getJSONObject("schema").getString("titre"))
+        val image = java.io.File(dossierCours(c), "parent1.jpg").apply { delete() }
+        Platinium.redessiner(c, changements)
+        assertTrue(image.length() > 0)
+        // Un nom qui sortirait du dossier des cours est refusé
+        changements.getJSONObject(0).getJSONObject("ligne").put("fichier", "../hors.jpg")
+        Platinium.redessiner(c, changements)
+        assertFalse(java.io.File(dossierCours(c), "../hors.jpg").exists())
     }
 }

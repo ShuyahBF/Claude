@@ -35,9 +35,29 @@ object Tele {
         private set
     val diffuse get() = reliee.isNotEmpty() && actif
 
-    /** La télé a coché « Synchroniser avec mon téléphone » : elle recopie alors ce qui est à l'écran. */
+    /** La télé a activé « Suivre mon téléphone » : elle va sur la même page, avec son propre affichage. */
     var suit by mutableStateOf(false)
         private set
+
+    // Où se trouve l'utilisateur : l'onglet, la matière choisie, puis la page ou la question ouverte par-dessus
+    var onglet by mutableStateOf("")
+    var matiereVue by mutableStateOf(0L)
+    var planningSemaine by mutableStateOf(false)
+    var jourVu by mutableStateOf(1)
+    var lecture by mutableStateOf<JSONObject?>(null)
+    var question by mutableStateOf<JSONObject?>(null)
+
+    /** La page à montrer sur la télé ; null = page privée ou sans équivalent, la télé reste où elle est. */
+    fun ou(): JSONObject? = question ?: lecture ?: when (onglet) {
+        "PLANNING" -> if (planningSemaine) JSONObject().put("ecran", "semaine") else JSONObject().put("ecran", "jour").put("jour", jourVu)
+        "MATIERES" -> JSONObject().put("ecran", "cours")
+        "COURS" -> JSONObject().put("ecran", "pages").put("matiere", matiereVue)
+        "EVAL" -> JSONObject().put("ecran", "evaluations")
+        "ECHEANCES" -> JSONObject().put("ecran", "echeances")
+        "MEDICAMENTS" -> JSONObject().put("ecran", "medicaments")
+        "PLUS" -> JSONObject().put("ecran", "accueil")
+        else -> null
+    }
 
     private val CRAYONS = intArrayOf(0xFFD32F2F.toInt(), 0xFF1565C0.toInt(), 0xFF2E7D32.toInt(), 0xFF111111.toInt())
 
@@ -74,7 +94,7 @@ object Tele {
     fun choisirActif(c: Context, oui: Boolean) {
         memoire(c).edit().putBoolean("actif", oui).apply()
         actif = oui
-        if (!oui) suit = false                   // le téléphone coupé n'envoie plus rien, même si la télé demande
+        if (!oui) suit = false                   // le téléphone coupé n'est plus suivi, même si la télé le demande
         dernier = ""
     }
 
@@ -90,39 +110,27 @@ object Tele {
         if (!diffuse) { suit = false; return false }
         val r = transport(c, "GET", "/api/tv/mienne", null)
         suit = r.optBoolean("suivre") && r.optBoolean("allumee")
-        if (suit) Miroir.demarrer(c)
         return r.optBoolean("allumee")
     }
 
-    /** « Arrêter » sur le téléphone : la case de la télé se décoche. */
+    /** « Arrêter » sur le téléphone : la bascule de la télé se remet à zéro. */
     fun arreterSuivi(c: Context) {
         val id = reliee
         suit = false
         if (id.isNotEmpty()) transport(c, "PUT", "/api/tv/$id/suivre", JSONObject().put("suivre", false))
     }
 
-    /** Envoie ce que la télé doit recopier ; rend faux si elle est éteinte ou ne suit plus. */
-    fun envoyer(c: Context, vue: JSONObject): Boolean {
+    /** Dit à la télé sur quelle page aller. */
+    fun envoyerOu(c: Context, ou: JSONObject) {
         val id = reliee
-        if (id.isEmpty() || !actif) return false
-        return try {
-            val r = transport(c, "PUT", "/api/tv/$id/vue", vue)
+        if (id.isEmpty() || !actif || !suit) return
+        try {
+            val r = transport(c, "PUT", "/api/tv/$id/ou", ou)
             if (!r.optBoolean("suivre", true)) suit = false
-            suit && r.optBoolean("allumee", true)
         } catch (e: IllegalStateException) {
             if (e.message?.contains("reliée") == true) retenir(c, "", "")
             throw e
         }
-    }
-
-    /** Ce que la télé montre en recopie : le texte avec ses surlignages, ou la photo avec ses dessins. */
-    fun vue(c: Context, titre: String, page: Cours, photo: Boolean, position: Int = 0): JSONObject {
-        val marques = Marques.lire(page.marques)
-        val illustration = page.note == "Illustration de Liluvine"
-        val image = if ((photo || illustration) && page.fichier.isNotBlank()) image(File(dossierCours(c), page.fichier), marques.traits) else ""
-        val texte = if (photo && image.isNotEmpty()) "" else page.texte.take(20000)
-        return JSONObject().put("titre", titre.take(200)).put("texte", texte).put("image", image).put("position", position)
-            .put("surlignes", JSONArray(if (texte.isEmpty()) emptyList() else marques.surlignes.take(300).map { JSONArray().put(it.debut).put(it.fin).put(it.couleur) }))
     }
 
     private var dernier = ""                 // empreinte du dernier dépôt : rien n'est renvoyé si rien n'a changé
@@ -158,9 +166,9 @@ object Tele {
         })
         val series = base.lireQuestions().groupBy { it.epreuveId }.values.sortedByDescending { serie -> serie.minOf { it.creeLe } }.take(30)
         o.put("evaluations", liste(series) { serie ->
-            JSONObject().put("matiere", serie.first().matiereId).put("date", jourMois(serie.minOf { it.creeLe }))
+            JSONObject().put("id", serie.first().epreuveId).put("matiere", serie.first().matiereId).put("date", jourMois(serie.minOf { it.creeLe }))
                 .put("questions", liste(serie) { q ->
-                    val x = JSONObject().put("q", q.question).put("schema", photo("q${q.id}", q.schema))
+                    val x = JSONObject().put("id", q.id).put("q", q.question).put("schema", photo("q${q.id}", q.schema))
                     // La correction ne part qu'après la réponse : la télé ne doit pas souffler
                     val r = reponses[q.id]?.maxByOrNull { it.quand }
                     if (r == null) x.put("note", JSONObject.NULL)
