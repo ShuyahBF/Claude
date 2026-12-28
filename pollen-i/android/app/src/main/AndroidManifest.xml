@@ -78,6 +78,8 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/chemins" />
         </provider>
         <!-- ===== Concentration ===== -->
+        <!-- Centre de formations dans un navigateur intégré ; la rotation (vidéo) ne recharge pas la page -->
+        <activity android:name=".EcranFormations" android:exported="false" android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".concentration.EcranEtat" android:exported="false" android:launchMode="singleTask" android:excludeFromRecents="true" android:theme="@android:style/Theme.DeviceDefault.Light.Dialog.NoActionBar" />
         <activity android:name=".concentration.EcranBloque" android:exported="false" android:launchMode="singleTask" android:excludeFromRecents="true" />
         <service android:name=".concentration.ServiceVpn" android:exported="false" android:permission="android.permission.BIND_VPN_SERVICE">
