@@ -210,3 +210,4 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
 - Non concerné : le suivi des trajets sur la page Web du parent (positions seulement).
 - Tout message destiné à un parent porte l'identité de l'apprenant ; une invitation de classe porte le nom de la classe.
 - Version 1.31 : page Web du bulletin avec connexion, CNIB et abonnement du parent ; paiement PI-SPI (manuel, confirmé dans SAWALI) à côté de PawaPay.
+- Version 1.32 : second facteur paramétrable dans /admin (TOTP + codes de secours), entrée par le compte Google désigné (POLLENI_SUPER_ADMIN_GOOGLE), logos PawaPay et PI-SPI sur les pages de connexion.

@@ -238,6 +238,14 @@ class DepotMemoire:
     async def ecrire_reglages(self, r):
         self.reglages = dict(r)
 
+    securite = None
+
+    async def lire_securite(self):
+        return dict(self.securite or {})
+
+    async def ecrire_securite(self, s):
+        self.securite = dict(s)
+
     async def ajouter_journal(self, ligne):
         self.lignes = (self.lignes or []) + [dict(ligne)]
 
@@ -438,6 +446,12 @@ class DepotMongo:
 
     async def ecrire_reglages(self, r):
         await self.reglages.replace_one({"_id": "acces"}, r, upsert=True)
+
+    async def lire_securite(self):
+        return await self.reglages.find_one({"_id": "securite"}, {"_id": 0}) or {}
+
+    async def ecrire_securite(self, s):
+        await self.reglages.replace_one({"_id": "securite"}, s, upsert=True)
 
     async def ajouter_journal(self, ligne):
         await self.journal.insert_one(dict(ligne))

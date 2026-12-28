@@ -6,6 +6,9 @@ Règles (actives seulement quand le super-administrateur allume l'interrupteur d
   - tous : un abonnement en cours (les comptes de POLLENI_COMPTES_LIBRES et les comptes dispensés sont admis).
 La pièce : image contrôlée puis LUE par une IA (elle transcrit, le code décide). La photo n'est gardée, CHIFFRÉE, que le temps de la
 revue humaine (30 jours au plus). Seuls le numéro masqué et son empreinte sont conservés. Chaque consultation est journalisée.
+Administration : un code WhatsApp OU le compte Google désigné, puis (si activé) le code d'une application d'authentification.
+Variables Render facultatives : POLLENI_SUPER_ADMIN_GOOGLE (e-mail Google du super-administrateur), POLLENI_SECOND_FACTEUR=desactive
+(secours si le téléphone et les codes de secours sont perdus).
 Variables Render : POLLENI_IDENTITE_CLE (clé de chiffrement, secrète), POLLENI_SUPER_ADMIN (numéro WhatsApp du super-administrateur),
 ANTHROPIC_API_KEY (lecture par l'IA ; absente : tout passe en revue humaine)."""
 import base64
@@ -25,12 +28,14 @@ from pathlib import Path
 from typing import Literal, Optional
 
 import httpx
+import segno
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, Field
 
+import totp
 from whatsapp import envoyer_code, normaliser_numero
 
 journal_serveur = logging.getLogger("polleni.identite")
@@ -52,6 +57,15 @@ PROMPT_JUSTIFICATIF = (
     '"capture_ecran": true|false, "indices_falsification": true|false}')
 
 
+class SecondFacteur(BaseModel):
+    code: str = Field(min_length=6, max_length=20)                  # 6 chiffres, ou un code de secours
+
+
+class EntreeGoogle(BaseModel):
+    billet: str = Field(min_length=10, max_length=80)
+    totp: str = Field("", max_length=20)
+
+
 class Piece(BaseModel):
     type: Literal["cnib", "justificatif"]
     nom: str = Field(min_length=4, max_length=120)                  # nom complet, comparé à celui de la pièce
@@ -59,6 +73,7 @@ class Piece(BaseModel):
 
 
 class CodeAdmin(BaseModel):
+    totp: str = Field("", max_length=20)                            # second facteur, s'il est activé
     code: str = Field(min_length=6, max_length=6)
 
 
@@ -332,17 +347,147 @@ def monter_identite(app: FastAPI, base, transport=None) -> None:
         await journal("code_admin_envoye", "", "", requete)
         return {"envoye": True, "numero": "…" + numero[-3:]}
 
+    # ----- Second facteur (paramétrable dans la page d'administration) -----
+    def courriels_google() -> list:
+        return [e.strip().lower() for e in os.environ.get("POLLENI_SUPER_ADMIN_GOOGLE", "").split(",") if "@" in e]
+
+    def secours_render() -> bool:
+        return os.environ.get("POLLENI_SECOND_FACTEUR", "").strip().lower() == "desactive"
+
+    async def securite() -> dict:
+        return await (await base()).lire_securite()
+
+    async def second_facteur_exige() -> bool:
+        return bool((await securite()).get("totp")) and not secours_render()
+
+    async def controler_second(saisi: str) -> bool:
+        """Code de l'application (jamais deux fois le même) ou code de secours (effacé après usage)."""
+        s = await securite()
+        saisi = saisi.strip().lower().replace(" ", "")
+        if saisi.isdigit() and len(saisi) == 6:
+            try:
+                secret = fernet().decrypt(s["totp"].encode()).decode()
+            except (InvalidToken, KeyError):
+                return False                                          # clé changée : passer par un code de secours ou par Render
+            pas = totp.verifier(secret, saisi, s.get("dernier_pas", 0))
+            if pas is None:
+                return False
+            s["dernier_pas"] = pas
+        else:
+            marque = signe("secours|" + saisi)
+            if marque not in s.get("secours", []):
+                return False
+            s["secours"].remove(marque)
+        await (await base()).ecrire_securite(s)
+        return True
+
+    async def ouvrir_admin(requete: Request, par: str) -> dict:
+        fin = str(int(time.time()) + SESSION_ADMIN_S)
+        await journal("admin_connecte", "", par, requete)
+        return {"jeton": f"{fin}.{signe('admin|' + fin)}"}
+
+    async def refuser(requete: Request, action: str, message: str):
+        await journal(action, "", "", requete)
+        raise HTTPException(401, message)
+
+    @app.get("/api/admin/config")
+    async def config_admin():
+        return {"google": bool(cle() and courriels_google() and app.state.google_disponible())}
+
     @app.post("/api/admin/connexion")
     async def connexion_admin(d: CodeAdmin, requete: Request):
         numero_admin()
         codes["essais"] = codes.get("essais", 0) + 1
         if not codes.get("code") or time.time() > codes.get("fin", 0) or codes["essais"] > 5 or not hmac.compare_digest(codes["code"], signe("code|" + d.code)):
-            await journal("code_admin_refuse", "", "", requete)
-            raise HTTPException(401, "Code incorrect ou expiré.")
-        codes.pop("code")                                                # usage unique
-        fin = str(int(time.time()) + SESSION_ADMIN_S)
-        await journal("admin_connecte", "", "", requete)
-        return {"jeton": f"{fin}.{signe('admin|' + fin)}"}
+            await refuser(requete, "code_admin_refuse", "Code incorrect ou expiré.")
+        if await second_facteur_exige():
+            if not d.totp:
+                codes["essais"] -= 1                                  # le bon code WhatsApp n'est pas un essai raté
+                return {"second_facteur": True}
+            if not await controler_second(d.totp):
+                await refuser(requete, "second_facteur_refuse", "Code de l'application d'authentification incorrect.")
+        codes.pop("code")                                             # usage unique
+        return await ouvrir_admin(requete, "WhatsApp")
+
+    # ----- Entrée par le compte Google désigné dans Render -----
+    @app.get("/api/admin/google/demarrer")
+    async def admin_google_demarrer():
+        if not (cle() and courriels_google()):
+            raise HTTPException(503, "Entrée par Google non configurée (POLLENI_SUPER_ADMIN_GOOGLE dans Render).")
+        return Response(status_code=302, headers={"Location": app.state.google_url_admin()})
+
+    async def retour_google(identite: dict, requete_page=None) -> str:
+        """Appelé au retour de Google : rend un billet à usage unique (2 minutes), ou « » si ce compte n'est pas le super-administrateur."""
+        if not cle() or identite.get("email", "") not in courriels_google():
+            journal_serveur.warning("Entrée Google refusée dans l'administration : compte non désigné.")
+            return ""
+        billet = secrets.token_urlsafe(24)
+        codes["billet"] = {"empreinte": signe("billet|" + billet), "fin": time.time() + 120, "essais": 0}
+        return billet
+
+    app.state.admin_google = retour_google
+
+    @app.post("/api/admin/google")
+    async def admin_google(d: EntreeGoogle, requete: Request):
+        b = codes.get("billet")
+        if not b or time.time() > b["fin"] or b["essais"] >= 5 or not hmac.compare_digest(b["empreinte"], signe("billet|" + d.billet)):
+            await refuser(requete, "google_admin_refuse", "Connexion Google expirée : recommencez.")
+        if await second_facteur_exige():
+            if not d.totp:
+                return {"second_facteur": True}
+            b["essais"] += 1
+            if not await controler_second(d.totp):
+                await refuser(requete, "second_facteur_refuse", "Code de l'application d'authentification incorrect.")
+        codes.pop("billet")
+        return await ouvrir_admin(requete, "Google")
+
+    @app.get("/api/admin/second-facteur")
+    async def etat_second(x_admin: Optional[str] = Header(None)):
+        admin(x_admin)
+        s = await securite()
+        return {"actif": bool(s.get("totp")), "suspendu_par_render": secours_render(), "secours_restants": len(s.get("secours", []))}
+
+    @app.post("/api/admin/second-facteur/preparer")
+    async def preparer_second(x_admin: Optional[str] = Header(None)):
+        admin(x_admin)
+        s = await securite()
+        if s.get("totp") and not secours_render():
+            raise HTTPException(409, "Déjà activé : désactivez-le d'abord.")
+        secret = totp.nouveau_secret()
+        s["en_attente"] = fernet().encrypt(secret.encode()).decode()
+        await (await base()).ecrire_securite(s)
+        image = io.BytesIO()
+        segno.make(totp.adresse(secret), error="m").save(image, kind="png", scale=5, border=3)
+        return {"secret": secret, "adresse": totp.adresse(secret), "qr": "data:image/png;base64," + base64.b64encode(image.getvalue()).decode()}
+
+    @app.post("/api/admin/second-facteur/activer")
+    async def activer_second(d: SecondFacteur, requete: Request, x_admin: Optional[str] = Header(None)):
+        admin(x_admin)
+        s = await securite()
+        try:
+            secret = fernet().decrypt(s["en_attente"].encode()).decode()
+        except (InvalidToken, KeyError):
+            raise HTTPException(409, "Recommencez l'activation.")
+        pas = totp.verifier(secret, d.code.strip())
+        if pas is None:
+            raise HTTPException(401, "Code incorrect : vérifiez l'heure du téléphone et réessayez.")
+        secours = totp.codes_de_secours()
+        await (await base()).ecrire_securite({"totp": s["en_attente"], "dernier_pas": pas, "secours": [signe("secours|" + c) for c in secours]})
+        await journal("second_facteur_active", "", "", requete)
+        return {"actif": True, "codes_de_secours": secours}
+
+    @app.post("/api/admin/second-facteur/desactiver")
+    async def desactiver_second(d: SecondFacteur, requete: Request, x_admin: Optional[str] = Header(None)):
+        admin(x_admin)
+        if not secours_render() and not await controler_second(d.code):
+            await refuser_sans_session(requete)
+        await (await base()).ecrire_securite({})
+        await journal("second_facteur_desactive", "", "", requete)
+        return {"actif": False}
+
+    async def refuser_sans_session(requete: Request):
+        await journal("second_facteur_refuse", "", "", requete)
+        raise HTTPException(403, "Code de l'application d'authentification incorrect.")   # 403 : la session reste ouverte
 
     @app.get("/api/admin/comptes")
     async def comptes(x_admin: Optional[str] = Header(None)):
