@@ -1,5 +1,7 @@
 # Pollen-i
 
+> **28/12/2026** : le serveur est désormais dans `ShuyahBF/Emergent`, dossier `backend/pollen_i/`, servi sous `https://api.sawalismartsystems.com/pollen-i`. Les mentions « polleni-api » ci-dessous sont de l'historique.
+
 Aide aux études : matières, horaires, planning de révision et alertes de Liluvine. Conception : [CONCEPTION.md](CONCEPTION.md).
 
 | Dossier | Contenu |

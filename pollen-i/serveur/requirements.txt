@@ -1,9 +1,0 @@
-# Bibliothèques du serveur Pollen-i (suivi des trajets par un parent)
-fastapi==0.110.1
-uvicorn[standard]==0.29.0
-motor==3.4.0
-pymongo==4.6.3
-httpx==0.27.0
-Pillow==10.4.0
-cryptography==44.0.3
-segno==1.6.1
