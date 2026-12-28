@@ -203,6 +203,7 @@ object CompteEnLigne {
         m.edit().apply {
             if (autre) clear()                                     // autre compte : rien de l'ancien n'est réutilisé
             putString("jeton", r.getString("jeton")); putString("identifiant", r.getString("identifiant"))
+            remove("par_google")
         }.apply()
     }
 
@@ -231,6 +232,7 @@ object CompteEnLigne {
         val r = exiger(appeler(c, "POST", "/api/google/echange", JSONObject().put("code", code)))
         check(!ouvrir || r.getString("identifiant") == identifiant(c)) { "Ce compte Google n'est pas celui de ce téléphone." }
         ouvrirSession(c, r)
+        memoire(c).edit().putBoolean("par_google", true).apply()
         ouvrir
     }
 
@@ -249,7 +251,10 @@ object CompteEnLigne {
     suspend fun delierGoogle(c: Context, motDePasse: String) = withContext(Dispatchers.IO) { exiger(appeler(c, "POST", "/api/google/delier", preuve(c, motDePasse))) }
 
     /** La clé est gardée : une reconnexion par Google sur ce téléphone ne redemande pas le mot de passe. */
-    fun deconnecter(c: Context) = memoire(c).edit().remove("jeton").remove("conflit").apply()
+    fun deconnecter(c: Context) = memoire(c).edit().remove("jeton").remove("conflit").remove("par_google").apply()
+
+    /** Vrai si la session en cours a été ouverte avec Google. */
+    fun parGoogle(c: Context) = connecte(c) && memoire(c).getBoolean("par_google", false)
 
     suspend fun supprimer(c: Context, motDePasse: String) = withContext(Dispatchers.IO) {
         exiger(appeler(c, "POST", "/api/comptes/supprimer", preuve(c, motDePasse)))

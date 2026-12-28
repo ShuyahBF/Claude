@@ -118,9 +118,10 @@ def monter_partage(app: FastAPI, base) -> None:
         return {"id": id_, "jeton": jeton}
 
     @app.put("/api/bulletins/{id_}")
-    async def deposer(id_: str, b: Bulletin, x_jeton: Optional[str] = Header(None)):
+    async def deposer(id_: str, b: Bulletin, x_jeton: Optional[str] = Header(None), x_compte: Optional[str] = Header(None)):
         await bulletin_a_moi(id_, x_jeton)
-        session = b.qui.compte if b.qui else ""
+        # La session de l'apprenant : dans « qui », sinon dans l'en-tête X-Compte (ce que l'application envoie ici)
+        session = (b.qui.compte if b.qui else "") or x_compte or ""
         await app.state.exiger(await app.state.compte_de_session(session), "apprenant")
         qui = {}
         if b.qui:
