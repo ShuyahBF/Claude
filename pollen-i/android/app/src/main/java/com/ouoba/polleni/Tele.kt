@@ -26,8 +26,14 @@ object Tele {
     private val CRAYONS = intArrayOf(0xFFD32F2F.toInt(), 0xFF1565C0.toInt(), 0xFF2E7D32.toInt(), 0xFF111111.toInt())
 
     private fun memoire(c: Context) = c.getSharedPreferences("tele", Context.MODE_PRIVATE)
+
+    /** « Format télé » : tant qu'une télé est reliée, le téléphone passe à l'horizontale pour la remplir. */
+    var paysage by mutableStateOf(true)
+        private set
+    fun choisirPaysage(c: Context, oui: Boolean) { memoire(c).edit().putBoolean("paysage", oui).apply(); paysage = oui }
+    val couche get() = reliee.isNotEmpty() && paysage
     private fun retenir(c: Context, id: String) { memoire(c).edit().putString("id", id).apply(); reliee = id; if (id.isNotEmpty()) Miroir.demarrer(c) }
-    fun charger(c: Context) { reliee = memoire(c).getString("id", "")!!; if (reliee.isNotEmpty()) Miroir.demarrer(c) }
+    fun charger(c: Context) { paysage = memoire(c).getBoolean("paysage", true); reliee = memoire(c).getString("id", "")!!; if (reliee.isNotEmpty()) Miroir.demarrer(c) }
 
     fun appairer(c: Context, code: String) {
         val r = transport(c, "POST", "/api/tv/appairer", JSONObject().put("code", code.filter { it.isDigit() }))
