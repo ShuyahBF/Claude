@@ -1,5 +1,10 @@
 package com.ouoba.polleni.ui
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.Image
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -26,6 +31,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.ouoba.polleni.*
+import com.ouoba.polleni.R
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.launch
@@ -168,3 +174,18 @@ private fun OngletsCompte(nouveau: Boolean, choisir: (Boolean) -> Unit) {
         }
     }
 }
+
+/** Moyens de paiement disponibles, centrés sous « Mot de passe oublié » de l'écran d'ouverture (liste à compléter plus tard). */
+@Composable
+fun LogosPaiement() {
+    Text("Paiements disponibles", Modifier.fillMaxWidth(), fontSize = 13.sp, textAlign = TextAlign.Center)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        // Fond blanc : le logo PawaPay est noir et doit rester lisible en thème sombre
+        listOf(R.drawable.logo_pawapay to "PawaPay", R.drawable.logo_pispi to "PI-SPI").forEach { (image, nom) ->
+            Surface(color = Color.White, shape = RoundedCornerShape(8.dp)) {
+                Image(painterResource(image), nom, Modifier.padding(8.dp).width(110.dp).height(34.dp), contentScale = ContentScale.Fit)
+            }
+        }
+    }
+}
+

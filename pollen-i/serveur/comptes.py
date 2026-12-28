@@ -207,6 +207,15 @@ def monter_comptes(app: FastAPI, base, transport=None):
                             f"<p><a href=\"{escape(lien)}\" style='display:inline-block;padding:1rem 2rem;background:#12203f;color:#fff;border-radius:2rem;text-decoration:none'>"
                             f"Retourner dans l'application</a></p><script>location.href={lien!r}</script></body>")
 
+    # L'administration (identite.py) réutilise la même connexion Google, avec la même adresse de retour
+    app.state.google_disponible = lambda: bool(google_config())
+
+    def url_admin() -> str:
+        i, s = exiger_google()
+        return google_auth.url_demarrage(i, redirection(), google_auth.signer_etat("@admin", s))
+
+    app.state.google_url_admin = url_admin
+
     @app.get("/api/google/config")
     async def config():
         return {"disponible": bool(google_config())}
@@ -241,6 +250,9 @@ def monter_comptes(app: FastAPI, base, transport=None):
             identite = None
         if not identite:
             return vers_application(erreur="google")
+        if etat.get("l") == "@admin":                           # entrée dans l'administration
+            billet = await app.state.admin_google(identite)
+            return RedirectResponse("/admin#" + ("g=" + billet if billet else "refus=google"), status_code=302)
         depot = await base()
         existant = await depot.chercher_compte("google.sub", identite["sub"])
         if etat.get("l"):                                       # liaison demandée depuis un compte connecté

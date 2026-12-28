@@ -110,7 +110,8 @@ fun EcranVerrou(modele: Modele, profil: Profil) {
                 runCatching { contexte.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(CompteEnLigne.adresseGoogle(contexte)))) }
             }
         }) { Icon(Icons.Filled.AccountCircle, null); Spacer(Modifier.width(8.dp)); Text("Ouvrir Avec Google") }
-        TextButton(onClick = { oubli = true }) { Text("Mot de passe oublié ?") }
+        TextButton(modifier = Modifier.align(Alignment.CenterHorizontally), onClick = { oubli = true }) { Text("Mot de passe oublié ?") }
+        LogosPaiement()
     }
     PiedAccueil()
     }
