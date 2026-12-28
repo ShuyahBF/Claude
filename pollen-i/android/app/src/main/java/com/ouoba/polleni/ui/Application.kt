@@ -116,7 +116,7 @@ fun Application(modele: Modele) {
                     lu == null -> SousLaBarre {}                         // lecture de la base en cours
                     profil == null -> SousLaBarre { EcranInscription(modele) }
                     !modele.ouvert -> SousLaBarre { EcranVerrou(modele, profil) }
-                    else -> Principal(modele, profil.rappels)
+                    else -> PorteAcces { Principal(modele, profil.rappels) }
                 }
                 key(ouvert) { FenetreSupport(nomProfil, numeroProfil) }
             }
@@ -298,6 +298,7 @@ internal fun EcranPlus(nouveaux: Int, enfant: Map<String, Int> = emptyMap(), esp
                 repeat(3 - rangee.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+        CarteIdentite()
         CarteFormations()
         TelechargerEtInstaller()
     }

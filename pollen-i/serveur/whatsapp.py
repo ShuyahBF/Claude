@@ -54,3 +54,23 @@ async def envoyer_invitation(identifiant: str, numero: str, nom: str, lien: str,
         raise HTTPException(429, "Trop de messages envoyés à ce numéro : réessayez plus tard.")
     if r.status_code >= 400:
         raise HTTPException(502, "Liluvine n'a pas pu envoyer le message. Utilisez « Envoyer le lien moi-même ».")
+
+
+async def envoyer_code(numero: str, code: str, transport=None):
+    """Code de connexion du super-administrateur, envoyé par Liluvine (jamais écrit dans un journal)."""
+    cle = os.environ.get("LILUVINE_WA_HMAC", "").strip()
+    if not cle:
+        raise HTTPException(503, "L'envoi par Liluvine n'est pas activé.")
+    corps = json.dumps({"id": f"polleni-admin-{int(time.time())}", "to": numero, "source": "Pollen-i",
+                        "message": f"Code d'administration Pollen-i : {code} (valable 5 minutes)."}, ensure_ascii=False)
+    ts = str(int(time.time()))
+    entetes = {"Content-Type": "application/json", "X-Emetteur": "polleni", "X-Timestamp": ts,
+               "X-Signature": hmac.new(cle.encode(), f"{ts}.{corps}".encode(), hashlib.sha256).hexdigest()}
+    sawali = os.environ.get("SAWALI_URL", "https://api.sawalismartsystems.com").rstrip("/")
+    try:
+        async with httpx.AsyncClient(timeout=60, transport=transport) as client:
+            r = await client.post(f"{sawali}/api/webhook/liluvine-send", content=corps.encode(), headers=entetes)
+    except httpx.HTTPError:
+        raise HTTPException(502, "Liluvine est injoignable : réessayez dans un instant.")
+    if r.status_code >= 400:
+        raise HTTPException(502, "Liluvine n'a pas pu envoyer le code.")

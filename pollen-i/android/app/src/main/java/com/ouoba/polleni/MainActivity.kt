@@ -18,6 +18,8 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(etat: Bundle?) {
         super.onCreate(etat)
+        val app = applicationContext
+        BulletinParents.compte = { CompteEnLigne.jeton(app) ?: "" }
         setContent { ThemePollen { Application(modele) } }
         if (etat == null) retourGoogle(intent)
         if (etat == null) ouvrirDemande(intent)

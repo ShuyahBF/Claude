@@ -23,6 +23,9 @@ object BulletinParents {
     /** Remplaçable dans les tests : (méthode, chemin, jeton, corps) -> (code, réponse). */
     internal var transport: (String, String, String, String?) -> Pair<Int, JSONObject> = ::surLeReseau
 
+    /** Session du compte en ligne : le serveur vérifie ainsi QUI suit (pièce d'identité, abonnement). */
+    internal var compte: () -> String = { "" }
+
     private fun surLeReseau(methode: String, chemin: String, jeton: String, corps: String?): Pair<Int, JSONObject> {
         val c = URL(BuildConfig.API_SUIVI + chemin).openConnection() as HttpURLConnection
         try {
@@ -30,6 +33,7 @@ object BulletinParents {
             c.connectTimeout = 60_000
             c.readTimeout = 60_000
             c.setRequestProperty("X-Jeton", jeton)
+            compte().takeIf { it.isNotEmpty() }?.let { c.setRequestProperty("X-Compte", it) }
             if (corps != null) {
                 c.doOutput = true
                 c.setRequestProperty("Content-Type", "application/json")

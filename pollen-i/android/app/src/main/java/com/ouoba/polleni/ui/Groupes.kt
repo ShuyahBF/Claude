@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ouoba.polleni.Identite
 import com.ouoba.polleni.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -73,12 +74,14 @@ fun EcranParents(modele: Modele) {
     fun publier(partager: Boolean) = portee.launch {
         occupe = true
         Avis.montrer(contexte, "Envoi en cours…", false)
+        val apprenant = withContext(Dispatchers.IO) { Identite.apprenant(contexte) }
+        if (partager && apprenant.isEmpty()) { Avis.montrer(contexte, "Renseignez d'abord votre nom (Plus → Profil).", true); occupe = false; return@launch }
         runCatching { withContext(Dispatchers.IO) { BulletinParents.choisir(contexte, choix); BulletinParents.publier(contexte) } }
             .onSuccess { lien ->
                 actif = true
                 Avis.montrer(contexte, "✓ Bulletin à jour.")
                 if (partager) contexte.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-                    .putExtra(Intent.EXTRA_TEXT, "Voici mon travail sur Pollen-i (lien à garder pour vous) : $lien"), "Envoyer à mes parents"))
+                    .putExtra(Intent.EXTRA_TEXT, Identite.messageParent(apprenant, "Voici mon travail sur Pollen-i (lien à garder pour vous) : $lien")), "Envoyer à mes parents"))
             }.onFailure { Avis.montrer(contexte, erreurDe(it)) }
         occupe = false
     }
@@ -204,9 +207,11 @@ private fun SuiviDansApplication(modele: Modele) {
         if (CompteEnLigne.connecte(contexte)) "" else " Sans compte en ligne, votre parrainage n'est pas transmis.", fontSize = 13.sp)
     Button(enabled = !occupe, modifier = Modifier.fillMaxWidth(), onClick = {
         faire("Envoi en cours…") {
+            val apprenant = Identite.apprenant(contexte)
+            check(apprenant.isNotEmpty()) { "Renseignez d'abord votre nom (Plus → Profil)." }
             PartageSuivi.synchroniser(contexte)
             contexte.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(Intent.EXTRA_TEXT, "Suis mon travail dans Pollen-i (lien à garder pour toi) : ${PartageSuivi.lien(contexte)}"), "Envoyer au parent")
+                .putExtra(Intent.EXTRA_TEXT, Identite.messageParent(apprenant, "Suis mon travail dans Pollen-i (lien à garder pour toi) : ${PartageSuivi.lien(contexte)}")), "Envoyer au parent")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             "✓ Lien prêt."
         }
