@@ -13,29 +13,18 @@ import org.json.JSONObject
 // La clé n'existe que dans le lien : le serveur ne peut rien lire. Le journal intime ne part jamais.
 
 private const val DRAPEAUX_CLE = Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
-private val PHOTO_VALIDE = Regex("[A-Za-z0-9._-]{1,80}")
 
 private fun appel(methode: String, chemin: String, jeton: String = "", corps: JSONObject? = null) =
     BulletinParents.transport(methode, chemin, jeton, corps?.toString())
 
 private fun refus(r: Pair<Int, JSONObject>) = (r.second.opt("detail") as? String) ?: "Serveur indisponible (${r.first})."
 
-private fun photosConnues(reponse: JSONObject): Set<String> =
-    reponse.optJSONArray("photos")?.let { l -> (0 until l.length()).map { l.getString(it) }.toSet() } ?: emptySet()
 
 private fun empreinte(t: String) = MessageDigest.getInstance("SHA-256").digest(t.toByteArray()).joinToString("") { "%02x".format(it) }
 
 /** Le droit d'envoyer des changements à l'enfant : seul celui qui a le lien sait le calculer. */
 internal fun jetonRetour(cle: String) = empreinte("retour:$cle")
 
-private fun envoyerPhotos(c: Context, id: String, jeton: String, cle: ByteArray, export: String) {
-    val compte = CompteEnLigne.jeton(c) ?: return                              // photos : compte en ligne exigé (contre les abus)
-    val dejaLa = photosConnues(appel("GET", "/api/bulletins/$id/photos").second)
-    Donnees.photos(export).filter { it !in dejaLa }.forEach { nom ->
-        val f = File(dossierCours(c), nom)
-        if (f.isFile) appel("PUT", "/api/bulletins/$id/photos/$nom", jeton, JSONObject().put("contenu", Chiffre.chiffrer(cle, photoAEnvoyer(f))).put("compte", compte))
-    }
-}
 
 /** Côté ENFANT : publie ses données et reprend ce que le parent a apporté. */
 object PartageSuivi {
@@ -46,10 +35,26 @@ object PartageSuivi {
     fun lien(c: Context) = "${BuildConfig.API_SUIVI}/suivre-app#${memoire(c).getString("id", "")}.${memoire(c).getString("cle", "")}"
 
     /** Ce que le parent reçoit : les données d'étude et de santé, ni journal intime ni réglages du téléphone. */
-    fun contenu(export: String, nom: String, classe: String): String {
+    fun contenu(export: String, nom: String, classe: String, parrainage: JSONObject? = null): String {
         val o = JSONObject(export)
         o.getJSONObject("tables").apply { remove("Entree"); remove("Source") }
+        if (parrainage != null) o.put("parrainage", parrainage)
         return o.put("profil", JSONObject()).put("enfant", JSONObject().put("nom", nom).put("classe", classe)).toString()
+    }
+
+    /** Mon abonnement et mon parrainage, relus une fois par heure (compte en ligne) ; sans réseau, la dernière lecture. */
+    private fun parrainage(c: Context): JSONObject? {
+        val m = memoire(c)
+        val garde = m.getString("parrainage", null)?.let { JSONObject(it) }
+        if (CompteEnLigne.jeton(c) == null || (garde != null && System.currentTimeMillis() - m.getLong("parrainage_le", 0) < 3_600_000)) return garde
+        return runCatching {
+            val o = Abonnement.charger(c)
+            val actif = o.souscriptions.firstOrNull { it.actif }
+            val lu = JSONObject().put("code", o.code).put("abonnement", actif?.let { "${it.nom} (${it.joursRestants} j restants)" } ?: "")
+            o.points?.let { p -> lu.put("enCours", p.enCours).put("requis", p.requis).put("solde", p.solde).put("gagnes", p.gagnes).put("joursGagnes", p.joursGagnes) }
+            m.edit().putString("parrainage", lu.toString()).putLong("parrainage_le", System.currentTimeMillis()).apply()
+            lu
+        }.getOrDefault(garde)
     }
 
     /** Un tour : reprendre les apports du parent, puis envoyer mes données. Rend le nombre d'apports repris. */
@@ -90,11 +95,10 @@ object PartageSuivi {
         if (repris > 0) Rappels.programmer(c)
 
         val profil = base.acces().lireProfil()
-        val clair = contenu(Donnees.exporter(base) { null }, profil?.nom ?: "", profil?.classe ?: "")
+        val clair = contenu(Donnees.exporter(base) { null }, profil?.nom ?: "", profil?.classe ?: "", parrainage(c))
         val signature = empreinte("2" + clair + (CompteEnLigne.jeton(c) != null))
         // Sans changement depuis moins d'un jour, rien n'est renvoyé (le partage s'efface après 30 jours sans envoi)
         if (signature != m.getString("signature", "") || System.currentTimeMillis() - m.getLong("dernier", 0) > 86_400_000) {
-            envoyerPhotos(c, id, jeton, cle, clair)
             val r = appel("PUT", "/api/bulletins/$id", jeton, JSONObject().put("donnees", Chiffre.chiffrer(cle, clair.toByteArray()))
                 .put("retour", empreinte(jetonRetour(cleTexte)))
                 // Qui je suis : mon abonnement couvre le suivi gratuit de mon parent
@@ -140,6 +144,8 @@ object Espaces {
 
     /** Le droit du parent sur cet espace (calculé à partir de la clé du lien). */
     fun acces(c: Context, id: String = courant): String = fiches(c).optJSONObject(id)?.optString("cle")?.let { jetonRetour(it) } ?: ""
+
+    fun parrainage(c: Context, id: String = courant): JSONObject? = fiches(c).optJSONObject(id)?.optJSONObject("parrainage")
 
     fun nom(c: Context, id: String = courant): String = fiches(c).optJSONObject(id)?.optString("nom") ?: ""
 
@@ -196,11 +202,6 @@ object Espaces {
         val recu = maj != f.optString("maj") || !reference.exists()
         if (recu) {
             val clair = String(Chiffre.dechiffrer(cle, r.second.getString("donnees")))
-            val presentes = photosConnues(appel("GET", "/api/bulletins/$id/photos").second)
-            Donnees.photos(clair).filter { it in presentes && PHOTO_VALIDE.matches(it) && !File(dossierCours(c), it).exists() }.forEach { nom ->
-                val p = appel("GET", "/api/bulletins/$id/photos/$nom")
-                if (p.first == 200) File(dossierCours(c), nom).writeBytes(Chiffre.dechiffrer(cle, p.second.getString("contenu")))
-            }
             val avant = if (reference.exists()) reference.readText() else null
             Donnees.importer(base, clair) { it }
             val apres = Donnees.exporter(base) { null }
@@ -208,6 +209,7 @@ object Espaces {
             // À la création de l'espace tout est nouveau : pas de bulle
             if (avant != null) Nouveautes.ajouter(c, id, Nouveautes.comparer(avant, apres))
             f.put("maj", maj).put("nom", JSONObject(clair).getJSONObject("enfant").optString("nom"))
+            JSONObject(clair).optJSONObject("parrainage")?.let { f.put("parrainage", it) }
         }
         noter()
         return when {
