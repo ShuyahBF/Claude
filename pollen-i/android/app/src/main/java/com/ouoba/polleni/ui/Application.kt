@@ -123,11 +123,6 @@ fun Application(modele: Modele) {
                 val vueRacine = androidx.compose.ui.platform.LocalView.current
                 val ici = androidx.compose.ui.platform.LocalContext.current
                 LaunchedEffect(Unit) { Miroir.dernierEcran = java.lang.ref.WeakReference(vueRacine.rootView); Tele.charger(ici) }
-                // Format télé : l'écran est tourné tant que la télé est reliée, puis rendu à sa liberté
-                LaunchedEffect(Tele.couche) {
-                    (ici as? android.app.Activity)?.requestedOrientation =
-                        if (Tele.couche) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                }
             }
         }
     }
