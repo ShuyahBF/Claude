@@ -193,7 +193,7 @@ private fun SuiviDansApplication(modele: Modele) {
             Icon(Icons.Filled.Sync, null); Text(" Synchroniser")
         }
         OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { ouvrirEspace(contexte, "") }) { Icon(Icons.Filled.Person, null); Text(" Revenir À Mon Espace") }
-        Espaces.parrainage(contexte)?.let { CarteParrainage(it) }
+        CartePartages(Espaces.partages(contexte), Espaces.parrainage(contexte))
         return
     }
 
@@ -272,8 +272,7 @@ private fun FenetreSuivi(enfant: Suivi1, fermer: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(message, fontSize = 12.sp)
                 donnees?.let { ResumeSuivi(it) }
-                Espaces.parrainage(contexte, enfant.id)?.let { CarteParrainage(it) }
-                    ?: Text("Parrainage non reçu : votre enfant doit être connecté à son compte en ligne.", fontSize = 12.sp)
+                CartePartages(Espaces.partages(contexte, enfant.id), Espaces.parrainage(contexte, enfant.id))
             }
         },
         confirmButton = { TextButton(onClick = { tour++ }) { Icon(Icons.Filled.Refresh, null); Text(" Actualiser") } },
@@ -281,13 +280,18 @@ private fun FenetreSuivi(enfant: Suivi1, fermer: () -> Unit) {
     )
 }
 
-/** L'abonnement et le parrainage de l'enfant, en lecture. */
+/** Les partages du lien, l'abonnement et le parrainage de l'enfant, en lecture. */
 @Composable
-internal fun CarteParrainage(p: JSONObject) {
+internal fun CartePartages(partages: Int?, p: JSONObject?) {
     val contexte = LocalContext.current
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("🎁 Abonnement Et Parrainage", fontWeight = FontWeight.Bold, color = Marine)
+            Text("🎁 Partages Et Parrainage", fontWeight = FontWeight.Bold, color = Marine)
+            Text(if (partages == null) "Partages : pas encore reçus du téléphone de l'enfant." else "Lien de l'application partagé avec $partages contact(s) différent(s)", fontSize = 13.sp)
+            if (p == null) {
+                Text("Parrainage non reçu : l'enfant doit être connecté à son compte en ligne.", fontSize = 12.sp)
+                return@Column
+            }
             Text("Abonnement : " + p.optString("abonnement").ifBlank { "aucun en cours" }, fontSize = 13.sp)
             if (p.optString("code").isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Code de parrainage : ${p.optString("code")}", fontSize = 13.sp, modifier = Modifier.weight(1f))

@@ -35,10 +35,11 @@ object PartageSuivi {
     fun lien(c: Context) = "${BuildConfig.API_SUIVI}/suivre-app#${memoire(c).getString("id", "")}.${memoire(c).getString("cle", "")}"
 
     /** Ce que le parent reçoit : les données d'étude et de santé, ni journal intime ni réglages du téléphone. */
-    fun contenu(export: String, nom: String, classe: String, parrainage: JSONObject? = null): String {
+    fun contenu(export: String, nom: String, classe: String, parrainage: JSONObject? = null, partages: Int = 0): String {
         val o = JSONObject(export)
         o.getJSONObject("tables").apply { remove("Entree"); remove("Source") }
         if (parrainage != null) o.put("parrainage", parrainage)
+        o.put("partages", partages)
         return o.put("profil", JSONObject()).put("enfant", JSONObject().put("nom", nom).put("classe", classe)).toString()
     }
 
@@ -95,7 +96,7 @@ object PartageSuivi {
         if (repris > 0) Rappels.programmer(c)
 
         val profil = base.acces().lireProfil()
-        val clair = contenu(Donnees.exporter(base) { null }, profil?.nom ?: "", profil?.classe ?: "", parrainage(c))
+        val clair = contenu(Donnees.exporter(base) { null }, profil?.nom ?: "", profil?.classe ?: "", parrainage(c), Partages.nombre(c))
         val signature = empreinte("2" + clair + (CompteEnLigne.jeton(c) != null))
         // Sans changement depuis moins d'un jour, rien n'est renvoyé (le partage s'efface après 30 jours sans envoi)
         if (signature != m.getString("signature", "") || System.currentTimeMillis() - m.getLong("dernier", 0) > 86_400_000) {
@@ -146,6 +147,9 @@ object Espaces {
     fun acces(c: Context, id: String = courant): String = fiches(c).optJSONObject(id)?.optString("cle")?.let { jetonRetour(it) } ?: ""
 
     fun parrainage(c: Context, id: String = courant): JSONObject? = fiches(c).optJSONObject(id)?.optJSONObject("parrainage")
+
+    /** Contacts à qui l'enfant a envoyé le lien ; rien tant que son téléphone ne l'a pas transmis. */
+    fun partages(c: Context, id: String = courant): Int? = fiches(c).optJSONObject(id)?.let { if (it.has("partages")) it.getInt("partages") else null }
 
     fun nom(c: Context, id: String = courant): String = fiches(c).optJSONObject(id)?.optString("nom") ?: ""
 
@@ -210,6 +214,7 @@ object Espaces {
             if (avant != null) Nouveautes.ajouter(c, id, Nouveautes.comparer(avant, apres))
             f.put("maj", maj).put("nom", JSONObject(clair).getJSONObject("enfant").optString("nom"))
             JSONObject(clair).optJSONObject("parrainage")?.let { f.put("parrainage", it) }
+            if (JSONObject(clair).has("partages")) f.put("partages", JSONObject(clair).getInt("partages"))
         }
         noter()
         return when {
