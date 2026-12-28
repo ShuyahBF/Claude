@@ -122,8 +122,17 @@ class EcranFormations : Activity() {
 
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); page.saveState(outState) }
 
-    override fun onPause() { page.onPause(); super.onPause() }          // le son s'arrête quand on quitte la page
-    override fun onResume() { super.onResume(); page.onResume() }
+    // Le temps passé en formation compte ; à l'heure de la pause, l'écran se ferme et Pollen-i affiche le décompte
+    private val battement = android.os.Handler(android.os.Looper.getMainLooper())
+    private val compter = object : Runnable {
+        override fun run() {
+            TempsEcran.battre(applicationContext)
+            if (TempsEcran.restePause(applicationContext) > 0) finish() else battement.postDelayed(this, 5000)
+        }
+    }
+
+    override fun onPause() { battement.removeCallbacks(compter); TempsEcran.quitter(applicationContext); page.onPause(); super.onPause() }          // le son s'arrête quand on quitte la page
+    override fun onResume() { super.onResume(); page.onResume(); TempsEcran.entrer(applicationContext); compter.run() }
     override fun onDestroy() { page.destroy(); super.onDestroy() }
 
     companion object {

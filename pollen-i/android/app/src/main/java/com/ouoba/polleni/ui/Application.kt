@@ -117,6 +117,7 @@ fun Application(modele: Modele) {
                     else -> PorteAcces { Principal(modele, profil.rappels) }
                 }
                 key(ouvert) { FenetreSupport(nomProfil, numeroProfil) }
+                GardeTempsEcran()                                  // 1 h 30 au plus, puis la pause
             }
         }
     }
@@ -300,7 +301,7 @@ internal fun EcranPlus(nouveaux: Int, enfant: Map<String, Int> = emptyMap(), esp
                     if (n > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(n, "nouveauté(s)") }
                 }) { ouvrir(o) }
             }
-        } + listOf<@Composable (Modifier) -> Unit>({ TuileIdentite(it) }, { TuileFormations(it) })
+        } + listOf<@Composable (Modifier) -> Unit>({ TuileIdentite(it) }, { TuileFormations(it) }, { TuileTempsEcran(it) })
         tuiles.chunked(3).forEach { rangee ->
             Row(Modifier.fillMaxWidth()) {
                 rangee.forEach { it(Modifier.weight(1f)) }

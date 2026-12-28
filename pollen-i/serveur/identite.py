@@ -35,6 +35,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, Field
 
 import totp
+from droits import _libres
 from whatsapp import envoyer_code, normaliser_numero
 
 journal_serveur = logging.getLogger("polleni.identite")
@@ -221,12 +222,19 @@ def monter_identite(app: FastAPI, base, transport=None) -> None:
         courriels = [e.strip().lower() for e in os.environ.get("POLLENI_SUPER_ADMIN_GOOGLE", "").split(",") if "@" in e]
         return (compte.get("google") or {}).get("email", "") in courriels
 
+    def compte_de_test(compte: dict) -> bool:
+        """Comptes de POLLENI_COMPTES_LIBRES (testeurs) : ni pièce ni abonnement ne les bloquent."""
+        return compte.get("identifiant", "").lower() in _libres()
+
+    def libre_acces(compte: dict) -> bool:
+        return super_admin(compte) or compte_de_test(compte)
+
     def niveau_du_compte(compte: dict) -> str:
-        return "adulte" if super_admin(compte) else niveau_de(compte, date.today())
+        return "adulte" if libre_acces(compte) else niveau_de(compte, date.today())
 
     async def abonne(compte: dict) -> bool:
         """Abonnement en cours. SAWALI injoignable : on ne pénalise pas l'apprenant honnête."""
-        if compte.get("dispense") or super_admin(compte):
+        if compte.get("dispense") or libre_acces(compte):
             return True
         connu = cache_abonnement.get(compte["_id"])
         if connu and time.time() - connu[0] < 300:
@@ -277,8 +285,9 @@ def monter_identite(app: FastAPI, base, transport=None) -> None:
         if compte_id:
             compte = await (await base()).lire_compte(compte_id)
             p = compte.get("identite") or {}
-            sortie.update(connecte=True, niveau=niveau_du_compte(compte), statut="verifiee" if super_admin(compte) else p.get("statut", ""),
-                          raisons=[] if super_admin(compte) else p.get("raisons", []),
+            sortie.update(connecte=True, niveau=niveau_du_compte(compte), statut="verifiee" if libre_acces(compte) else p.get("statut", ""),
+                          super_admin=super_admin(compte),
+                          raisons=[] if libre_acces(compte) else p.get("raisons", []),
                           expire_le=p.get("expire_le"), abonne=await abonne(compte),
                           nom=p.get("nom", "") if p.get("statut") == "verifiee" else "")
         sortie["acces"] = not r["regles"] or bool(sortie["niveau"] and sortie["abonne"])

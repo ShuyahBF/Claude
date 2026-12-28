@@ -144,3 +144,15 @@ def test_compte_google_du_super_admin_toujours_admis(monkeypatch):
     asyncio.run(depot.ecrire_compte(compte))
     a = c.get("/api/acces", headers=h).json()
     assert a["acces"] is True and a["niveau"] == "adulte"
+
+
+def test_compte_de_test_jamais_bloque(monkeypatch):
+    import asyncio
+    monkeypatch.setenv("POLLENI_COMPTES_LIBRES", "70000031")
+    monkeypatch.setenv("POLLENI_COMPTES_LIBRES", "22670000031")
+    depot = DepotMemoire()
+    asyncio.run(depot.ecrire_reglages({"regles": True}))
+    c = TestClient(creer_application(depot))
+    h = {"X-Jeton": c.post("/api/comptes", json={"identifiant": "70000031", "preuve": "a" * 64, "accord_parent": True}).json()["jeton"]}
+    a = c.get("/api/acces", headers=h).json()
+    assert a["acces"] is True and a["niveau"] == "adulte" and a["super_admin"] is False   # testeur, pas super-admin

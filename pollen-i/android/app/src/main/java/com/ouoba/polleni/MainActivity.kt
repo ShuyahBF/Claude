@@ -63,6 +63,10 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    /** Temps d'écran : compté seulement quand Pollen-i est au premier plan. */
+    override fun onResume() { super.onResume(); TempsEcran.entrer(applicationContext) }
+    override fun onPause() { TempsEcran.quitter(applicationContext); super.onPause() }
+
     override fun onStart() {
         super.onStart()
         modele.auRetour()
