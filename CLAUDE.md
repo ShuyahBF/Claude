@@ -220,3 +220,7 @@ Les règles générales (livraison, version et lot, tableaux, HFSQL, chargement 
 - L'interface peut changer selon la charge graphique de la destination ; les éléments et les fonctionnalités, eux, doivent tous y être.
 - Méthode : lire le code de la source AVANT d'écrire, dresser la liste de ses éléments, la cocher un à un dans la cible, et donner cette liste
   dans le compte rendu. Un élément impossible à reprendre est signalé au propriétaire avant la livraison, jamais retiré en silence.
+
+## Hébergement : plus de Render gratuit (règle du propriétaire, 28/12/2026)
+- Aucun nouveau service Render en offre GRATUITE (« free »), sauf demande expresse du propriétaire. Constat : quota gratuit dépassé le 28/12/2026, services suspendus (dont Pollen-i, « Serveur injoignable »).
+- Un nouveau serveur est d'abord logé dans un service payant existant (ex. SAWALI) ; sinon, proposer une offre payante et attendre l'accord du propriétaire (coût).

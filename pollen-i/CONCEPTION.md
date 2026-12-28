@@ -1,5 +1,7 @@
 # Pollen-i — plateforme d’aide aux études : dossier de conception (v0.2)
 
+> **28/12/2026** : le serveur est désormais dans `ShuyahBF/Emergent`, dossier `backend/pollen_i/`, servi sous `https://api.sawalismartsystems.com/pollen-i`. Les mentions « polleni-api » ci-dessous sont de l'historique.
+
 Nom : **Pollen-i**. Public : élèves, étudiants (dont LMD), candidats libres.
 
 ## 1. Fonctions
