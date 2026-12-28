@@ -1,6 +1,5 @@
 package com.ouoba.polleni.ui
 
-import com.ouoba.polleni.Miroir
 import com.ouoba.polleni.Tele
 import android.Manifest
 import android.os.Build
@@ -120,9 +119,15 @@ fun Application(modele: Modele) {
                 }
                 key(ouvert) { FenetreSupport(nomProfil, numeroProfil) }
                 GardeTempsEcran()                                  // 1 h 30 au plus, puis la pause
-                val vueRacine = androidx.compose.ui.platform.LocalView.current
                 val ici = androidx.compose.ui.platform.LocalContext.current
-                LaunchedEffect(Unit) { Miroir.dernierEcran = java.lang.ref.WeakReference(vueRacine.rootView); Tele.charger(ici) }
+                // La télé reçoit les changements au fil de l'eau (rien n'est envoyé si rien n'a changé)
+                LaunchedEffect(Unit) {
+                    com.ouoba.polleni.Tele.charger(ici)
+                    while (true) {
+                        withContext(Dispatchers.IO) { runCatching { com.ouoba.polleni.Tele.synchroniser(ici) } }
+                        kotlinx.coroutines.delay(15_000)
+                    }
+                }
             }
         }
     }
@@ -131,9 +136,6 @@ fun Application(modele: Modele) {
 @Composable
 private fun Principal(modele: Modele, rappels: Boolean) {
     var onglet by remember { mutableStateOf(Onglet.PLANNING) }
-    // La télé suit l'onglet affiché
-    SideEffect { Miroir.page = onglet.name }
-    DisposableEffect(Unit) { onDispose { Miroir.page = "" } }
     val enfant = Espaces.courant                       // vide = mon espace
     // Les écrans déjà vus, pour revenir en arrière
     val historique = remember { mutableStateListOf<Onglet>() }

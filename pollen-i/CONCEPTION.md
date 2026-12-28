@@ -225,3 +225,4 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
 - Version 1.38.2 : le téléphone reste en portrait ; la télé présente un écran haut en deux colonnes pour remplir le format paysage.
 - La page télé se recharge d'elle-même quand la liaison est perdue, pour ne jamais rester sur une ancienne présentation.
 - Version 1.39.0 : la télé a un code permanent, jamais réattribué, gardé sur le téléphone et dans le compte ; les pages de travail y sont redessinées en grandes cartes au format paysage (plus de colonnes).
+- Version 1.40.0 : la télé devient un écran de révision qu'on parcourt à la télécommande (cours et photos, planning de la semaine, évaluations) ; le téléphone y dépose les révisions (30 jours, effacées avec « Oublier »). La recopie d'écran est retirée.

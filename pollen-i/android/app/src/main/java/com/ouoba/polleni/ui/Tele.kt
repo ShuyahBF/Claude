@@ -17,10 +17,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** À placer dans une page privée : tant qu'elle est ouverte, la télé n'en voit rien. */
-@Composable
-internal fun PagePrivee() = DisposableEffect(Unit) { Miroir.prive++; onDispose { Miroir.prive-- } }
-
 internal fun erreurTele(e: Throwable) = if (e is IllegalStateException) e.message ?: "Impossible." else "Impossible : vérifiez la connexion Internet."
 
 /** Une seule fois : saisir le code de la télé. Ensuite elle est retenue, ici et dans le compte. */
@@ -36,10 +32,10 @@ internal fun FenetreTele(fermer: () -> Unit) {
                 if (Tele.reliee.isNotEmpty()) {
                     Text("✓ Ta télé est reliée. Son code : ${Tele.code.chunked(3).joinToString(" ")}", color = Marine, fontSize = 17.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Switch(Tele.actif, { Tele.choisirActif(c, it); Avis.montrer(c, if (it) "✓ La télé affiche Pollen-i." else "✓ La télé n'affiche plus rien de nouveau.", false) })
-                        Text("  Afficher sur la télé\n  enregistré automatiquement", fontSize = 13.sp)
+                        Switch(Tele.actif, { Tele.choisirActif(c, it); Avis.montrer(c, if (it) "✓ Tes cours partent vers la télé." else "✓ La télé ne reçoit plus rien de nouveau.", false) })
+                        Text("  Envoyer mes révisions à la télé\n  enregistré automatiquement", fontSize = 13.sp)
                     }
-                    Text("Le journal intime, le portefeuille, la pièce d'identité et le compte restent cachés.", fontSize = 12.sp)
+                    Text("Sur la télé, choisis avec la télécommande : Mes Cours, Mon Planning, Mes Évaluations. Le journal intime, le portefeuille et l'identité n'y vont jamais.", fontSize = 12.sp)
                 } else {
                     Text("1. Sur la télé, ouvre Internet à l'adresse :")
                     Text(BuildConfig.API_SUIVI.removePrefix("https://") + "/tv", color = Marine, fontSize = 15.sp)
