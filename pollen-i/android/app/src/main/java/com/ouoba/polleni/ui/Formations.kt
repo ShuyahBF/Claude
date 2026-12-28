@@ -23,26 +23,18 @@ import kotlinx.coroutines.withContext
 
 // ===== « Plus » : icône Formations, réservée aux abonnés (toutes formules) =====
 @Composable
-internal fun CarteFormations() {
+internal fun TuileFormations(modifier: Modifier) {
     val c = LocalContext.current
     val portee = rememberCoroutineScope()
     var verification by remember { mutableStateOf(false) }
     var refus by remember { mutableStateOf(false) }
-    Card(Modifier.fillMaxWidth().clickable(enabled = !verification, role = Role.Button) {
+    TuilePlus(Icons.Filled.School, "Formations", modifier, actif = !verification) {
         verification = true
         Avis.montrer(c, "Vérification de votre abonnement en cours…", false)
         portee.launch {
             val permis = withContext(Dispatchers.IO) { Droits.actualiser(c); Droits.abonne(c) }
             verification = false
             if (permis) c.startActivity(Intent(c, EcranFormations::class.java)) else refus = true
-        }
-    }) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Icons.Filled.School, null, tint = Feuille, modifier = Modifier.size(44.dp))
-            Column {
-                Text("Formations", fontWeight = FontWeight.Bold)
-                Text("Modules du Centre, connexion par code WhatsApp. Réservé aux abonnés.", fontSize = 12.sp)
-            }
         }
     }
     if (refus) AlertDialog(

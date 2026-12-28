@@ -212,3 +212,5 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
 - Version 1.31 : page Web du bulletin avec connexion, CNIB et abonnement du parent ; paiement PI-SPI (manuel, confirmé dans SAWALI) à côté de PawaPay.
 - Version 1.32 : second facteur paramétrable dans /admin (TOTP + codes de secours), entrée par le compte Google désigné (POLLENI_SUPER_ADMIN_GOOGLE), logos PawaPay et PI-SPI sur les pages de connexion.
 - Version 1.33 : double authentification facultative du compte (activée sur la page Web du parent, demandée aussi par l'application) ; réinitialisation par le super-administrateur.
+- Version 1.34 : page de connexion sur fond blanc ; Formations et Pièce d'identité sont des icônes de « Plus » comme les autres.
+- Version 1.34 : la flèche « écran précédent » est sur la ligne du titre, à sa gauche.
