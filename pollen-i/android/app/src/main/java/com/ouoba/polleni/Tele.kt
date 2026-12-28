@@ -11,10 +11,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.Locale
+import java.util.Date
+import java.time.LocalDate
+import java.text.SimpleDateFormat
 import org.json.JSONArray
 import org.json.JSONObject
 
-// ===== « Ma Télé » : la page de cours du téléphone affichée sur un téléviseur, après saisie de son code =====
+// ===== « Ma Télé » : de quoi réviser sur grand écran =====
+// Le téléphone dépose le planning, les cours et leurs photos, les évaluations et les échéances ;
+// la télé les parcourt ensuite toute seule. Le journal intime, le portefeuille, l'identité et le compte n'y vont jamais.
 object Tele {
     /** Remplaçable dans les tests : (contexte, méthode, chemin, corps) -> réponse. */
     internal var transport: (Context, String, String, JSONObject?) -> JSONObject = CompteEnLigne::serveur
@@ -35,7 +41,7 @@ object Tele {
     private fun retenir(c: Context, id: String, son: String) {
         memoire(c).edit().putString("id", id).putString("code", son).apply()
         reliee = id; code = son
-        if (diffuse) Miroir.demarrer(c)
+        dernier = ""
     }
 
     /** Relit la télé du téléphone ; à défaut (nouveau téléphone), celle gardée dans le compte. */
@@ -43,8 +49,7 @@ object Tele {
         actif = memoire(c).getBoolean("actif", true)
         reliee = memoire(c).getString("id", "")!!
         code = memoire(c).getString("code", "")!!
-        if (diffuse) Miroir.demarrer(c)
-        else if (reliee.isEmpty()) {
+        if (reliee.isEmpty()) {
             val app = c.applicationContext
             Thread { runCatching { retrouver(app) } }.start()
         }
@@ -64,7 +69,7 @@ object Tele {
     fun choisirActif(c: Context, oui: Boolean) {
         memoire(c).edit().putBoolean("actif", oui).apply()
         actif = oui
-        if (diffuse) Miroir.demarrer(c)
+        dernier = ""
     }
 
     /** Retire la télé du compte et du téléphone. */
@@ -74,29 +79,79 @@ object Tele {
         retenir(c, "", "")
     }
 
-    /** La télé regarde-t-elle en ce moment ? */
-    fun allumee(c: Context): Boolean = transport(c, "GET", "/api/tv/mienne", null).optBoolean("allumee")
+    private var dernier = ""                 // empreinte du dernier dépôt : rien n'est renvoyé si rien n'a changé
+    private const val PAGES_MAX = 150
 
-    /** Envoie ce que la télé doit montrer ; rend faux si elle est éteinte. */
-    fun envoyer(c: Context, vue: JSONObject): Boolean {
+    private fun empreinte(texte: String) = Integer.toHexString(texte.hashCode())
+
+    /** Ce que la télé reçoit, et la façon de fabriquer chaque photo dont elle a besoin. */
+    internal suspend fun dossier(c: Context, base: Acces): Pair<JSONObject, Map<String, () -> String>> {
+        val photos = LinkedHashMap<String, () -> String>()
+        fun photo(prefixe: String, nom: String, traits: List<Trait> = emptyList()): String {
+            val fichier = File(dossierCours(c), nom)
+            if (nom.isBlank() || !fichier.isFile || photos.size >= PAGES_MAX) return ""
+            val cle = prefixe + "-" + empreinte(nom + fichier.length() + traits)
+            photos[cle] = { image(fichier, traits) }
+            return cle
+        }
+        fun <T> liste(elements: List<T>, faire: (T) -> JSONObject) = JSONArray(elements.map(faire))
+        base.rangerQuestions()
+        val reponses = base.lireReponses().groupBy { it.questionId }
+        val semaine = semaineDe()
+        val o = JSONObject()
+        o.put("matieres", liste(base.lireMatieres()) { JSONObject().put("id", it.id).put("nom", it.nom) })
+        o.put("planning", liste(base.lireSeances()) { s ->
+            val statut = if (s.statutSemaine != semaine) "" else when (s.statut) { Statut.FAITE -> "faite"; Statut.MANQUEE -> "manquee"; else -> "" }
+            JSONObject().put("jour", s.jour).put("debut", s.debut).put("fin", s.fin).put("matiere", s.matiereId).put("statut", statut)
+        })
+        o.put("cours", liste(base.lireCours().sortedWith(compareBy({ it.matiereId }, { it.ajouteLe })).takeLast(PAGES_MAX)) { p ->
+            val marques = Marques.lire(p.marques)
+            JSONObject().put("id", p.id).put("matiere", p.matiereId).put("chapitre", p.chapitre).put("note", p.note).put("texte", p.texte.take(8000))
+                .put("image", photo("p${p.id}", p.fichier, marques.traits))
+                .put("surlignes", JSONArray(marques.surlignes.take(100).map { JSONArray().put(it.debut).put(it.fin).put(it.couleur).put(it.note) }))
+        })
+        val series = base.lireQuestions().groupBy { it.epreuveId }.values.sortedByDescending { serie -> serie.minOf { it.creeLe } }.take(30)
+        o.put("evaluations", liste(series) { serie ->
+            JSONObject().put("matiere", serie.first().matiereId).put("date", jourMois(serie.minOf { it.creeLe }))
+                .put("questions", liste(serie) { q ->
+                    val x = JSONObject().put("q", q.question).put("schema", photo("q${q.id}", q.schema))
+                    // La correction ne part qu'après la réponse : la télé ne doit pas souffler
+                    val r = reponses[q.id]?.maxByOrNull { it.quand }
+                    if (r == null) x.put("note", JSONObject.NULL)
+                    else x.put("note", r.note).put("reponse", r.texte).put("commentaire", r.commentaire).put("corrige", r.corrige)
+                })
+        })
+        o.put("echeances", liste(base.lireEcheances().sortedBy { it.jour }.take(30)) {
+            val d = LocalDate.ofEpochDay(it.jour)
+            JSONObject().put("titre", it.titre).put("categorie", it.categorie).put("date", "%02d/%02d".format(d.dayOfMonth, d.monthValue))
+        })
+        o.put("medicaments", liste(base.lireMedicaments()) { JSONObject().put("nom", it.nom).put("dose", it.dose).put("heures", it.heures) })
+        return o to photos
+    }
+
+    private fun jourMois(ms: Long) = SimpleDateFormat("dd/MM", Locale.FRANCE).format(Date(ms))
+
+    /** Dépose ce qui a changé, puis les photos que la télé n'a pas encore. Rend vrai si quelque chose est parti. */
+    suspend fun synchroniser(c: Context, base: Acces = Espaces.base(c).acces()): Boolean {
         val id = reliee
-        if (id.isEmpty()) return false
-        return try {
-            transport(c, "PUT", "/api/tv/$id/vue", vue).optBoolean("allumee", true)
+        if (id.isEmpty() || !actif) return false
+        val (contenu, photos) = dossier(c, base)
+        val marque = id + empreinte(contenu.toString())
+        if (marque == dernier) return false
+        try {
+            val r = transport(c, "PUT", "/api/tv/$id/dossier", JSONObject().put("dossier", contenu).put("images", JSONArray(photos.keys.toList())))
+            val manquantes = r.optJSONArray("manquantes") ?: JSONArray()
+            for (i in 0 until manquantes.length()) {
+                val cle = manquantes.getString(i)
+                val image = photos[cle]?.invoke().orEmpty()
+                if (image.isNotEmpty()) transport(c, "PUT", "/api/tv/$id/image/$cle", JSONObject().put("image", image))
+            }
         } catch (e: IllegalStateException) {
             if (e.message?.contains("reliée") == true) retenir(c, "", "")
             throw e
         }
-    }
-
-    /** Ce que la télé montre : le texte avec ses surlignages, ou la photo avec ses dessins ; une illustration montre les deux. */
-    fun vue(c: Context, titre: String, page: Cours, photo: Boolean, position: Int = 0): JSONObject {
-        val marques = Marques.lire(page.marques)
-        val illustration = page.note == "Illustration de Liluvine"
-        val image = if ((photo || illustration) && page.fichier.isNotBlank()) image(File(dossierCours(c), page.fichier), marques.traits) else ""
-        val texte = if (photo && image.isNotEmpty()) "" else page.texte.take(20000)
-        return JSONObject().put("titre", titre.take(200)).put("texte", texte).put("image", image).put("position", position)
-            .put("surlignes", JSONArray(if (texte.isEmpty()) emptyList() else marques.surlignes.take(300).map { JSONArray().put(it.debut).put(it.fin).put(it.couleur) }))
+        dernier = marque
+        return true
     }
 
     /** La photo et ses dessins en un seul JPEG, assez léger pour le serveur. */

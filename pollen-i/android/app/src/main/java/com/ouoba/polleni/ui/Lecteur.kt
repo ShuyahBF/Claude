@@ -87,16 +87,6 @@ internal fun Lecteur(pages: List<Cours>, depart: Int, ecriture: Boolean, avecPho
         LaunchedEffect(Unit) { Tele.charger(contexte) }
         if (fenetreTele) FenetreTele { fenetreTele = false }
         val enGrand = aExpliquer.isEmpty() && !reserve && !fenetreTele        // sinon la télé recopie l'écran, fenêtre comprise
-        DisposableEffect(enGrand) { Miroir.lecture = enGrand; onDispose { Miroir.lecture = false } }
-        LaunchedEffect(Tele.reliee, Tele.actif, page.id, page.texte, page.marques, photo, defile, enGrand) {
-            if (!Tele.diffuse || !enGrand) return@LaunchedEffect
-            surTele = "Envoi à la télé…"
-            delay(400)
-            surTele = runCatching {
-                withContext(Dispatchers.IO) { Tele.envoyer(contexte, Tele.vue(contexte, page.chapitre.ifBlank { matiere.ifBlank { "Page De Cours" } }, page, photo && avecPhoto, defile)) }
-                "✓ Affiché sur la télé"
-            }.getOrElse { erreurTele(it) }
-        }
         fun garder(m: Marques) {
             enregistrer(page.copy(marques = m.ecrire()))
             enregistreLe = SimpleDateFormat("HH:mm:ss", Locale.FRANCE).format(Date())
@@ -153,13 +143,6 @@ internal fun Lecteur(pages: List<Cours>, depart: Int, ecriture: Boolean, avecPho
                         if (photo && avecPhoto) PagePhoto(page, ecriture, ::garder) else PageTexte(page, ecriture, taille, ::garder) { passage ->
                             if (Platinium.ouvert(contexte)) aExpliquer = passage else reserve = true
                         }
-                    }
-                }
-                if (Tele.diffuse) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("📺 $surTele", Modifier.weight(1f), fontSize = 12.sp, color = Marine)
-                    if (!photo) {
-                        IconButton(enabled = defile > 0, onClick = { defile-- }) { Icon(Icons.Filled.KeyboardArrowUp, "Remonter le texte sur la télé") }
-                        IconButton(enabled = defile < 200, onClick = { defile++ }) { Icon(Icons.Filled.KeyboardArrowDown, "Descendre le texte sur la télé") }
                     }
                 }
                 if (enregistreLe.isNotEmpty()) Text("✓ Enregistré automatiquement à $enregistreLe", color = Color(0xFF2E7D32), fontSize = 12.sp,

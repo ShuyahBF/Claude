@@ -170,6 +170,25 @@ class DepotMemoire:
             self.comptes, self.blocs, self.codes = {}, {}, {}
         return self.comptes
 
+    async def lire_tele_fiche(self, id_):
+        f = self.__dict__.setdefault("tele_fiches", {}).get(id_)
+        return None if f is None else dict(f)
+
+    async def ecrire_tele_fiche(self, fiche):
+        self.__dict__.setdefault("tele_fiches", {})[fiche["_id"]] = dict(fiche)
+
+    async def garder_tele_fiches(self, tele, gardees, expire):
+        fiches = self.__dict__.setdefault("tele_fiches", {})
+        for i in [i for i, f in fiches.items() if f["tele"] == tele and i not in gardees]:
+            del fiches[i]
+        return {i for i, f in fiches.items() if f["tele"] == tele}
+
+    async def compter_tele_fiches(self, tele):
+        return sum(1 for f in self.__dict__.setdefault("tele_fiches", {}).values() if f["tele"] == tele)
+
+    async def effacer_tele_fiches(self, tele):
+        await self.garder_tele_fiches(tele, set(), None)
+
     async def lire_tele(self, id_):
         f = self.__dict__.setdefault("teles", {}).get(id_)
         return None if f is None else dict(f, comptes=list(f["comptes"]))
@@ -273,6 +292,7 @@ class DepotMongo:
         from motor.motor_asyncio import AsyncIOMotorClient
         bd = AsyncIOMotorClient(adresse, tz_aware=True)[base]
         self.table = bd["suivis"]
+        self.tele_fiches = bd["tele_fiches"]                  # révisions déposées pour la télé (30 jours)
         self.teles = bd["teles"]                             # téléviseurs et leur code, gardés pour toujours
         self.presse = bd["presse"]                           # une seule fiche : le dernier passage des actualités
         self.compteurs = bd["compteurs"]                     # quotas (lecture des pages)
@@ -293,6 +313,8 @@ class DepotMongo:
         await self.partages.create_index([("classe", 1), ("le", -1)])
         await self.comptes.create_index("identite.empreinte", sparse=True)
         await self.journal.create_index("le")
+        await self.tele_fiches.create_index("tele")
+        await self.tele_fiches.create_index("expire", expireAfterSeconds=0)
         await self.teles.create_index("code", unique=True)     # un code n'est jamais donné deux fois
 
     async def creer(self, fiche):
@@ -411,6 +433,23 @@ class DepotMongo:
             await self.partages.delete_many({"_id": {"$in": [e["_id"] for e in trop]}})
 
     # ----- Comptes des apprenants -----
+    async def lire_tele_fiche(self, id_):
+        return await self.tele_fiches.find_one({"_id": id_})
+
+    async def ecrire_tele_fiche(self, fiche):
+        await self.tele_fiches.replace_one({"_id": fiche["_id"]}, fiche, upsert=True)
+
+    async def garder_tele_fiches(self, tele, gardees, expire):
+        await self.tele_fiches.delete_many({"tele": tele, "_id": {"$nin": list(gardees)}})
+        await self.tele_fiches.update_many({"tele": tele}, {"$set": {"expire": expire}})
+        return {f["_id"] async for f in self.tele_fiches.find({"tele": tele}, {"_id": 1})}
+
+    async def compter_tele_fiches(self, tele):
+        return await self.tele_fiches.count_documents({"tele": tele})
+
+    async def effacer_tele_fiches(self, tele):
+        await self.tele_fiches.delete_many({"tele": tele})
+
     async def lire_tele(self, id_):
         return await self.teles.find_one({"_id": id_})
 
