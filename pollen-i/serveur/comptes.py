@@ -32,6 +32,10 @@ class Identifiants(BaseModel):
     preuve: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
+class Connexion(Identifiants):
+    totp: str = Field("", max_length=20)     # second facteur, si le compte l'a activé
+
+
 class Creation(Identifiants):
     accord_parent: bool             # déclaré par l'apprenant : non vérifiable
 
@@ -120,10 +124,21 @@ def monter_comptes(app: FastAPI, base, transport=None):
                                      "cree_le": datetime.now(timezone.utc).isoformat(), "version": 0, "sessions": []})
 
     @app.post("/api/comptes/connexion")
-    async def connexion(d: Identifiants):
+    async def connexion(d: Connexion):
         identifiant = normaliser(d.identifiant)
         compte = await (await base()).chercher_compte("identifiant", identifiant)
+        cle_secours = identifiant + "|2fa"                           # essais du second facteur comptés à part
         verifier(compte, d.preuve, identifiant)
+        if (compte.get("totp") or {}).get("secret"):
+            if not d.totp:
+                return {"second_facteur": True}
+            essais = [t for t in echecs.get(cle_secours, []) if time.time() - t < BLOCAGE_S]
+            if len(essais) >= ECHECS_MAX:
+                raise HTTPException(429, "Trop d'essais : réessayez dans 15 minutes.")
+            if not await app.state.second_facteur_compte(compte, d.totp):
+                echecs[cle_secours] = essais + [time.time()]
+                raise HTTPException(401, "Code de l'application d'authentification incorrect.")
+            echecs.pop(cle_secours, None)
         return await ouvrir_session(compte)
 
     @app.get("/api/comptes/moi")

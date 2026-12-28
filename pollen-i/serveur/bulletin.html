@@ -26,13 +26,14 @@
 <header>🐝 Pollen-i — <span id="qui">Bulletin</span></header>
 <main>
   <p id="message" role="status">Chargement…</p>
-  <button id="actualiser">🔄 Actualiser</button>
+  <button id="actualiser">🔄 Actualiser</button> <button id="compte-bouton">🔐 Mon Compte</button>
   <section id="acces" hidden>
     <h2>🔐 Accès Du Parent</h2>
     <p id="raison"></p>
     <div id="connexion">
       <input id="ident" placeholder="Mon numéro de téléphone ou e-mail" autocomplete="username">
       <span style="display:flex;gap:6px;align-items:center"><input id="passe" type="password" placeholder="Mot de passe (8 caractères au moins)" autocomplete="current-password"><button type="button" id="oeil" aria-label="Afficher la saisie">👁</button></span>
+      <input id="totp" hidden maxlength="20" autocomplete="one-time-code" placeholder="Code de mon application d'authentification (ou code de secours)">
       <label><input type="checkbox" id="majeur"> J'ai 18 ans ou plus (pour créer mon compte)</label><br>
       <button id="entrer">🔓 Me Connecter</button> <button id="creer">➕ Créer Mon Compte</button>
       <p style="text-align:center">Paiements disponibles</p>
@@ -49,6 +50,8 @@
       <h2>💳 Abonnement</h2>
       <div id="formules"></div>
       <div id="paiement"></div>
+      <h2>🔐 Double Authentification</h2>
+      <div id="double"></div>
       <p><button id="voir">🔄 Voir Le Bulletin</button> <button id="sortir">🚪 Me Déconnecter</button></p>
     </div>
   </section>
@@ -140,9 +143,13 @@ async function connecter(creation) {
   if (creation && !el('majeur').checked) throw new Error('Cochez « J\'ai 18 ans ou plus ».');
   const corps = { identifiant: ident, preuve: await preuve(ident, passe) };
   if (creation) corps.accord_parent = true;
-  sessionStorage.setItem('parent', (await api('POST', creation ? '/api/comptes' : '/api/comptes/connexion', corps)).jeton);
-  el('passe').value = '';
+  if (!creation) corps.totp = el('totp').value.trim();
+  const r = await api('POST', creation ? '/api/comptes' : '/api/comptes/connexion', corps);
+  if (r.second_facteur) { el('totp').hidden = false; el('totp').focus(); dire('Saisissez le code de votre application d\'authentification, puis « Me Connecter ».'); return; }
+  sessionStorage.setItem('parent', r.jeton);
+  el('passe').value = ''; el('totp').value = ''; el('totp').hidden = true;
   await lire();
+  if (!el('acces').hidden) await ouvrirAcces(el('raison').textContent);
 }
 async function ouvrirAcces(raison) {
   el('acces').hidden = false;
@@ -153,6 +160,7 @@ async function ouvrirAcces(raison) {
   let a;
   try { a = await api('GET', '/api/acces'); } catch (e) { sessionStorage.removeItem('parent'); return ouvrirAcces(raison); }
   if (!a.connecte) { sessionStorage.removeItem('parent'); return ouvrirAcces(raison); }
+  await double();
   el('piece').textContent = a.niveau === 'adulte' ? '✔ CNIB validée.' : a.statut === 'a_verifier' ? '⏳ En attente de vérification.' : (a.raisons || []).join(' ') || 'Aucune pièce envoyée.';
   try {
     const o = await api('GET', '/api/abonnement');
@@ -166,6 +174,32 @@ async function ouvrirAcces(raison) {
     if (a.abonne) el('formules').prepend('✔ Abonnement en cours.');
   } catch (e) { el('formules').textContent = e.message; }
 }
+// Double authentification : facultative, au choix du parent
+async function double() {
+  const e = await api('GET', '/api/comptes/second-facteur'), z = el('double'), champ = document.createElement('input'), p = document.createElement('p');
+  champ.maxLength = 20; champ.autocomplete = 'one-time-code';
+  p.textContent = e.actif ? '✔ Activée · codes de secours restants : ' + e.secours_restants : 'Désactivée. Activez-la pour qu\'un mot de passe volé ne suffise pas.';
+  if (e.actif) {
+    champ.placeholder = 'Code actuel';
+    z.replaceChildren(p, champ, bouton('✖ Désactiver', faire('Désactivation en cours…', async () => {
+      await api('POST', '/api/comptes/second-facteur/desactiver', { code: champ.value.trim() }); dire('✅ Double authentification désactivée.'); await double();
+    })));
+  } else z.replaceChildren(p, bouton('✔ Activer', faire('Préparation en cours…', async () => {
+    const s = await api('POST', '/api/comptes/second-facteur/preparer');
+    const image = document.createElement('img'); image.src = s.qr; image.alt = 'QR code à scanner';
+    const lien = document.createElement('a'); lien.href = s.adresse; lien.textContent = 'Sur ce téléphone : ajouter à mon application';
+    const cle = document.createElement('p'); cle.textContent = '1. Scannez avec Google Authenticator (ou équivalent), ou saisissez la clé : ' + s.secret;
+    champ.placeholder = '2. Code à 6 chiffres affiché'; champ.inputMode = 'numeric';
+    z.replaceChildren(cle, image, lien, champ, bouton('✔ Confirmer', faire('Vérification en cours…', async () => {
+      const r = await api('POST', '/api/comptes/second-facteur/activer', { code: champ.value.trim() });
+      const liste = document.createElement('pre'); liste.textContent = r.codes_de_secours.join('\n');
+      const note = document.createElement('p'); note.textContent = 'Notez ces codes de secours : ils ne seront plus affichés.';
+      z.replaceChildren(note, liste, bouton('✔ Je Les Ai Notés', faire('Actualisation…', async () => { await double(); dire('✅ Double authentification activée.'); })));
+    })));
+    dire('Scannez le QR code puis saisissez le code.');
+  })));
+}
+el('compte-bouton').onclick = faire('Ouverture…', async () => { await ouvrirAcces('Mon compte de parent.'); dire('Mon compte.'); });
 function bouton(texte, action) { const b = document.createElement('button'); b.textContent = texte; b.onclick = action; return b; }
 async function suivreAchat(numero) {
   const s = (await api('POST', '/api/abonnement/verifier', { deposit_id: numero })).statut;

@@ -89,6 +89,7 @@ function fiche(id) {
     <p><input id="motif" placeholder="Motif (refus)" maxlength="200"></p>
     <button class="vert" data-a="valider">✔ Valider</button><button data-a="forcer">⚡ Forcer</button><button class="rouge" data-a="refuser">✖ Refuser / Retirer</button>
     <button class="clair" data-a="${c.dispense ? "exiger_abonnement" : "dispenser"}">${c.dispense ? "💳 Exiger L'abonnement" : "🎁 Dispenser D'abonnement"}</button>
+    <button class="clair" data-a="reinitialiser_2fa">🔐 Réinitialiser Le Second Facteur</button>
     <button class="clair" data-a="">✕ Fermer</button>`;
   if (c.niveau === "adulte") $("niveau").value = "adulte";
   const voir = d.querySelector("#photo button");

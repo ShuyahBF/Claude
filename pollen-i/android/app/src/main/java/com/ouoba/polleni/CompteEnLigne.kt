@@ -33,6 +33,9 @@ fun decider(connue: Int, serveur: Int, modifie: Boolean, vide: Boolean): Action 
     else -> Action.CHOISIR                       // les deux côtés ont changé : l'apprenant décide, rien n'est écrasé
 }
 
+/** Le compte a la double authentification : il faut le code de l'application d'authentification. */
+class SecondFacteurRequis : IllegalStateException("Saisissez le code de votre application d'authentification, puis recommencez.")
+
 object Chiffre {
     private fun deriver(motDePasse: String, sel: String): ByteArray =
         SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(PBEKeySpec(motDePasse.toCharArray(), sel.toByteArray(), 210_000, 256)).encoded
@@ -202,12 +205,14 @@ object CompteEnLigne {
     }
 
     /** Création ou connexion : garde la session et la clé de chiffrement (protégée par le coffre du téléphone). */
-    suspend fun entrer(c: Context, saisie: String, motDePasse: String, creation: Boolean, accordParent: Boolean) = withContext(Dispatchers.IO) {
+    suspend fun entrer(c: Context, saisie: String, motDePasse: String, creation: Boolean, accordParent: Boolean, totp: String = "") = withContext(Dispatchers.IO) {
         val id = Chiffre.normaliser(saisie) ?: error("Saisissez un e-mail ou un numéro de téléphone.")
         check(motDePasse.length >= 8) { "Le mot de passe doit avoir au moins 8 caractères." }
         val corps = JSONObject().put("identifiant", id).put("preuve", Chiffre.preuve(id, motDePasse))
-        if (creation) corps.put("accord_parent", accordParent)
-        ouvrirSession(c, exiger(appeler(c, "POST", if (creation) "/api/comptes" else "/api/comptes/connexion", corps)))
+        if (creation) corps.put("accord_parent", accordParent) else if (totp.isNotBlank()) corps.put("totp", totp.trim())
+        val reponse = exiger(appeler(c, "POST", if (creation) "/api/comptes" else "/api/comptes/connexion", corps))
+        if (reponse.optBoolean("second_facteur")) throw SecondFacteurRequis()
+        ouvrirSession(c, reponse)
         memoire(c).edit().putString("cle", Coffre.chiffrer(Base64.encodeToString(Chiffre.cle(id, motDePasse), Base64.NO_WRAP))).apply()
     }
 

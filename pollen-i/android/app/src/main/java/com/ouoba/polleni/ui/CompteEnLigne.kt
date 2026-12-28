@@ -53,12 +53,16 @@ fun EcranCompte() {
     var google by remember { mutableStateOf("") }                  // e-mail Google lié
     var googleDisponible by remember { mutableStateOf(false) }
     var confirmation by remember { mutableStateOf("") }            // « delier » ou « supprimer » : mot de passe redemandé
+    var demanderCode by remember { mutableStateOf(false) }         // double authentification activée sur ce compte
+    var totp by remember { mutableStateOf("") }
     fun message(t: String) = Avis.montrer(contexte, t, true)
 
     fun faire(annonce: String, travail: suspend () -> String) = portee.launch {
         occupe = true
         message(annonce)
-        message(runCatching { travail() }.getOrElse { if (it is IllegalStateException) it.message ?: "Impossible." else "Impossible : vérifiez la connexion Internet." })
+        message(runCatching { travail() }.getOrElse {
+            if (it is SecondFacteurRequis) demanderCode = true
+            if (it is IllegalStateException) it.message ?: "Impossible." else "Impossible : vérifiez la connexion Internet." })
         occupe = false
         tour++
     }
@@ -93,8 +97,9 @@ fun EcranCompte() {
                         else faire("Création du compte en cours…") { CompteEnLigne.entrer(contexte, identifiant, motDePasse, true, accord); CompteEnLigne.synchroniser(contexte) }
                     }) { Icon(Icons.Filled.PersonAdd, null); Text(" Créer Mon Compte") }
                 } else {
+                    if (demanderCode) Champ(totp, { totp = it }, "Code de l'application d'authentification (ou de secours)", Icons.Filled.Security, "123456")
                     Button(modifier = Modifier.fillMaxWidth(), enabled = !occupe, onClick = {
-                        faire("Connexion en cours…") { CompteEnLigne.entrer(contexte, identifiant, motDePasse, false, false); CompteEnLigne.synchroniser(contexte) }
+                        faire("Connexion en cours…") { CompteEnLigne.entrer(contexte, identifiant, motDePasse, false, false, totp); CompteEnLigne.synchroniser(contexte) }
                     }) { Icon(Icons.Filled.Login, null); Text(" Me Connecter") }
                     if (googleDisponible) {
                         HorizontalDivider()
@@ -115,8 +120,9 @@ fun EcranCompte() {
             if (!CompteEnLigne.cleConnue(contexte)) {
                 // Connexion par Google sur un nouveau téléphone : le mot de passe est nécessaire pour déchiffrer
                 ChampMotDePasse(motDePasse, { motDePasse = it }, "Mot de passe du compte, pour lire vos données")
+                if (demanderCode) Champ(totp, { totp = it }, "Code de l'application d'authentification (ou de secours)", Icons.Filled.Security, "123456")
                 Button(modifier = Modifier.fillMaxWidth(), enabled = !occupe && motDePasse.isNotEmpty(), onClick = {
-                    faire("Vérification en cours…") { CompteEnLigne.entrer(contexte, CompteEnLigne.identifiant(contexte), motDePasse, false, false); CompteEnLigne.synchroniser(contexte) }
+                    faire("Vérification en cours…") { CompteEnLigne.entrer(contexte, CompteEnLigne.identifiant(contexte), motDePasse, false, false, totp); CompteEnLigne.synchroniser(contexte) }
                 }) { Icon(Icons.Filled.LockOpen, null); Text(" Déverrouiller Mes Données") }
             } else {
                 val quand = CompteEnLigne.derniere(contexte)
