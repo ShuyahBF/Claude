@@ -48,6 +48,12 @@ class Modele(application: Application) : AndroidViewModel(application) {
     suspend fun composer(c: android.content.Context, matiere: Matiere, theme: String, pages: List<Cours>, nombre: Int, classe: String, niveau: String) =
         Epreuves.composer(c, acces, matiere, theme, pages, nombre, classe, niveau)
     fun enregistrer(q: Question) = viewModelScope.launch { acces.enregistrer(q) }
+    /** Question à schéma : elle forme à elle seule une évaluation. */
+    suspend fun ajouterSchema(matiere: Matiere, theme: String, fichier: String, question: String, attendu: String) {
+        val maintenant = System.currentTimeMillis()
+        acces.creerEpreuve(matiere.id, maintenant, listOf(Question(matiereId = matiere.id, theme = theme, question = question, attendu = attendu,
+            creeLe = maintenant, schema = fichier)))
+    }
     fun enregistrer(r: Reponse) = viewModelScope.launch { acces.enregistrer(r) }
     fun supprimer(q: Question) = viewModelScope.launch { acces.supprimer(q) }
     val positions = acces.positions().stateIn(viewModelScope, partage, emptyList())

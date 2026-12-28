@@ -173,6 +173,7 @@ data class Question(
     val attendu: String = "",
     val creeLe: Long,
     @ColumnInfo(defaultValue = "0") val epreuveId: Long = 0,       // évaluation à laquelle la question appartient
+    @ColumnInfo(defaultValue = "") val schema: String = "",        // image d'un schéma à annoter (formule PLATINIUM)
 )
 
 /** Une évaluation : une série de questions posée à un moment donné sur une matière. */
@@ -308,7 +309,7 @@ interface Acces {
 }
 
 /** La base de données du téléphone. */
-@Database(entities = [Profil::class, Matiere::class, Creneau::class, Seance::class, Cours::class, Position::class, Echeance::class, Source::class, Article::class, Medicament::class, Prise::class, Entree::class, Question::class, Reponse::class, Epreuve::class], version = 8, exportSchema = false)
+@Database(entities = [Profil::class, Matiere::class, Creneau::class, Seance::class, Cours::class, Position::class, Echeance::class, Source::class, Article::class, Medicament::class, Prise::class, Entree::class, Question::class, Reponse::class, Epreuve::class], version = 9, exportSchema = false)
 abstract class Base : RoomDatabase() {
     abstract fun acces(): Acces
 
@@ -330,6 +331,11 @@ abstract class Base : RoomDatabase() {
         /** Version 8 : surlignages, notes et dessins sur les pages de cours. */
         val MIGRATION_7_8 = object : Migration(7, 8) {
             override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE Cours ADD COLUMN marques TEXT NOT NULL DEFAULT ''")
+        }
+
+        /** Version 9 : questions accompagnées d'un schéma. */
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE Question ADD COLUMN `schema` TEXT NOT NULL DEFAULT ''")
         }
 
         val MIGRATION_6_7 = object : Migration(6, 7) {
@@ -375,7 +381,7 @@ abstract class Base : RoomDatabase() {
         }
 
         private fun construire(contexte: Context, nom: String) = Room.databaseBuilder(contexte.applicationContext, Base::class.java, nom)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8).build()
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9).build()
 
         /** MA base : une seule connexion pour toute l'application (alertes et travaux de fond s'en servent toujours). */
         fun ouvrir(contexte: Context): Base = instance ?: synchronized(this) {

@@ -107,8 +107,10 @@ object Donnees {
     /** Vrai si l'apprenant n'a encore rien saisi (les médias d'actualités, ajoutés tout seuls, ne comptent pas). */
     fun vide(export: String): Boolean = JSONObject(export).getJSONObject("tables").let { t -> TABLES.filter { it != "Source" }.all { t.getJSONArray(it).length() == 0 } }
 
-    fun photos(export: String): List<String> = JSONObject(export).getJSONObject("tables").getJSONArray("Cours").let { l ->
-        (0 until l.length()).map { l.getJSONObject(it).getString("fichier") }.filter { Regex("[A-Za-z0-9._-]{1,80}").matches(it) }
+    fun photos(export: String): List<String> = JSONObject(export).getJSONObject("tables").let { t ->
+        val cours = t.getJSONArray("Cours").let { l -> (0 until l.length()).map { l.getJSONObject(it).getString("fichier") } }
+        val schemas = t.optJSONArray("Question")?.let { l -> (0 until l.length()).map { l.getJSONObject(it).optString("schema") } } ?: emptyList()
+        (cours + schemas).filter { Regex("[A-Za-z0-9._-]{1,80}").matches(it) }.distinct()
     }
 
     /** Remplace les données d'un seul bloc (tout ou rien). */

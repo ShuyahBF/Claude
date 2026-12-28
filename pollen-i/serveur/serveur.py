@@ -30,6 +30,7 @@ from abonnement import monter_abonnement
 from droits import monter_droits
 from identite import monter_identite
 from partage import monter_partage
+from platinium import monter_platinium
 from comptes import monter_comptes
 from depot import DepotMongo
 from evaluation import monter_evaluation
@@ -103,6 +104,7 @@ def creer_application(depot=None, transport=None) -> FastAPI:
     monter_droits(app, base, transport)
     monter_identite(app, base, transport)
     monter_partage(app, base)
+    monter_platinium(app, base, transport)
 
     async def fiche_de(id_: str, jeton: str, roles):
         """Rend la fiche et le rôle (« apprenant » ou « parent ») si le jeton est bon."""

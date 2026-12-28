@@ -114,7 +114,8 @@ fun EcranCours(modele: Modele) {
     ouvert?.let { c -> if (lectureSeule) FenetreLecture(c) { ouvert = null } else FenetrePage(c, matieres, modele) { ouvert = null } }
     plein?.let { depart ->
         Lecteur(pages, pages.indexOfFirst { it.id == depart }.coerceAtLeast(0), ecriture = !lectureSeule && !Espaces.enfant(),
-            avecPhoto = !lectureSeule && !Espaces.enfant(), enregistrer = { modele.enregistrer(it) }) { plein = null }
+            avecPhoto = !lectureSeule && !Espaces.enfant(), enregistrer = { modele.enregistrer(it) },
+            matiere = matieres.firstOrNull { it.id == matiere }?.nom ?: "", classe = modele.profil.value?.profil?.classe ?: "") { plein = null }
     }
 }
 

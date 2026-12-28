@@ -1,5 +1,8 @@
 package com.ouoba.polleni.ui
 
+import kotlinx.coroutines.launch
+import android.net.Uri
+import android.content.Intent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -62,24 +65,53 @@ private val NOMS_CRAYONS = listOf("rouge", "bleu", "vert", "noir")
 
 /** « ecriture » faux : classe ou espace d'un enfant, on lit seulement. « avecPhoto » faux : pas de photo chez ce lecteur. */
 @Composable
-internal fun Lecteur(pages: List<Cours>, depart: Int, ecriture: Boolean, avecPhoto: Boolean, enregistrer: (Cours) -> Unit, fermer: () -> Unit) =
+internal fun Lecteur(pages: List<Cours>, depart: Int, ecriture: Boolean, avecPhoto: Boolean, enregistrer: (Cours) -> Unit,
+                     matiere: String = "", classe: String = "", fermer: () -> Unit) =
     Dialog(onDismissRequest = fermer, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         var rang by remember { mutableIntStateOf(depart) }
         var photo by remember { mutableStateOf(false) }
         var taille by remember { mutableIntStateOf(18) }
         var enregistreLe by remember { mutableStateOf("") }
+        var aExpliquer by remember { mutableStateOf("") }          // passage choisi
+        var reserve by remember { mutableStateOf(false) }          // fonction PLATINIUM demandée sans la formule
+        var dessine by remember { mutableStateOf(false) }          // illustration en cours
+        val contexte = LocalContext.current
+        val portee = rememberCoroutineScope()
         val page = pages.getOrNull(rang.coerceIn(0, maxOf(0, pages.size - 1)))
         if (page == null) { fermer(); return@Dialog }
         fun garder(m: Marques) {
             enregistrer(page.copy(marques = m.ecrire()))
             enregistreLe = SimpleDateFormat("HH:mm:ss", Locale.FRANCE).format(Date())
         }
+        if (aExpliquer.isNotEmpty()) FenetreExplication(page, matiere, classe, aExpliquer, ::garder) { aExpliquer = "" }
+        if (reserve) AlertDialog(onDismissRequest = { reserve = false }, title = { Text("Formule PLATINIUM") },
+            text = { Text("Les explications (Liluvine, groupe de révision, parents) et les illustrations sont réservées à la formule PLATINIUM : Plus → Abonnement.") },
+            confirmButton = { TextButton(onClick = { reserve = false }) { Text("✓ Compris") } })
         Surface(Modifier.fillMaxSize(), color = Color.White) {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().background(Marine).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = fermer) { Icon(Icons.Filled.Close, "Fermer le plein écran", tint = Color.White) }
                     Text(page.chapitre.ifBlank { "Page De Cours" }, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (ecriture) IconButton(enabled = !dessine && page.texte.isNotBlank(), onClick = {
+                        if (!Platinium.ouvert(contexte)) reserve = true else {
+                            dessine = true
+                            Avis.montrer(contexte, "Liluvine dessine l'illustration…", false)
+                            portee.launch {
+                                val dit = runCatching {
+                                    val (fichier, legende) = withContext(Dispatchers.IO) {
+                                        val s = Platinium.schema(contexte, matiere.ifBlank { "Cours" }, classe, page.texte, false)
+                                        Platinium.dessiner(contexte, s) to (s.optString("titre") + "\n" + s.optString("legende"))
+                                    }
+                                    enregistrer(Cours(matiereId = page.matiereId, chapitre = page.chapitre, fichier = fichier, texte = legende.trim(),
+                                        note = "Illustration de Liluvine", ajouteLe = System.currentTimeMillis()))
+                                    "✓ Illustration ajoutée aux pages de ce cours."
+                                }.getOrElse { if (it is IllegalStateException) it.message ?: "Impossible." else "Impossible : vérifiez la connexion Internet." }
+                                Avis.montrer(contexte, dit, true)
+                                dessine = false
+                            }
+                        }
+                    }) { Icon(Icons.Filled.AutoAwesome, "Illustrer cette page (PLATINIUM)", tint = if (page.texte.isBlank()) Color.Gray else Miel) }
                     if (!photo) {
                         TextButton(onClick = { taille = maxOf(12, taille - 2) }) { Text("A−", color = Color.White, fontSize = 16.sp) }
                         TextButton(onClick = { taille = minOf(34, taille + 2) }) { Text("A+", color = Color.White, fontSize = 20.sp) }
@@ -99,7 +131,9 @@ internal fun Lecteur(pages: List<Cours>, depart: Int, ecriture: Boolean, avecPho
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     key(page.id) {
-                        if (photo && avecPhoto) PagePhoto(page, ecriture, ::garder) else PageTexte(page, ecriture, taille, ::garder)
+                        if (photo && avecPhoto) PagePhoto(page, ecriture, ::garder) else PageTexte(page, ecriture, taille, ::garder) { passage ->
+                            if (Platinium.ouvert(contexte)) aExpliquer = passage else reserve = true
+                        }
                     }
                 }
                 if (enregistreLe.isNotEmpty()) Text("✓ Enregistré automatiquement à $enregistreLe", color = Color(0xFF2E7D32), fontSize = 12.sp,
@@ -115,7 +149,7 @@ internal fun Lecteur(pages: List<Cours>, depart: Int, ecriture: Boolean, avecPho
 
 /** Le texte de la page : on sélectionne des mots (appui long), puis on surligne ou on note. */
 @Composable
-private fun PageTexte(page: Cours, ecriture: Boolean, taille: Int, garder: (Marques) -> Unit) {
+private fun PageTexte(page: Cours, ecriture: Boolean, taille: Int, garder: (Marques) -> Unit, expliquer: (String) -> Unit) {
     val marques = Marques.lire(page.marques)
     var selection by remember { mutableStateOf(TextRange.Zero) }
     var noter by remember { mutableStateOf<Surligne?>(null) }
@@ -162,6 +196,12 @@ private fun PageTexte(page: Cours, ecriture: Boolean, taille: Int, garder: (Marq
                     garder(marques.effacer(zone.first, zone.second))
                 }) { Icon(Icons.Filled.FormatColorReset, "Effacer le surlignage", tint = if (touche != null) Marine else Color.LightGray) }
             }
+            // La sélection (ou le passage surligné touché) peut être expliquée : formule PLATINIUM
+            if (fin > debut || touche != null) OutlinedButton(onClick = {
+                val a = if (fin > debut) debut else touche!!.debut.coerceIn(0, page.texte.length)
+                val b = if (fin > debut) fin else touche!!.fin.coerceIn(a, page.texte.length)
+                expliquer(page.texte.substring(a, b))
+            }) { Icon(Icons.Filled.HelpOutline, null); Text(" Demander Une Explication") }
         }
     }
     noter?.let { cible ->
@@ -179,7 +219,7 @@ private fun PageTexte(page: Cours, ecriture: Boolean, taille: Int, garder: (Marq
 
 /** La photo de la page : pincer pour agrandir, ou crayon pour dessiner par-dessus (l'image d'origine n'est jamais modifiée). */
 @Composable
-private fun PagePhoto(page: Cours, ecriture: Boolean, garder: (Marques) -> Unit) {
+internal fun PagePhoto(page: Cours, ecriture: Boolean, garder: (Marques) -> Unit) {
     val contexte = LocalContext.current
     val image by produceState<android.graphics.Bitmap?>(null, page.fichier) {
         value = withContext(Dispatchers.IO) { lireImage(File(dossierCours(contexte), page.fichier), 1600) }
@@ -242,4 +282,85 @@ private fun Pastille(couleur: Color, nom: String, active: Boolean, choisie: Bool
     Box(Modifier.size(34.dp).background(if (active) couleur else couleur.copy(alpha = 0.3f), CircleShape)
         .border(if (choisie) 3.dp else 1.dp, if (choisie) Marine else Color.Gray, CircleShape)
         .clickable(enabled = active, onClickLabel = nom, role = Role.Button, onClick = toucher))
+}
+
+/** Qui doit expliquer le passage : Liluvine, un groupe de révision (mes classes) ou mes parents. */
+@Composable
+private fun FenetreExplication(page: Cours, matiere: String, classe: String, passage: String, garder: (Marques) -> Unit, fermer: () -> Unit) {
+    val c = LocalContext.current
+    val portee = rememberCoroutineScope()
+    var reponse by remember { mutableStateOf("") }
+    var occupe by remember { mutableStateOf(false) }
+    var groupes by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
+    fun raison(e: Throwable) = if (e is IllegalStateException) e.message ?: "Impossible." else "Impossible : vérifiez la connexion Internet."
+    fun faire(annonce: String, travail: () -> String) {
+        occupe = true
+        Avis.montrer(c, annonce, false)
+        portee.launch {
+            Avis.montrer(c, runCatching { withContext(Dispatchers.IO) { travail() } }.getOrElse { raison(it) }, true)
+            occupe = false
+        }
+    }
+    fun question() = "Peux-tu m'expliquer ce passage${if (matiere.isNotBlank()) " de $matiere" else ""} : « ${passage.take(900)} » ?"
+    // Tout message à un proche porte l'identité de l'apprenant
+    fun whatsapp(texte: String) = portee.launch {
+        val qui = withContext(Dispatchers.IO) { Identite.apprenant(c) }
+        runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/?text=" + Uri.encode(Identite.messageParent(qui, texte))))) }
+            .onFailure { Avis.montrer(c, "WhatsApp est introuvable sur ce téléphone.", true) }
+    }
+    AlertDialog(onDismissRequest = fermer, title = { Text("Demander Une Explication") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("« ${passage.take(300)} »", fontSize = 13.sp, color = Color.Gray)
+                if (reponse.isNotEmpty()) {
+                    Text("🐝 Liluvine", fontWeight = FontWeight.Bold)
+                    Text(reponse)
+                    OutlinedButton(onClick = {
+                        val marques = Marques.lire(page.marques)
+                        val debut = page.texte.indexOf(passage)
+                        if (debut >= 0) {
+                            val avec = marques.touche(debut, debut + passage.length)?.let { marques } ?: marques.surligner(debut, debut + passage.length, 0)
+                            garder(avec.noter(avec.touche(debut, debut + passage.length)!!, reponse.take(1500)))
+                            Avis.montrer(c, "✓ Explication gardée en note.", false)
+                        }
+                    }) { Icon(Icons.Filled.Save, null); Text(" Garder En Note") }
+                } else {
+                    Button(modifier = Modifier.fillMaxWidth(), enabled = !occupe, onClick = {
+                        faire("Liluvine prépare l'explication…") {
+                            reponse = Platinium.expliquer(c, matiere.ifBlank { "Cours" }, classe, page.texte, passage)
+                            "✓ Explication reçue."
+                        }
+                    }) { Text("🐝 À Liluvine") }
+                    Text("Le passage et la page sont envoyés à l'IA pour l'explication.", fontSize = 11.sp, color = Color.Gray)
+                    OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !occupe, onClick = {
+                        faire("Lecture de vos groupes…") {
+                            val l = Classes.appeler(c, "GET", "").getJSONArray("classes")
+                            groupes = (0 until l.length()).map { l.getJSONObject(it).let { g -> g.getString("id") to g.getString("nom") } }
+                            if (l.length() == 0) "Aucun groupe : créez-le ou rejoignez-le dans Plus → Mes Classes." else "Choisissez le groupe."
+                        }
+                    }) { Icon(Icons.Filled.Groups, null); Text(" À Mon Groupe De Révision") }
+                    groupes?.forEach { (id, nom) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(nom, Modifier.weight(1f))
+                            IconButton(enabled = !occupe, onClick = {
+                                faire("Envoi au groupe…") {
+                                    Classes.appeler(c, "POST", "/$id/elements", org.json.JSONObject().put("type", "message").put("titre", "Demande d'explication").put("contenu", question()))
+                                    "✓ Question envoyée au groupe « $nom » : la réponse arrivera dans Mes Classes."
+                                }
+                            }) { Icon(Icons.Filled.Send, "Envoyer la question à $nom", tint = Marine) }
+                            IconButton(enabled = !occupe, onClick = {
+                                faire("Préparation de l'invitation…") {
+                                    val code = Classes.appeler(c, "GET", "/$id").getString("code")
+                                    portee.launch { whatsapp("Rejoins mon groupe de révision « $nom » dans Pollen-i avec le code $code (Plus → Mes Classes).") }
+                                    "✓ Invitation prête dans WhatsApp."
+                                }
+                            }) { Icon(Icons.Filled.PersonAdd, "Inviter par WhatsApp dans $nom", tint = Marine) }
+                        }
+                    }
+                    OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { whatsapp(question()) }) { Icon(Icons.Filled.FamilyRestroom, null); Text(" À Mes Parents (WhatsApp)") }
+                }
+                if (occupe) LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = { TextButton(onClick = fermer) { Icon(Icons.Filled.Close, null); Text(" Fermer") } })
 }
