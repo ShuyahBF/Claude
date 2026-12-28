@@ -44,6 +44,7 @@ data class Cours(
     val note: String = "",
     val ajouteLe: Long,           // date et heure en millisecondes
     @ColumnInfo(defaultValue = "") val texte: String = "",       // texte de la page, lu par l'IA puis relu par l'apprenant
+    @ColumnInfo(defaultValue = "") val marques: String = "",     // surlignages, notes et dessins (voir Marques)
 )
 
 /** Une échéance à ne pas manquer. « jour » = numéro du jour (LocalDate.toEpochDay). */
@@ -307,7 +308,7 @@ interface Acces {
 }
 
 /** La base de données du téléphone. */
-@Database(entities = [Profil::class, Matiere::class, Creneau::class, Seance::class, Cours::class, Position::class, Echeance::class, Source::class, Article::class, Medicament::class, Prise::class, Entree::class, Question::class, Reponse::class, Epreuve::class], version = 7, exportSchema = false)
+@Database(entities = [Profil::class, Matiere::class, Creneau::class, Seance::class, Cours::class, Position::class, Echeance::class, Source::class, Article::class, Medicament::class, Prise::class, Entree::class, Question::class, Reponse::class, Epreuve::class], version = 8, exportSchema = false)
 abstract class Base : RoomDatabase() {
     abstract fun acces(): Acces
 
@@ -326,6 +327,11 @@ abstract class Base : RoomDatabase() {
         }
 
         /** Version 7 : les évaluations (séries de questions) ; les questions déjà là sont rangées ensuite par l'application. */
+        /** Version 8 : surlignages, notes et dessins sur les pages de cours. */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE Cours ADD COLUMN marques TEXT NOT NULL DEFAULT ''")
+        }
+
         val MIGRATION_6_7 = object : Migration(6, 7) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS `Epreuve` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `matiereId` INTEGER NOT NULL, `creeLe` INTEGER NOT NULL)")
@@ -369,7 +375,7 @@ abstract class Base : RoomDatabase() {
         }
 
         private fun construire(contexte: Context, nom: String) = Room.databaseBuilder(contexte.applicationContext, Base::class.java, nom)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build()
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8).build()
 
         /** MA base : une seule connexion pour toute l'application (alertes et travaux de fond s'en servent toujours). */
         fun ouvrir(contexte: Context): Base = instance ?: synchronized(this) {
