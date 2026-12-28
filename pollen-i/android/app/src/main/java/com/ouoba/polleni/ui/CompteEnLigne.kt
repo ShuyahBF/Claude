@@ -188,8 +188,8 @@ fun LogosPaiement() {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         // Fond blanc : le logo PawaPay est noir et doit rester lisible en thème sombre
         listOf(R.drawable.logo_pawapay to "PawaPay", R.drawable.logo_pispi to "PI-SPI").forEach { (image, nom) ->
-            Surface(color = Color.White, shape = RoundedCornerShape(8.dp)) {
-                Image(painterResource(image), nom, Modifier.padding(8.dp).width(110.dp).height(34.dp), contentScale = ContentScale.Fit)
+            Surface(color = Color.White, shape = RoundedCornerShape(6.dp)) {
+                Image(painterResource(image), nom, Modifier.padding(4.dp).width(55.dp).height(17.dp), contentScale = ContentScale.Fit)
             }
         }
     }
