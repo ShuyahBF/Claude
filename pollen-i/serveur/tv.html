@@ -99,7 +99,8 @@ function montrerImage(donnees) {
       el('image').src = image.src;
       return ajuster(el('image'), l, h);
     }
-    var c = el('colonnes'), y = coupure(image), ecart = Math.round(l * 0.04);
+    var c = el('colonnes'), y, ecart = Math.round(l * 0.04);
+    try { y = coupure(image); } catch (e) { y = Math.floor(h / 2); }
     c.width = l * 2 + ecart; c.height = Math.max(y, h - y);
     var trace = c.getContext('2d');
     trace.fillStyle = '#0A1E3D';
@@ -134,7 +135,7 @@ function afficher(v) {
 }
 function interroger() {
   appel('GET', '/api/tv/' + tele.id + '?v=' + version, tele.jeton, function (s, r) {
-    if (s === 404) return nouveauCode();
+    if (s === 404) return window.location.reload();   // la télé repart avec la page la plus récente et un nouveau code
     if (s !== 200) el('etat').textContent = '⚠ Connexion perdue, nouvel essai…';
     else {
       el('etat').textContent = r.appaire ? '✓ Relié au téléphone' : '';
