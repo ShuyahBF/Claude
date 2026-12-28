@@ -2,10 +2,13 @@
 import base64
 import hashlib
 import hmac
+import io
 import secrets
 import struct
 import time
 from urllib.parse import quote
+
+import segno
 
 PAS_S = 30
 
@@ -37,3 +40,10 @@ def adresse(secret: str, compte: str = "super-admin") -> str:
 
 def codes_de_secours(nombre: int = 8) -> list:
     return [f"{secrets.token_hex(3)}-{secrets.token_hex(3)}" for _ in range(nombre)]
+
+
+def qr(secret: str, compte: str = "super-admin") -> str:
+    """QR code (image PNG en « data: ») à scanner avec l'application d'authentification."""
+    image = io.BytesIO()
+    segno.make(adresse(secret, compte), error="m").save(image, kind="png", scale=5, border=3)
+    return "data:image/png;base64," + base64.b64encode(image.getvalue()).decode()

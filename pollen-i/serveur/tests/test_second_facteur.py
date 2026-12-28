@@ -68,3 +68,22 @@ def test_parcours_second_facteur_et_google(monkeypatch):
     monkeypatch.setenv("POLLENI_SECOND_FACTEUR", "desactive")
     billet = asyncio.run(etat.admin_google({"email": "chef@gmail.com"}))
     assert "jeton" in c.post("/api/admin/google", json={"billet": billet}).json()
+
+
+def test_second_facteur_du_parent(monkeypatch):
+    monkeypatch.setenv("POLLENI_IDENTITE_CLE", "cle-de-test-assez-longue")
+    c = TestClient(creer_application(DepotMemoire()))
+    corps = {"identifiant": "70000009", "preuve": "a" * 64}
+    premier = c.post("/api/comptes", json={**corps, "accord_parent": True}).json()["jeton"]
+    h = {"X-Jeton": c.post("/api/comptes/connexion", json=corps).json()["jeton"]}
+    secret = c.post("/api/comptes/second-facteur/preparer", headers=h).json()["secret"]
+    pas = int(time.time() // 30)
+    secours = c.post("/api/comptes/second-facteur/activer", json={"code": totp.code(secret, pas)}, headers=h).json()["codes_de_secours"]
+    # L'autre session (ouverte sans second facteur) est fermée ; le mot de passe seul ne suffit plus
+    assert c.get("/api/comptes/moi", headers={"X-Jeton": premier}).status_code == 401
+    assert c.post("/api/comptes/connexion", json=corps).json() == {"second_facteur": True}
+    assert c.post("/api/comptes/connexion", json={**corps, "totp": totp.code(secret, pas)}).status_code == 401   # code déjà utilisé
+    assert "jeton" in c.post("/api/comptes/connexion", json={**corps, "totp": secours[0]}).json()
+    assert c.post("/api/comptes/connexion", json={**corps, "totp": secours[0]}).status_code == 401
+    assert c.post("/api/comptes/second-facteur/desactiver", json={"code": secours[1]}, headers=h).status_code == 200
+    assert "jeton" in c.post("/api/comptes/connexion", json=corps).json()

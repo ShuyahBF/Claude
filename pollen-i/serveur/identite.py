@@ -28,7 +28,6 @@ from pathlib import Path
 from typing import Literal, Optional
 
 import httpx
-import segno
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
@@ -78,7 +77,7 @@ class CodeAdmin(BaseModel):
 
 
 class Decision(BaseModel):
-    action: Literal["valider", "refuser", "forcer", "retirer", "dispenser", "exiger_abonnement"]
+    action: Literal["valider", "refuser", "forcer", "retirer", "dispenser", "exiger_abonnement", "reinitialiser_2fa"]
     niveau: Literal["adulte", "apprenant"] = "apprenant"
     motif: str = Field("", max_length=200)
 
@@ -409,6 +408,80 @@ def monter_identite(app: FastAPI, base, transport=None) -> None:
         codes.pop("code")                                             # usage unique
         return await ouvrir_admin(requete, "WhatsApp")
 
+    # ----- Second facteur d'un compte (le parent sur la page Web ou dans l'application) -----
+    async def second_du_compte(compte: dict, saisi: str) -> bool:
+        """Code de l'application (jamais deux fois le même) ou code de secours (une seule fois)."""
+        s = compte.get("totp") or {}
+        saisi = saisi.strip().lower().replace(" ", "")
+        if saisi.isdigit() and len(saisi) == 6:
+            try:
+                pas = totp.verifier(fernet().decrypt(s["secret"].encode()).decode(), saisi, s.get("dernier_pas", 0))
+            except (InvalidToken, KeyError):
+                return False                                          # clé changée : le super-administrateur réinitialise
+            if pas is None:
+                return False
+            s["dernier_pas"] = pas
+        else:
+            marque = signe("secours|" + saisi)
+            if marque not in s.get("secours", []):
+                return False
+            s["secours"].remove(marque)
+        compte["totp"] = s
+        await (await base()).ecrire_compte(compte)
+        return True
+
+    app.state.second_facteur_compte = second_du_compte
+
+    def exiger_cle():
+        if not cle():
+            raise HTTPException(503, "Le second facteur n'est pas disponible pour le moment.")
+
+    @app.get("/api/comptes/second-facteur")
+    async def etat_du_compte(x_jeton: Optional[str] = Header(None)):
+        s = (await app.state.compte_de(x_jeton)).get("totp") or {}
+        return {"actif": bool(s.get("secret")), "secours_restants": len(s.get("secours", []))}
+
+    @app.post("/api/comptes/second-facteur/preparer")
+    async def preparer_compte(x_jeton: Optional[str] = Header(None)):
+        compte = await app.state.compte_de(x_jeton)
+        exiger_cle()
+        s = compte.get("totp") or {}
+        if s.get("secret"):
+            raise HTTPException(409, "Déjà activé : désactivez-le d'abord.")
+        secret = totp.nouveau_secret()
+        compte["totp"] = {"en_attente": fernet().encrypt(secret.encode()).decode()}
+        await (await base()).ecrire_compte(compte)
+        return {"secret": secret, "adresse": totp.adresse(secret, compte["identifiant"]), "qr": totp.qr(secret, compte["identifiant"])}
+
+    @app.post("/api/comptes/second-facteur/activer")
+    async def activer_compte(d: SecondFacteur, requete: Request, x_jeton: Optional[str] = Header(None)):
+        compte = await app.state.compte_de(x_jeton)
+        exiger_cle()
+        attente = (compte.get("totp") or {}).get("en_attente", "")
+        try:
+            pas = totp.verifier(fernet().decrypt(attente.encode()).decode(), d.code.strip())
+        except InvalidToken:
+            raise HTTPException(409, "Recommencez l'activation.")
+        if pas is None:
+            raise HTTPException(400, "Code incorrect : vérifiez l'heure du téléphone et réessayez.")
+        secours = totp.codes_de_secours()
+        compte["totp"] = {"secret": attente, "dernier_pas": pas, "secours": [signe("secours|" + c) for c in secours]}
+        # Les sessions ouvertes ailleurs sans le second facteur sont fermées
+        compte["sessions"] = [hashlib.sha256((x_jeton or "").partition(".")[2].encode()).hexdigest()]
+        await (await base()).ecrire_compte(compte)
+        await journal("2fa_compte_active", compte["identifiant"], "", requete)
+        return {"codes_de_secours": secours}
+
+    @app.post("/api/comptes/second-facteur/desactiver")
+    async def desactiver_compte(d: SecondFacteur, requete: Request, x_jeton: Optional[str] = Header(None)):
+        compte = await app.state.compte_de(x_jeton)
+        if not await second_du_compte(compte, d.code):
+            raise HTTPException(400, "Code incorrect.")
+        compte.pop("totp", None)
+        await (await base()).ecrire_compte(compte)
+        await journal("2fa_compte_desactive", compte["identifiant"], "", requete)
+        return {"actif": False}
+
     # ----- Entrée par le compte Google désigné dans Render -----
     @app.get("/api/admin/google/demarrer")
     async def admin_google_demarrer():
@@ -456,9 +529,7 @@ def monter_identite(app: FastAPI, base, transport=None) -> None:
         secret = totp.nouveau_secret()
         s["en_attente"] = fernet().encrypt(secret.encode()).decode()
         await (await base()).ecrire_securite(s)
-        image = io.BytesIO()
-        segno.make(totp.adresse(secret), error="m").save(image, kind="png", scale=5, border=3)
-        return {"secret": secret, "adresse": totp.adresse(secret), "qr": "data:image/png;base64," + base64.b64encode(image.getvalue()).decode()}
+        return {"secret": secret, "adresse": totp.adresse(secret), "qr": totp.qr(secret)}
 
     @app.post("/api/admin/second-facteur/activer")
     async def activer_second(d: SecondFacteur, requete: Request, x_admin: Optional[str] = Header(None)):
@@ -547,6 +618,9 @@ def monter_identite(app: FastAPI, base, transport=None) -> None:
             await depot.ecrire_bloc(id_, "identite", "")                   # décision prise : la photo n'est plus utile
         cache_abonnement.pop(id_, None)
         await depot.ecrire_compte(compte)
+        if d.action == "reinitialiser_2fa":                          # téléphone et codes de secours perdus
+            compte.pop("totp", None)
+            await depot.ecrire_compte(compte)
         await journal(d.action, compte["identifiant"], f"{d.niveau} {d.motif}".strip(), requete)
         return {"ok": True}
 
