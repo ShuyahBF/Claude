@@ -148,8 +148,7 @@ def test_compte_google_du_super_admin_toujours_admis(monkeypatch):
 
 def test_compte_de_test_jamais_bloque(monkeypatch):
     import asyncio
-    monkeypatch.setenv("POLLENI_COMPTES_LIBRES", "70000031")
-    monkeypatch.setenv("POLLENI_COMPTES_LIBRES", "22670000031")
+    monkeypatch.setenv("POLLENI_COMPTES_LIBRES", "70 00 00 31, pas-un-compte,")   # 8 chiffres, comme on les écrit ; une erreur de saisie est ignorée
     depot = DepotMemoire()
     asyncio.run(depot.ecrire_reglages({"regles": True}))
     c = TestClient(creer_application(depot))
