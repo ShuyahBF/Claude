@@ -77,17 +77,15 @@ enum class Onglet(val libelle: String, val picto: ImageVector, val enBas: Boolea
 @Composable
 private fun BarreAppli(actions: @Composable RowScope.() -> Unit = {}, retour: String? = null) {
     Column(Modifier.fillMaxWidth().background(Marine)) {
-    Row(Modifier.fillMaxWidth().background(Marine).statusBarsPadding().height(56.dp).padding(start = 16.dp, end = 4.dp),
+    Row(Modifier.fillMaxWidth().background(Marine).statusBarsPadding().height(56.dp).padding(start = if (retour != null) 4.dp else 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text("Pollen-i", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-        actions()
-    }
-    // Sous le titre : la flèche « écran précédent »
-    if (retour != null) {
-        val arriere = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-        Row(Modifier.fillMaxWidth().height(44.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        // La flèche « écran précédent » juste avant le titre : aucune ligne de plus, l'écran garde toute sa hauteur
+        if (retour != null) {
+            val arriere = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
             IconButton(onClick = { arriere?.onBackPressed() }) { Icon(Icons.Filled.ArrowBack, "Écran précédent", tint = Color.White) }
         }
+        Text("Pollen-i", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        actions()
     }
     }
 }
@@ -277,29 +275,38 @@ private val ONGLETS_ENFANT = setOf(Onglet.PLANNING, Onglet.MATIERES, Onglet.COUR
     Onglet.MEDICAMENTS, Onglet.CRENEAUX, Onglet.PARENTS)
 
 /** Le menu « Plus » : les autres services de Pollen-i, en pictogrammes posés sur la page (aucun fond de bouton). */
+/** Case de la page « Plus » : pictogramme et libellé, sans cadre ; la même pour tous les services. */
+@Composable
+internal fun TuilePlus(picto: ImageVector, libelle: String, modifier: Modifier, actif: Boolean = true, bulle: @Composable BoxScope.() -> Unit = {}, ouvrir: () -> Unit) {
+    Column(modifier.clickable(enabled = actif, role = Role.Button, onClick = ouvrir).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box {
+            Icon(picto, null, tint = Feuille, modifier = Modifier.padding(horizontal = 10.dp).size(44.dp))
+            bulle()
+        }
+        Text(libelle, fontSize = 12.sp, textAlign = TextAlign.Center)
+    }
+}
+
 @Composable
 internal fun EcranPlus(nouveaux: Int, enfant: Map<String, Int> = emptyMap(), espaces: Int = 0, classes: Int = 0, ouvrir: (Onglet) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Plus De Services", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Onglet.entries.filter { o -> o.dansPlus && ongletsPermis().let { it == null || o in it } }.chunked(3).forEach { rangee ->
+        val onglets = Onglet.entries.filter { o -> o.dansPlus && ongletsPermis().let { it == null || o in it } }
+        val tuiles: List<@Composable (Modifier) -> Unit> = onglets.map<Onglet, @Composable (Modifier) -> Unit> { o ->
+            { m ->
+                TuilePlus(o.picto, o.libelle, m, bulle = {
+                    if (o == Onglet.ACTUALITES && nouveaux > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(nouveaux) }
+                    val n = if (o == Onglet.PARENTS) espaces else if (o == Onglet.CLASSES) classes else enfant[o.name] ?: 0
+                    if (n > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(n, "nouveauté(s)") }
+                }) { ouvrir(o) }
+            }
+        } + listOf<@Composable (Modifier) -> Unit>({ TuileIdentite(it) }, { TuileFormations(it) })
+        tuiles.chunked(3).forEach { rangee ->
             Row(Modifier.fillMaxWidth()) {
-                rangee.forEach { o ->
-                    Column(Modifier.weight(1f).clickable(role = Role.Button) { ouvrir(o) }.padding(vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box {
-                            Icon(o.picto, null, tint = Feuille, modifier = Modifier.padding(horizontal = 10.dp).size(44.dp))
-                            if (o == Onglet.ACTUALITES && nouveaux > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(nouveaux) }
-                            val n = if (o == Onglet.PARENTS) espaces else if (o == Onglet.CLASSES) classes else enfant[o.name] ?: 0
-                            if (n > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(n, "nouveauté(s)") }
-                        }
-                        Text(o.libelle, fontSize = 12.sp, textAlign = TextAlign.Center)
-                    }
-                }
+                rangee.forEach { it(Modifier.weight(1f)) }
                 repeat(3 - rangee.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        CarteIdentite()
-        CarteFormations()
         TelechargerEtInstaller()
     }
 }

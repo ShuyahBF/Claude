@@ -1,5 +1,7 @@
 package com.ouoba.polleni.ui
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.background
 import android.content.Intent
 import android.net.Uri
 import androidx.biometric.BiometricManager
@@ -87,7 +89,7 @@ fun EcranVerrou(modele: Modele, profil: Profil) {
     LaunchedEffect(Unit) { if (biometrie) demanderBiometrie(activite!!) { modele.ouvrir() } }
 
     // La connexion reste au milieu ; le pied de page (à partir du trait) est calé en bas de l'écran
-    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding()) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(24.dp), Arrangement.SpaceBetween) {
     Spacer(Modifier.height(1.dp))
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {

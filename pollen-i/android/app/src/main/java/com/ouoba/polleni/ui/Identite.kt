@@ -104,18 +104,9 @@ internal fun EcranIdentite() {
 
 /** « Plus » : accès à ma pièce d'identité. */
 @Composable
-internal fun CarteIdentite() {
-    val c = LocalContext.current
+internal fun TuileIdentite(modifier: Modifier) {
     var ouvert by remember { mutableStateOf(false) }
-    Card(Modifier.fillMaxWidth().clickable(role = Role.Button) { ouvert = true }) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Icons.Filled.Badge, null, tint = Feuille, modifier = Modifier.size(44.dp))
-            Column {
-                Text("Ma Pièce D'identité", fontWeight = FontWeight.Bold)
-                Text(etatLisible(Identite.etat(c).optString("statut"), Identite.etat(c).optString("niveau")), fontSize = 12.sp)
-            }
-        }
-    }
+    TuilePlus(Icons.Filled.Badge, "Ma Pièce D'identité", modifier) { ouvert = true }
     if (ouvert) PleinEcran({ ouvert = false }) { EcranIdentite() }
 }
 
