@@ -35,11 +35,16 @@ object Tele {
         private set
     val diffuse get() = reliee.isNotEmpty() && actif
 
+    /** La télé a coché « Synchroniser avec mon téléphone » : elle recopie alors ce qui est à l'écran. */
+    var suit by mutableStateOf(false)
+        private set
+
     private val CRAYONS = intArrayOf(0xFFD32F2F.toInt(), 0xFF1565C0.toInt(), 0xFF2E7D32.toInt(), 0xFF111111.toInt())
 
     private fun memoire(c: Context) = c.getSharedPreferences("tele", Context.MODE_PRIVATE)
     private fun retenir(c: Context, id: String, son: String) {
         memoire(c).edit().putString("id", id).putString("code", son).apply()
+        if (id != reliee) suit = false
         reliee = id; code = son
         dernier = ""
     }
@@ -69,6 +74,7 @@ object Tele {
     fun choisirActif(c: Context, oui: Boolean) {
         memoire(c).edit().putBoolean("actif", oui).apply()
         actif = oui
+        if (!oui) suit = false                   // le téléphone coupé n'envoie plus rien, même si la télé demande
         dernier = ""
     }
 
@@ -77,6 +83,46 @@ object Tele {
         val id = reliee
         if (id.isNotEmpty()) transport(c, "DELETE", "/api/tv/$id", null)
         retenir(c, "", "")
+    }
+
+    /** Demande à la télé si elle veut suivre le téléphone ; rend vrai si elle est allumée. */
+    fun regarder(c: Context): Boolean {
+        if (!diffuse) { suit = false; return false }
+        val r = transport(c, "GET", "/api/tv/mienne", null)
+        suit = r.optBoolean("suivre") && r.optBoolean("allumee")
+        if (suit) Miroir.demarrer(c)
+        return r.optBoolean("allumee")
+    }
+
+    /** « Arrêter » sur le téléphone : la case de la télé se décoche. */
+    fun arreterSuivi(c: Context) {
+        val id = reliee
+        suit = false
+        if (id.isNotEmpty()) transport(c, "PUT", "/api/tv/$id/suivre", JSONObject().put("suivre", false))
+    }
+
+    /** Envoie ce que la télé doit recopier ; rend faux si elle est éteinte ou ne suit plus. */
+    fun envoyer(c: Context, vue: JSONObject): Boolean {
+        val id = reliee
+        if (id.isEmpty() || !actif) return false
+        return try {
+            val r = transport(c, "PUT", "/api/tv/$id/vue", vue)
+            if (!r.optBoolean("suivre", true)) suit = false
+            suit && r.optBoolean("allumee", true)
+        } catch (e: IllegalStateException) {
+            if (e.message?.contains("reliée") == true) retenir(c, "", "")
+            throw e
+        }
+    }
+
+    /** Ce que la télé montre en recopie : le texte avec ses surlignages, ou la photo avec ses dessins. */
+    fun vue(c: Context, titre: String, page: Cours, photo: Boolean, position: Int = 0): JSONObject {
+        val marques = Marques.lire(page.marques)
+        val illustration = page.note == "Illustration de Liluvine"
+        val image = if ((photo || illustration) && page.fichier.isNotBlank()) image(File(dossierCours(c), page.fichier), marques.traits) else ""
+        val texte = if (photo && image.isNotEmpty()) "" else page.texte.take(20000)
+        return JSONObject().put("titre", titre.take(200)).put("texte", texte).put("image", image).put("position", position)
+            .put("surlignes", JSONArray(if (texte.isEmpty()) emptyList() else marques.surlignes.take(300).map { JSONArray().put(it.debut).put(it.fin).put(it.couleur) }))
     }
 
     private var dernier = ""                 // empreinte du dernier dépôt : rien n'est renvoyé si rien n'a changé

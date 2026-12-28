@@ -65,6 +65,7 @@ sealed class Ecran {
 /** Aiguillage du portefeuille ; les captures d'écran sont interdites tant qu'il est ouvert (montants et tickets). */
 @Composable
 fun EcranPortefeuille(quitter: () -> Unit) {
+    com.ouoba.polleni.ui.PagePrivee()                                   // jamais recopié sur la télé
     val c = LocalContext.current
     DisposableEffect(Unit) {
         val fenetre = (c as? Activity)?.window

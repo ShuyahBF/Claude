@@ -1,5 +1,6 @@
 package com.ouoba.polleni.ui
 
+import kotlinx.coroutines.launch
 import com.ouoba.polleni.Tele
 import android.Manifest
 import android.os.Build
@@ -128,15 +129,46 @@ fun Application(modele: Modele) {
                         kotlinx.coroutines.delay(15_000)
                     }
                 }
+                // Recopie à la demande de la télé : question toutes les 4 s si elle est allumée, sinon toutes les 30 s
+                val vueRacine = androidx.compose.ui.platform.LocalView.current
+                LaunchedEffect(com.ouoba.polleni.Tele.diffuse) {
+                    com.ouoba.polleni.Miroir.dernierEcran = java.lang.ref.WeakReference(vueRacine.rootView)
+                    while (com.ouoba.polleni.Tele.diffuse) {
+                        val allumee = withContext(Dispatchers.IO) { runCatching { com.ouoba.polleni.Tele.regarder(ici) }.getOrDefault(false) }
+                        kotlinx.coroutines.delay(if (allumee) 4_000L else 30_000L)
+                    }
+                }
+                if (com.ouoba.polleni.Tele.suit) BandeauRecopie(Modifier.align(Alignment.BottomCenter))
             }
         }
     }
 }
 
+/** Toujours visible tant que la télé recopie l'écran, avec de quoi l'arrêter. */
+@Composable
+private fun BandeauRecopie(modifier: Modifier) {
+    val c = LocalContext.current
+    val portee = rememberCoroutineScope()
+    Row(modifier.navigationBarsPadding().padding(8.dp).background(Color(0xFF0A1E3D), RoundedCornerShape(24.dp)).padding(start = 16.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text("📺 La télé recopie cet écran", color = Color.White, fontSize = 13.sp)
+        TextButton(onClick = {
+            portee.launch {
+                val dit = withContext(Dispatchers.IO) { runCatching { com.ouoba.polleni.Tele.arreterSuivi(c); "✓ La télé ne recopie plus l'écran." }.getOrElse { erreurTele(it) } }
+                Avis.montrer(c, dit, false)
+            }
+        }) { Icon(Icons.Filled.Close, null, tint = Color(0xFFF6A35B)); Text(" Arrêter", color = Color(0xFFF6A35B), fontWeight = FontWeight.Bold) }
+    }
+}
+
 @Composable
 private fun Principal(modele: Modele, rappels: Boolean) {
+
     var onglet by remember { mutableStateOf(Onglet.PLANNING) }
     val enfant = Espaces.courant                       // vide = mon espace
+    // En recopie, la télé suit l'onglet affiché
+    SideEffect { com.ouoba.polleni.Miroir.page = onglet.name }
+    DisposableEffect(Unit) { onDispose { com.ouoba.polleni.Miroir.page = "" } }
     // Les écrans déjà vus, pour revenir en arrière
     val historique = remember { mutableStateListOf<Onglet>() }
     fun aller(vers: Onglet) {

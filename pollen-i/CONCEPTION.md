@@ -228,3 +228,7 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
 - La page télé se recharge d'elle-même quand la liaison est perdue, pour ne jamais rester sur une ancienne présentation.
 - Version 1.39.0 : la télé a un code permanent, jamais réattribué, gardé sur le téléphone et dans le compte ; les pages de travail y sont redessinées en grandes cartes au format paysage (plus de colonnes).
 - Version 1.40.0 : la télé devient un écran de révision qu'on parcourt à la télécommande (cours et photos, planning de la semaine, évaluations) ; le téléphone y dépose les révisions (30 jours, effacées avec « Oublier »). La recopie d'écran est retirée.
+- **1.43.0 (28/12/2026) — « Synchroniser avec mon téléphone »** : la première page de la télé porte cette case. Cochée, la télé recopie l'écran du téléphone
+  (pages de travail en grandes cartes, cours en plein écran avec surlignages et défilement, autres écrans recopiés ; pages privées jamais envoyées).
+  La case ne se coche que sur la télé ; le téléphone demande toutes les 4 s si elle est cochée, affiche le bandeau « La télé recopie cet écran » avec « Arrêter ».
+  L'écran recopié reste en mémoire du serveur (SAWALI lot 650), jamais en base. Code : `Miroir.kt`, `Fiches.kt`, `Tele.regarder / envoyer`, `tv.html`.

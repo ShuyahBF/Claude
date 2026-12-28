@@ -52,6 +52,7 @@ private fun PleinEcran(fermer: () -> Unit, contenu: @Composable () -> Unit) = Di
 // ===== Ma pièce d'identité : photo envoyée au serveur, contrôlée puis validée =====
 @Composable
 internal fun EcranIdentite() {
+    PagePrivee()                                   // jamais recopié sur la télé
     val c = LocalContext.current
     val portee = rememberCoroutineScope()
     var etat by remember { mutableStateOf(Identite.etat(c)) }

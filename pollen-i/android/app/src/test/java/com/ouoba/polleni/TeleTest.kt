@@ -74,4 +74,32 @@ class TeleTest {
         assertThrows(IllegalStateException::class.java) { kotlinx.coroutines.runBlocking { Tele.synchroniser(c, Base.ouvrir(c).acces()) } }
         assertEquals("", Tele.reliee)
     }
+
+    @Test fun leTelephoneNEnvoieSonEcranQueSiLaTeleLeDemande() {
+        c.getSharedPreferences("tele", 0).edit().clear().commit()
+        var demande = false
+        val appels = mutableListOf<String>()
+        Tele.transport = { _, methode, chemin, _ ->
+            appels += "$methode $chemin"
+            when {
+                chemin.endsWith("appairer") -> JSONObject().put("id", "abc").put("code", "123456")
+                chemin.endsWith("mienne") -> JSONObject().put("allumee", true).put("suivre", demande)
+                chemin.endsWith("vue") -> JSONObject().put("suivre", demande).put("allumee", true)
+                else -> JSONObject()
+            }
+        }
+        Tele.appairer(c, "123456")
+        assertTrue(Tele.regarder(c)); assertFalse(Tele.suit)
+        demande = true
+        Tele.regarder(c); assertTrue(Tele.suit)
+        assertTrue(Tele.envoyer(c, JSONObject().put("titre", "Essai")))
+        demande = false                                                        // case décochée sur la télé
+        assertFalse(Tele.envoyer(c, JSONObject())); assertFalse(Tele.suit)
+        demande = true; Tele.regarder(c)
+        Tele.arreterSuivi(c)                                                   // « Arrêter » sur le téléphone
+        assertFalse(Tele.suit); assertEquals("PUT /api/tv/abc/suivre", appels.last())
+        Tele.choisirActif(c, false)
+        assertFalse(Tele.envoyer(c, JSONObject()))
+        Tele.oublier(c)
+    }
 }
