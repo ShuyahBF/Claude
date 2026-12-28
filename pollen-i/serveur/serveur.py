@@ -36,6 +36,7 @@ from depot import DepotMongo
 from evaluation import monter_evaluation
 from ocr import monter_ocr
 from support import monter_support
+from tele import monter_tele
 from presse import monter_presse
 from publicites import monter_publicites
 from whatsapp import envoyer_invitation, normaliser_numero, retour_authentique
@@ -105,6 +106,7 @@ def creer_application(depot=None, transport=None) -> FastAPI:
     monter_identite(app, base, transport)
     monter_partage(app, base)
     monter_platinium(app, base, transport)
+    monter_tele(app)
 
     async def fiche_de(id_: str, jeton: str, roles):
         """Rend la fiche et le rôle (« apprenant » ou « parent ») si le jeton est bon."""

@@ -34,6 +34,7 @@ private val QUESTIONS = listOf(
 
 @Composable
 fun EcranJournal(modele: Modele) {
+    PagePrivee()                                   // jamais recopié sur la télé
     val entrees by modele.journal.collectAsState()
     var ouverte by remember { mutableStateOf<Entree?>(null) }
     val question = QUESTIONS[(LocalDate.now().toEpochDay() % QUESTIONS.size).toInt()]

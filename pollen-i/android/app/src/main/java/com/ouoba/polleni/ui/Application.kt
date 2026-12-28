@@ -1,5 +1,7 @@
 package com.ouoba.polleni.ui
 
+import com.ouoba.polleni.Miroir
+import com.ouoba.polleni.Tele
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -118,6 +120,9 @@ fun Application(modele: Modele) {
                 }
                 key(ouvert) { FenetreSupport(nomProfil, numeroProfil) }
                 GardeTempsEcran()                                  // 1 h 30 au plus, puis la pause
+                val vueRacine = androidx.compose.ui.platform.LocalView.current
+                val ici = androidx.compose.ui.platform.LocalContext.current
+                LaunchedEffect(Unit) { Miroir.dernierEcran = java.lang.ref.WeakReference(vueRacine.rootView); Tele.charger(ici) }
             }
         }
     }
@@ -302,7 +307,7 @@ internal fun EcranPlus(nouveaux: Int, enfant: Map<String, Int> = emptyMap(), esp
                     if (n > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(n, "nouveauté(s)") }
                 }) { ouvrir(o) }
             }
-        } + listOf<@Composable (Modifier) -> Unit>({ TuileIdentite(it) }, { TuileFormations(it) }, { TuileTempsEcran(it) })
+        } + listOf<@Composable (Modifier) -> Unit>({ TuileIdentite(it) }, { TuileFormations(it) }, { TuileTempsEcran(it) }, { TuileTele(it) })
         tuiles.chunked(3).forEach { rangee ->
             Row(Modifier.fillMaxWidth()) {
                 rangee.forEach { it(Modifier.weight(1f)) }

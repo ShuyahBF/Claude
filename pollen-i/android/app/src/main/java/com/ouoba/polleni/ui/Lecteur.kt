@@ -54,6 +54,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 // ===== Lecture d'un cours sur tout l'écran : pages, surlignage, notes et dessin =====
@@ -79,6 +80,23 @@ internal fun Lecteur(pages: List<Cours>, depart: Int, ecriture: Boolean, avecPho
         val portee = rememberCoroutineScope()
         val page = pages.getOrNull(rang.coerceIn(0, maxOf(0, pages.size - 1)))
         if (page == null) { fermer(); return@Dialog }
+        // Télé reliée : ce qui est à l'écran part aussitôt (page, onglet, surlignages, dessins, défilement)
+        var fenetreTele by remember { mutableStateOf(false) }
+        var defile by remember(page.id, photo) { mutableIntStateOf(0) }
+        var surTele by remember { mutableStateOf("") }
+        LaunchedEffect(Unit) { Tele.charger(contexte) }
+        if (fenetreTele) FenetreTele { fenetreTele = false }
+        val enGrand = aExpliquer.isEmpty() && !reserve && !fenetreTele        // sinon la télé recopie l'écran, fenêtre comprise
+        DisposableEffect(enGrand) { Miroir.lecture = enGrand; onDispose { Miroir.lecture = false } }
+        LaunchedEffect(Tele.reliee, page.id, page.texte, page.marques, photo, defile, enGrand) {
+            if (Tele.reliee.isEmpty() || !enGrand) return@LaunchedEffect
+            surTele = "Envoi à la télé…"
+            delay(400)
+            surTele = runCatching {
+                withContext(Dispatchers.IO) { Tele.envoyer(contexte, Tele.vue(contexte, page.chapitre.ifBlank { matiere.ifBlank { "Page De Cours" } }, page, photo && avecPhoto, defile)) }
+                "✓ Affiché sur la télé"
+            }.getOrElse { erreurTele(it) }
+        }
         fun garder(m: Marques) {
             enregistrer(page.copy(marques = m.ecrire()))
             enregistreLe = SimpleDateFormat("HH:mm:ss", Locale.FRANCE).format(Date())
@@ -93,6 +111,7 @@ internal fun Lecteur(pages: List<Cours>, depart: Int, ecriture: Boolean, avecPho
                     IconButton(onClick = fermer) { Icon(Icons.Filled.Close, "Fermer le plein écran", tint = Color.White) }
                     Text(page.chapitre.ifBlank { "Page De Cours" }, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { fenetreTele = true }) { Icon(Icons.Filled.Tv, "Afficher sur la télé", tint = if (Tele.reliee.isEmpty()) Color.White else Miel) }
                     if (ecriture) IconButton(enabled = !dessine && page.texte.isNotBlank(), onClick = {
                         if (!Platinium.ouvert(contexte)) reserve = true else {
                             dessine = true
@@ -134,6 +153,13 @@ internal fun Lecteur(pages: List<Cours>, depart: Int, ecriture: Boolean, avecPho
                         if (photo && avecPhoto) PagePhoto(page, ecriture, ::garder) else PageTexte(page, ecriture, taille, ::garder) { passage ->
                             if (Platinium.ouvert(contexte)) aExpliquer = passage else reserve = true
                         }
+                    }
+                }
+                if (Tele.reliee.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("📺 $surTele", Modifier.weight(1f), fontSize = 12.sp, color = Marine)
+                    if (!photo) {
+                        IconButton(enabled = defile > 0, onClick = { defile-- }) { Icon(Icons.Filled.KeyboardArrowUp, "Remonter le texte sur la télé") }
+                        IconButton(enabled = defile < 200, onClick = { defile++ }) { Icon(Icons.Filled.KeyboardArrowDown, "Descendre le texte sur la télé") }
                     }
                 }
                 if (enregistreLe.isNotEmpty()) Text("✓ Enregistré automatiquement à $enregistreLe", color = Color(0xFF2E7D32), fontSize = 12.sp,
