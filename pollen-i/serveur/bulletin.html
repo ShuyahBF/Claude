@@ -19,6 +19,7 @@
   #acces{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin:12px 0}
   #acces input,#acces select{display:block;width:100%;box-sizing:border-box;margin:6px 0;padding:10px;border:1px solid #94a3b8;border-radius:8px;font-size:16px}
   #acces input[type=checkbox]{display:inline;width:auto}
+  #acces [hidden]{display:none}
   #acces img{max-width:220px;display:block;margin:8px auto}
 </style>
 </head>
@@ -153,8 +154,8 @@ async function connecter(creation) {
 }
 async function ouvrirAcces(raison) {
   el('acces').hidden = false;
-  el('raison').textContent = raison || '';
   const ouvert = !!session();
+  el('raison').textContent = ouvert ? (raison || '') : 'Connectez-vous avec le numéro (ou l’e-mail) et le mot de passe de votre compte Pollen-i, ou créez votre compte (mot de passe de 8 caractères au moins).';
   el('connexion').hidden = ouvert; el('suite').hidden = !ouvert;
   if (!ouvert) return;
   let a;

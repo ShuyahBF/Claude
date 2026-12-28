@@ -19,7 +19,14 @@ BLOQUE = "Votre essai est terminé : choisissez un abonnement (Plus → Abonneme
 
 def _libres() -> set:
     """Comptes dispensés d'abonnement (le propriétaire, les testeurs) : identifiants séparés par des virgules."""
-    return {x.strip().lower() for x in os.environ.get("POLLENI_COMPTES_LIBRES", "").split(",") if x.strip()}
+    from comptes import normaliser                                  # « 70 00 00 00 » vaut « 22670000000 »
+    sortie = set()
+    for x in os.environ.get("POLLENI_COMPTES_LIBRES", "").split(","):
+        try:
+            sortie.add(normaliser(x))
+        except HTTPException:                                       # saisie vide ou mal écrite : ignorée
+            pass
+    return sortie
 
 
 def monter_droits(app: FastAPI, base, transport=None) -> None:
