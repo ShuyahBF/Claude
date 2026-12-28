@@ -156,3 +156,16 @@ def test_compte_de_test_jamais_bloque(monkeypatch):
     h = {"X-Jeton": c.post("/api/comptes", json={"identifiant": "70000031", "preuve": "a" * 64, "accord_parent": True}).json()["jeton"]}
     a = c.get("/api/acces", headers=h).json()
     assert a["acces"] is True and a["niveau"] == "adulte" and a["super_admin"] is False   # testeur, pas super-admin
+
+
+def test_bulletin_parents_reconnait_la_session_de_l_en_tete(monkeypatch):
+    import asyncio
+    monkeypatch.setenv("POLLENI_COMPTES_LIBRES", "22670000041")
+    depot = DepotMemoire()
+    asyncio.run(depot.ecrire_reglages({"regles": True}))
+    c = TestClient(creer_application(depot))
+    session = c.post("/api/comptes", json={"identifiant": "70000041", "preuve": "a" * 64, "accord_parent": True}).json()["jeton"]
+    b = c.post("/api/bulletins").json()
+    envoi = lambda h: c.put(f"/api/bulletins/{b['id']}", headers={"X-Jeton": b["jeton"], **h}, json={"donnees": "A" * 40})
+    assert envoi({}).status_code == 403                                   # sans session : toujours refusé
+    assert envoi({"X-Compte": session}).status_code == 200

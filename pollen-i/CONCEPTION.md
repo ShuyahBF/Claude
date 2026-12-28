@@ -218,3 +218,4 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
 - Version 1.36 (PLATINIUM) : explication d'un passage par Liluvine, un groupe (Classes) ou les parents ; illustrations dessinées à partir d'un schéma contrôlé ; questions à schéma à annoter. Serveur : platinium.py (IA directe, plafond PLATINIUM_IA_PAR_MOIS).
 - Version 1.36.1 : le compte lié au Google du super-administrateur est toujours admis ; l'écran « Réservé Aux Inscrits » ne passe plus sous la barre d'état.
 - Version 1.37.0 : temps d'écran limité à 1 h 30 puis pause de 5 à 30 minutes (sauf super-administrateur) ; comptes de POLLENI_COMPTES_LIBRES jamais bloqués ; logos de paiement réduits de moitié.
+- Version 1.37.1 : partage aux parents réparé (session lue dans X-Compte) ; icône du profil rouge pour le super-administrateur, logo Google si la session vient de Google.

@@ -187,7 +187,8 @@ private fun Principal(modele: Modele, rappels: Boolean) {
     SousLaBarre({
         listOf(Onglet.CRENEAUX, Onglet.PROFIL).filter { permis == null || it in permis }.forEach { o ->
             IconButton(onClick = { aller(o) }, modifier = Modifier.semantics { selected = o == onglet }) {
-                Icon(o.picto, o.libelle, tint = if (o == onglet) Miel else Color.White)
+                val teinte = if (o == onglet) Miel else Color.White
+                if (o == Onglet.PROFIL) IconeProfil(o.picto, o.libelle, teinte) else Icon(o.picto, o.libelle, tint = teinte)
             }
         }
         BoutonSupport(Color.White)
