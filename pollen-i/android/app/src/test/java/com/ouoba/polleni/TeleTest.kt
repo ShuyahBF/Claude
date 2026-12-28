@@ -41,28 +41,56 @@ class TeleTest {
         assertTrue(android.graphics.Color.red(trait) > 150 && android.graphics.Color.green(trait) < 100)
     }
 
-    @Test fun lEcranEstRecopieSaufSurUnePagePrivee() {
+    private fun ecranAffiche(): android.view.View {
         val activite = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
-        val vue = android.view.View(activite).apply { setBackgroundColor(android.graphics.Color.GREEN) }
-        activite.setContentView(vue)
+        activite.setContentView(android.view.View(activite).apply { setBackgroundColor(android.graphics.Color.GREEN) })
         org.robolectric.shadows.ShadowLooper.idleMainLooper()
-        val ecran = Miroir.vue(listOf(activite.window.decorView))!!
-        val octets = Base64.decode(ecran.getString("image"), Base64.NO_WRAP)
-        val image = BitmapFactory.decodeByteArray(octets, 0, octets.size)
-        assertTrue(maxOf(image.width, image.height) <= 1280)
-        assertTrue(android.graphics.Color.green(image.getPixel(image.width / 2, image.height / 2)) > 150)
-        Miroir.prive = 1                                                       // journal intime ouvert
-        val cache = Miroir.vue(listOf(activite.window.decorView))!!
-        assertEquals("", cache.getString("image"))
-        assertTrue(cache.getString("texte").contains("privée"))
-        Miroir.prive = 0
+        return activite.window.decorView
     }
 
-    @Test fun uneTeleQuiNEstPlusRelieeEstOubliee() {
-        Tele.transport = { _, _, chemin, _ ->
-            if (chemin.endsWith("appairer")) JSONObject().put("id", "abc") else error("La télé n'est plus reliée : saisissez son nouveau code.")
+    @Test fun laTeleSuitLOngletEtCacheLesPagesPrivees() {
+        val vue = ecranAffiche()
+        Miroir.page = "PLANNING"
+        assertEquals("PLANNING|", Miroir.preparer(listOf(vue))!!.first)
+        Miroir.premierPlan = JSONObject().put("texte", "Question ?")
+        assertEquals("Question ?", Miroir.preparer(listOf(vue))!!.second(c).getString("texte"))
+        Miroir.prive = 1                                                       // journal intime ouvert : rien d'autre ne part
+        val cache = Miroir.preparer(listOf(vue))!!.second(c).toString()
+        assertTrue(cache.contains("privée") && !cache.contains("Question"))
+        Miroir.prive = 0; Miroir.premierPlan = null; Miroir.page = "CLASSES"   // autre page : recopiée en image
+        assertTrue(Miroir.preparer(listOf(vue))!!.second(c).getString("image").isNotEmpty())
+        Miroir.page = ""
+    }
+
+    @Test fun lePlanningEtLesMatieresDeviennentDesCartes(): Unit = kotlinx.coroutines.runBlocking {
+        val base = Base.ouvrir(c).acces()
+        base.enregistrer(Matiere(nom = "Maths", coefficient = 4.0))
+        val maths = base.lireMatieres().last { it.nom == "Maths" }.id
+        base.enregistrer(Seance(jour = 1, debut = 480, fin = 540, matiereId = maths))
+        val planning = Fiches.pour(base, "PLANNING", java.time.LocalDate.of(2026, 12, 28))
+        val lundi = planning.getJSONArray("cartes").getJSONObject(0)
+        assertEquals("Lundi ⭐ aujourd'hui", lundi.getString("titre"))
+        assertEquals("8h Maths", lundi.getJSONArray("lignes").getString(0))
+        assertTrue(Fiches.pour(base, "MATIERES").toString().contains("Coefficient 4"))
+        assertTrue(Fiches.pour(base, "EVAL").toString().contains("Aucune évaluation"))
+    }
+
+    @Test fun leCodeEstGardeEtLaTeleRetrouvee() {
+        c.getSharedPreferences("tele", 0).edit().clear().commit()
+        Tele.transport = { _, methode, chemin, _ ->
+            when {
+                chemin.endsWith("appairer") -> JSONObject().put("id", "abc").put("code", "123456")
+                chemin.endsWith("mienne") -> JSONObject().put("id", "abc").put("code", "123456").put("allumee", true)
+                methode == "PUT" -> error("La télé n'est plus reliée : saisissez son code.")
+                else -> JSONObject()
+            }
         }
         Tele.appairer(c, "123 456")
+        assertEquals("123456", Tele.code)
+        assertTrue(Tele.diffuse)
+        Tele.choisirActif(c, false); assertFalse(Tele.diffuse)
+        Tele.oublier(c); assertEquals("", Tele.reliee)
+        Tele.retrouver(c)                                                      // nouveau téléphone : la télé vient du compte
         assertEquals("abc", Tele.reliee)
         assertThrows(IllegalStateException::class.java) { Tele.envoyer(c, JSONObject()) }
         assertEquals("", Tele.reliee)

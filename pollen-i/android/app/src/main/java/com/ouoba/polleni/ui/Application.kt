@@ -131,6 +131,9 @@ fun Application(modele: Modele) {
 @Composable
 private fun Principal(modele: Modele, rappels: Boolean) {
     var onglet by remember { mutableStateOf(Onglet.PLANNING) }
+    // La télé suit l'onglet affiché
+    SideEffect { Miroir.page = onglet.name }
+    DisposableEffect(Unit) { onDispose { Miroir.page = "" } }
     val enfant = Espaces.courant                       // vide = mon espace
     // Les écrans déjà vus, pour revenir en arrière
     val historique = remember { mutableStateListOf<Onglet>() }

@@ -224,3 +224,4 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
 - Version 1.38.1 : « Format télé » : le téléphone passe à l'horizontale tant que la télé est reliée (désactivable) ; la page télé agrandit l'image.
 - Version 1.38.2 : le téléphone reste en portrait ; la télé présente un écran haut en deux colonnes pour remplir le format paysage.
 - La page télé se recharge d'elle-même quand la liaison est perdue, pour ne jamais rester sur une ancienne présentation.
+- Version 1.39.0 : la télé a un code permanent, jamais réattribué, gardé sur le téléphone et dans le compte ; les pages de travail y sont redessinées en grandes cartes au format paysage (plus de colonnes).

@@ -13,8 +13,8 @@ import android.view.inspector.WindowInspector
 import java.io.ByteArrayOutputStream
 import org.json.JSONObject
 
-// ===== Recopie de l'écran de Pollen-i sur la télé =====
-// Seules les fenêtres de Pollen-i sont photographiées (jamais les autres applications ni les notifications).
+// ===== Ce que la télé montre pendant qu'on se sert de Pollen-i =====
+// Les pages de travail sont redessinées en grandes cartes ; les autres sont recopiées (jamais les autres applications).
 // Les pages privées (journal intime, portefeuille, pièce d'identité, compte, mot de passe) ne partent jamais.
 object Miroir {
     /** Nombre de pages privées ouvertes : tant qu'il y en a une, rien de l'écran n'est envoyé. */
@@ -22,6 +22,11 @@ object Miroir {
     /** Vrai pendant la lecture d'un cours en plein écran : le lecteur envoie alors le texte en grand. */
     var lecture = false
         set(valeur) { field = valeur; if (valeur) dernier = "" }
+
+    /** Onglet affiché (nom de l'onglet), et vue posée par une fenêtre au premier plan (question d'évaluation). */
+    var page = ""
+    var premierPlan: JSONObject? = null
+    private var eteinte = false
 
     private val principal = Handler(Looper.getMainLooper())
     private var actif = false
@@ -32,24 +37,46 @@ object Miroir {
         val app = c.applicationContext
         principal.post {
             dernier = ""
+            eteinte = false
             if (!actif) { actif = true; tour(app) }
         }
     }
 
     private fun tour(c: Context) {
-        if (Tele.reliee.isEmpty()) { actif = false; return }
-        if (!envoi && !lecture) vue(fenetres(c))?.let { vue ->
-            val cle = vue.getString("texte") + vue.getString("image").hashCode()
-            if (cle != dernier) {                                                 // rien n'a bougé : rien n'est renvoyé
-                envoi = true
-                dernier = cle
-                Thread {
-                    runCatching { Tele.envoyer(c, vue) }.onFailure { dernier = "" }
-                    envoi = false
-                }.start()
-            }
+        if (!Tele.diffuse) { actif = false; return }
+        if (!envoi && !lecture) preparer(fenetres(c))?.let { (cle, fabriquer) ->
+            envoi = true
+            Thread {
+                runCatching {
+                    if (eteinte) {                                       // télé éteinte : on attend qu'elle regarde de nouveau
+                        if (Tele.allumee(c)) { eteinte = false; dernier = "" }
+                    } else {
+                        val vue = fabriquer(c)
+                        val nouvelle = cle + vue.toString().hashCode()
+                        if (nouvelle != dernier) {                        // rien n'a changé : rien n'est renvoyé
+                            eteinte = !Tele.envoyer(c, vue)
+                            dernier = nouvelle
+                        }
+                    }
+                }.onFailure { dernier = "" }
+                envoi = false
+            }.start()
         }
-        principal.postDelayed({ tour(c) }, 1500)
+        principal.postDelayed({ tour(c) }, if (eteinte) 8000L else 1500L)
+    }
+
+    /** Choisit quoi montrer (sur le fil de l'écran) ; la lecture des données se fait ensuite à part. */
+    internal fun preparer(fenetres: List<View>): Pair<String, (Context) -> JSONObject>? {
+        val visibles = fenetres.filter { it.windowVisibility == View.VISIBLE && it.isShown && it.width > 0 && it.height > 0 }
+        if (visibles.isEmpty()) return null                              // Pollen-i n'est pas à l'écran
+        val devant = premierPlan
+        val onglet = page
+        return when {
+            prive > 0 -> "prive" to { _ -> Fiches.vue("Pollen-i", listOf(JSONObject().put("titre", "🔒 Page privée").put("lignes", org.json.JSONArray().put("Elle ne s'affiche pas sur la télé.")))) }
+            devant != null -> "devant" to { _ -> devant }
+            onglet in Fiches.PAGES -> "$onglet|${Espaces.courant}" to { c -> kotlinx.coroutines.runBlocking { Fiches.pour(Espaces.base(c).acces(), onglet) } }
+            else -> runCatching { photo(visibles) }.getOrNull()?.let { image -> "image" to { _: Context -> JSONObject().put("image", image) } }
+        }
     }
 
     private fun fenetres(c: Context): List<View> =
@@ -57,15 +84,6 @@ object Miroir {
 
     /** Android 8 et 9 : seule la fenêtre principale est connue. */
     var dernierEcran: java.lang.ref.WeakReference<View>? = null
-
-    /** Ce qui doit partir : l'image des fenêtres visibles, ou un cadenas sur une page privée. Rien si Pollen-i n'est pas à l'écran. */
-    internal fun vue(fenetres: List<View>): JSONObject? {
-        val visibles = fenetres.filter { it.windowVisibility == View.VISIBLE && it.isShown && it.width > 0 && it.height > 0 }
-        if (visibles.isEmpty()) return null
-        fun message(texte: String, image: String) = JSONObject().put("titre", "").put("texte", texte).put("image", image)
-        if (prive > 0) return message("🔒 Page privée : elle ne s'affiche pas sur la télé.", "")
-        return runCatching { message("", photo(visibles)) }.getOrNull()
-    }
 
     private fun photo(vues: List<View>): String {
         val place = IntArray(2)

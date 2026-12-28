@@ -6,31 +6,33 @@
 <meta name="robots" content="noindex">
 <title>Pollen-i sur la télé</title>
 <style>
-  body{margin:0;font-family:system-ui,sans-serif;background:#0A1E3D;color:#fff}
-  #attente{text-align:center;padding:6vh 4vw}
-  #attente h1{font-size:4vw;margin:0 0 4vh}
-  #code{font-size:12vw;font-weight:bold;letter-spacing:1vw;color:#E5A100;margin:2vh 0}
-  p{font-size:2.4vw;line-height:1.5}
-  #vue{display:none;min-height:100vh;background:#FFF9EC;color:#0A1E3D}
-  header{position:sticky;top:0;background:#0A1E3D;color:#fff;padding:1.2vh 3vw;font-size:2.2vw;font-weight:bold}
-  #image,#colonnes{display:block;margin:1vh auto}
-  #texte{white-space:pre-wrap;font-size:2.8vw;line-height:1.55;padding:2vh 5vw 40vh}
-  #etat{position:fixed;right:1vw;bottom:1vh;font-size:1.5vw;background:#0A1E3D;color:#fff;padding:.6vh 1vw;border-radius:8px}
-  button{font-size:2.2vw;padding:1.2vh 2vw;border-radius:40px;border:0;background:#E5A100;color:#0A1E3D;font-weight:bold}
+  body{margin:0;font-family:system-ui,sans-serif;background:#FFF9EC;color:#0A1E3D}
+  #attente{text-align:center;padding:5vh 4vw;background:#0A1E3D;color:#fff;min-height:90vh}
+  #attente h1{font-size:4.5vw;margin:0 0 3vh}
+  #aide{font-size:3.2vw;line-height:1.5}
+  #code{font-size:13vw;font-weight:bold;letter-spacing:1vw;color:#E5A100;margin:2vh 0}
+  #vue{display:none}
+  header{background:#0A1E3D;color:#fff;padding:1.2vh 3vw;font-size:2.8vw;font-weight:bold}
+  #cartes{display:flex;flex-wrap:wrap;padding:1vh 1vw}
+  .carte{box-sizing:border-box;margin:0 0 1.6vh 0;padding:0 .8vw}
+  .carte > div{background:#fff;border-radius:1.4vw;border-top:1.1vh solid #E5A100;padding:1.2vh 1.6vw;height:100%;box-sizing:border-box;box-shadow:0 2px 6px rgba(10,30,61,.15)}
+  .carte h2{margin:0 0 .8vh;font-size:2.6vw}
+  .carte p{margin:.4vh 0;font-size:2.1vw;line-height:1.35}
+  #image{display:none;margin:1vh auto}
+  #texte{white-space:pre-wrap;font-size:3vw;line-height:1.55;padding:2vh 5vw 40vh}
+  #etat{position:fixed;right:1vw;bottom:1vh;font-size:1.3vw;background:#0A1E3D;color:#fff;padding:.5vh 1vw;border-radius:8px}
 </style>
 </head>
 <body>
 <div id="attente">
   <h1>🐝 Pollen-i sur la télé</h1>
-  <p>Sur le téléphone, ouvrez Pollen-i : <b>Plus → Ma Télé</b>, puis saisissez ce code.</p>
-  <div id="code">……</div>
   <p id="aide">Patientez…</p>
-  <button id="plein" type="button">⛶ Plein écran</button>
+  <div id="code"></div>
 </div>
 <div id="vue">
   <header id="titre"></header>
-  <img id="image" alt="Écran de Pollen-i">
-  <canvas id="colonnes"></canvas>
+  <div id="cartes"></div>
+  <img id="image" alt="Image">
   <div id="texte"></div>
 </div>
 <div id="etat"></div>
@@ -38,7 +40,16 @@
 // Écrit à l'ancienne (var, XMLHttpRequest) : les navigateurs de télé sont souvent anciens.
 var tele = null, version = 0, position = 0;
 var couleurs = ['#FFF176', '#A5D6A7', '#F8BBD0'];
+var liseres = ['#E5A100', '#2E7D4F', '#1565C0', '#C62828', '#6A1B9A', '#00838F'];
 function el(i) { return document.getElementById(i); }
+// La télé garde son identité : le même code revient à chaque ouverture de la page
+function memoire(valeur) {
+  try {
+    if (valeur === undefined) return JSON.parse(window.localStorage.getItem('pollen-tele') || 'null');
+    if (valeur === null) window.localStorage.removeItem('pollen-tele'); else window.localStorage.setItem('pollen-tele', JSON.stringify(valeur));
+  } catch (e) {}
+  return null;
+}
 function appel(methode, chemin, jeton, suite) {
   var x = new XMLHttpRequest();
   x.open(methode, chemin, true);
@@ -49,76 +60,47 @@ function appel(methode, chemin, jeton, suite) {
   x.send();
 }
 function ecran(vue) { el('attente').style.display = vue ? 'none' : 'block'; el('vue').style.display = vue ? 'block' : 'none'; }
-function nouveauCode() {
+function demarrer() {
+  tele = memoire();
+  if (tele) return interroger();
   appel('POST', '/api/tv', null, function (s, r) {
-    if (s !== 201) { el('aide').textContent = r.detail || 'Serveur injoignable, nouvel essai dans un instant…'; return setTimeout(nouveauCode, 15000); }
-    tele = r; version = 0; position = 0; ecran(false);
-    el('code').textContent = r.code.slice(0, 3) + ' ' + r.code.slice(3);
-    el('aide').textContent = 'Ce code est valable 10 minutes.';
+    if (s !== 201) { el('aide').textContent = r.detail || 'Pas de réseau, nouvel essai dans un instant…'; return setTimeout(demarrer, 15000); }
+    tele = r; memoire(r);
     interroger();
   });
 }
-// L'écran d'un téléphone est haut, la télé est large : un écran haut est montré en deux colonnes, le haut à gauche, le bas à droite.
-var numero = 0;
-function ajuster(e, largeur, hauteur) {
-  var k = Math.min(window.innerWidth * 0.98 / largeur, window.innerHeight * 0.96 / hauteur);
-  e.style.width = Math.floor(largeur * k) + 'px';
-  e.style.height = Math.floor(hauteur * k) + 'px';
-  e.style.display = 'block';
-}
-// La coupure se fait sur la ligne la plus unie près du milieu, pour ne pas trancher une phrase
-function coupure(image) {
-  var l = image.width, h = image.height, debut = Math.floor(h * 0.42), fin = Math.floor(h * 0.58);
-  var essai = document.createElement('canvas');
-  essai.width = l; essai.height = fin - debut;
-  var trace = essai.getContext('2d');
-  trace.drawImage(image, 0, debut, l, fin - debut, 0, 0, l, fin - debut);
-  var points = trace.getImageData(0, 0, l, fin - debut).data;
-  var meilleure = Math.floor(h / 2), score = Infinity;
-  for (var y = 0; y < fin - debut; y++) {
-    var bas = 765, haut = 0;
-    for (var x = 0; x < l; x += 4) {
-      var i = (y * l + x) * 4, clarte = points[i] + points[i + 1] + points[i + 2];
-      if (clarte < bas) bas = clarte;
-      if (clarte > haut) haut = clarte;
-    }
-    var note = Math.round((haut - bas) / 30) * 10000 + Math.abs(debut + y - h / 2);
-    if (note < score) { score = note; meilleure = debut + y; }
-  }
-  return meilleure;
-}
+function joli(code) { return code.slice(0, 3) + ' ' + code.slice(3); }
 function montrerImage(donnees) {
-  var moi = ++numero;
-  if (!donnees) { el('image').style.display = el('colonnes').style.display = 'none'; return; }
-  var image = new Image();
+  var image = el('image');
+  if (!donnees) { image.style.display = 'none'; return; }
   image.onload = function () {
-    if (moi !== numero) return;                     // une image plus récente est arrivée
-    var l = image.width, h = image.height;
-    if (h < l * 1.3) {                              // déjà large ou presque carrée : montrée telle quelle
-      el('colonnes').style.display = 'none';
-      el('image').src = image.src;
-      return ajuster(el('image'), l, h);
-    }
-    var c = el('colonnes'), y, ecart = Math.round(l * 0.04);
-    try { y = coupure(image); } catch (e) { y = Math.floor(h / 2); }
-    c.width = l * 2 + ecart; c.height = Math.max(y, h - y);
-    var trace = c.getContext('2d');
-    trace.fillStyle = '#0A1E3D';
-    trace.fillRect(0, 0, c.width, c.height);
-    trace.drawImage(image, 0, 0, l, y, 0, 0, l, y);
-    trace.drawImage(image, 0, y, l, h - y, l + ecart, 0, l, h - y);
-    el('image').style.display = 'none';
-    ajuster(c, c.width, c.height);
+    // En grand pour être lue de loin : une page haute dépasse de l'écran et se fait défiler
+    var haute = image.naturalHeight > image.naturalWidth;
+    image.style.width = Math.floor(window.innerWidth * (haute ? 0.6 : 0.96)) + 'px';
+    image.style.display = 'block';
   };
   image.src = 'data:image/jpeg;base64,' + donnees;
 }
-function afficher(v) {
-  el('titre').textContent = v.titre;
-  el('titre').style.display = v.titre ? 'block' : 'none';
-  montrerImage(v.image);
-  var zone = el('texte'), t = v.texte || '', ici = 0;
+function montrerCartes(cartes) {
+  var zone = el('cartes');
   zone.textContent = '';
-  var marques = (v.surlignes || []).slice().sort(function (a, b) { return a[0] - b[0]; });
+  var colonnes = cartes.length <= 1 ? 1 : cartes.length <= 2 ? 2 : cartes.length <= 6 ? 3 : 4;
+  cartes.forEach(function (c, i) {
+    var cadre = document.createElement('div'), carte = document.createElement('div'), titre = document.createElement('h2');
+    cadre.className = 'carte'; cadre.style.width = (100 / colonnes) + '%';
+    carte.style.borderTopColor = liseres[i % liseres.length];
+    titre.textContent = c.titre;
+    carte.appendChild(titre);
+    (c.lignes || []).forEach(function (l) { var p = document.createElement('p'); p.textContent = l; carte.appendChild(p); });
+    cadre.appendChild(carte);
+    zone.appendChild(cadre);
+  });
+}
+function montrerTexte(t, surlignes) {
+  var zone = el('texte'), ici = 0;
+  zone.textContent = '';
+  zone.style.display = t ? 'block' : 'none';
+  var marques = (surlignes || []).slice().sort(function (a, b) { return a[0] - b[0]; });
   marques.forEach(function (m) {
     var d = Math.max(ici, m[0]), f = Math.min(t.length, m[1]);
     if (f <= d) return;
@@ -130,23 +112,33 @@ function afficher(v) {
     ici = f;
   });
   zone.appendChild(document.createTextNode(t.slice(ici)));
+}
+function afficher(v) {
+  el('titre').textContent = v.titre;
+  el('titre').style.display = v.titre ? 'block' : 'none';
+  montrerCartes(v.cartes || []);
+  montrerImage(v.image);
+  montrerTexte(v.texte || '', v.surlignes);
   ecran(true);
   if (v.position !== position || v.position === 0) { position = v.position; window.scrollTo(0, position * window.innerHeight * 0.6); }
 }
 function interroger() {
   appel('GET', '/api/tv/' + tele.id + '?v=' + version, tele.jeton, function (s, r) {
-    if (s === 404) return window.location.reload();   // la télé repart avec la page la plus récente et un nouveau code
-    if (s !== 200) el('etat').textContent = '⚠ Connexion perdue, nouvel essai…';
+    if (s === 404) { memoire(null); return window.location.reload(); }
+    if (s !== 200) el('etat').textContent = '⚠ Pas de réseau, nouvel essai…';
     else {
-      el('etat').textContent = r.appaire ? '✓ Relié au téléphone' : '';
-      if (r.appaire && !r.version) el('aide').textContent = '✓ Téléphone relié : l’écran de Pollen-i va s’afficher.';
+      el('etat').textContent = '📺 ' + joli(r.code);
       if (r.vue) { version = r.version; afficher(r.vue); }
+      else if (el('vue').style.display !== 'block') {
+        el('aide').textContent = r.appaire ? '✓ La télé est prête. Ouvre Pollen-i sur le téléphone.' : 'Sur le téléphone : ouvre Pollen-i, touche « Plus » puis « Ma Télé », et tape ce code.';
+        el('code').textContent = r.appaire ? '🐝' : joli(r.code);
+      }
     }
+    // Une nouvelle page est parue (mise à jour du serveur) : la télé se recharge sans rien demander
     setTimeout(interroger, 2000);
   });
 }
-el('plein').onclick = function () { var d = document.documentElement; (d.requestFullscreen || d.webkitRequestFullscreen || function () {}).call(d); };
-nouveauCode();
+demarrer();
 </script>
 </body>
 </html>
