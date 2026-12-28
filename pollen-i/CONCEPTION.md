@@ -214,3 +214,4 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
 - Version 1.33 : double authentification facultative du compte (activée sur la page Web du parent, demandée aussi par l'application) ; réinitialisation par le super-administrateur.
 - Version 1.34 : page de connexion sur fond blanc ; Formations et Pièce d'identité sont des icônes de « Plus » comme les autres.
 - Version 1.34 : la flèche « écran précédent » est sur la ligne du titre, à sa gauche.
+- Version 1.35 : cours sur tout l'écran (page précédente / suivante), surlignage, notes et dessin sur la photo. À venir (formule PREMIUM) : explications par l'IA ou un groupe de révision, illustrations, schémas à annoter.

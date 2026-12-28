@@ -47,6 +47,7 @@ fun EcranCours(modele: Modele) {
     var chapitre by rememberSaveable { mutableStateOf("") }
     var enCours by rememberSaveable { mutableStateOf("") }        // photo en train d'être prise
     var ouvert by remember { mutableStateOf<Cours?>(null) }
+    var plein by remember { mutableStateOf<Long?>(null) }         // page lue sur tout l'écran
     val lectureSeule = Espaces.inscrit()     // cours d'une classe : on les lit
     val portee = rememberCoroutineScope()
 
@@ -104,12 +105,17 @@ fun EcranCours(modele: Modele) {
                             Text(c.texte.ifBlank { if (lectureSeule) "Texte pas encore lu par le créateur." else if (Espaces.enfant()) "Texte pas encore reçu : votre enfant doit lire la page par l'IA, puis ouvrir Pollen-i avec Internet." else "Texte pas encore lu : touchez la page puis « Lire Le Texte (IA) »." },
                                 fontSize = 12.sp, maxLines = if (Espaces.enfant()) 40 else 8, overflow = TextOverflow.Ellipsis)
                         }
+                        IconButton(onClick = { plein = c.id }) { Icon(Icons.Filled.Fullscreen, "Lire sur tout l'écran", tint = Marine) }
                     }
                 }
             }
         }
     }
     ouvert?.let { c -> if (lectureSeule) FenetreLecture(c) { ouvert = null } else FenetrePage(c, matieres, modele) { ouvert = null } }
+    plein?.let { depart ->
+        Lecteur(pages, pages.indexOfFirst { it.id == depart }.coerceAtLeast(0), ecriture = !lectureSeule && !Espaces.enfant(),
+            avecPhoto = !lectureSeule && !Espaces.enfant(), enregistrer = { modele.enregistrer(it) }) { plein = null }
+    }
 }
 
 /** La page d'une classe : le texte lu sur la photo (les photos restent chez le créateur). */
@@ -156,7 +162,8 @@ private fun FenetrePage(origine: Cours, matieres: List<Matiere>, modele: Modele,
     val contexte = LocalContext.current
     val portee = rememberCoroutineScope()
     val pressePapiers = LocalClipboardManager.current
-    val nouvelle = base.copy(chapitre = chapitre.trim(), note = note.trim(), matiereId = matiere, texte = texte.trim())
+    val nouvelle = base.copy(chapitre = chapitre.trim(), note = note.trim(), matiereId = matiere, texte = texte.trim(),
+        marques = Marques.lire(base.marques).recaler(base.texte, texte.trim()).ecrire())
 
     // La photo part au serveur ; le texte reçu est enregistré aussitôt (annoncé), puis relu et corrigé par l'apprenant
     fun lire() = portee.launch {
@@ -165,7 +172,7 @@ private fun FenetrePage(origine: Cours, matieres: List<Matiere>, modele: Modele,
         val message = runCatching { Ocr.lire(contexte, File(dossierCours(contexte), origine.fichier)) }.fold({ lu ->
             if (lu.isBlank()) "Aucun texte trouvé sur cette photo." else {
                 texte = lu
-                base = base.copy(texte = lu)
+                base = base.copy(texte = lu, marques = Marques.lire(base.marques).recaler(base.texte, lu).ecrire())
                 modele.enregistrer(base)
                 "✓ Texte lu et enregistré : relisez-le."
             }
