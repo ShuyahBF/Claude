@@ -19,12 +19,12 @@ android {
         minSdk = 26
         targetSdk = 35
         // versionCode : +1 à chaque APK livré
-        versionCode = 48
-        versionName = "1.40.0"
+        versionCode = 49
+        versionName = "1.41.0"
         // Adresse du serveur de suivi (pollen-i/serveur, hébergé sur Render)
         // Date et heure de fabrication de l'APK (heure du Burkina Faso = UTC), affichées avec la version
         buildConfigField("String", "DEPLOYE_LE", "\"${LocalDateTime.now(ZoneOffset.UTC).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))}\"")
-        buildConfigField("String", "API_SUIVI", "\"https://polleni-api.onrender.com\"")
+        buildConfigField("String", "API_SUIVI", "\"https://api.sawalismartsystems.com/pollen-i\"")
     }
 
     // Signature avec la clé PERMANENTE de ShuyahStore, lue dans des variables d'environnement.
