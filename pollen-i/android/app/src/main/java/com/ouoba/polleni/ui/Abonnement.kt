@@ -1,5 +1,9 @@
 package com.ouoba.polleni.ui
 
+import com.ouoba.polleni.Virement
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.Image
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -53,6 +57,8 @@ fun EcranAbonnement(allerAuCompte: () -> Unit) {
     var aPayer by remember { mutableStateOf<Formule?>(null) }
     var codeParrain by remember { mutableStateOf("") }
     var codeAEnvoyer by remember { mutableStateOf("") }
+    var virement by remember { mutableStateOf<Virement?>(null) }
+    virement?.let { FenetreVirement(it) { virement = null } }
     if (codeAEnvoyer.isNotBlank()) FenetreEnvoiLien(codeAEnvoyer) { codeAEnvoyer = "" }
     val connecte = CompteEnLigne.connecte(contexte)
 
@@ -165,7 +171,7 @@ fun EcranAbonnement(allerAuCompte: () -> Unit) {
         AlertDialog(
             onDismissRequest = { aPayer = null },
             title = { Text("Payer ${f.nom} ?") },
-            text = { Text("${Abonnement.francs(f.prix)} pour ${f.jours} jours, par mobile money sur la page sécurisée PawaPay.") },
+            text = { Text("${Abonnement.francs(f.prix)} pour ${f.jours} jours, par mobile money (page sécurisée PawaPay : Orange, Moov) ou par virement PI-SPI depuis votre banque.") },
             confirmButton = {
                 Button(onClick = {
                     aPayer = null
@@ -179,9 +185,63 @@ fun EcranAbonnement(allerAuCompte: () -> Unit) {
                     }
                 }) { Icon(Icons.Filled.Payments, null); Text(" Payer") }
             },
-            dismissButton = { TextButton(onClick = { aPayer = null }) { Icon(Icons.Filled.Close, null); Text(" Annuler") } },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        aPayer = null
+                        portee.launch {
+                            occupe = true
+                            Avis.montrer(contexte, "Préparation du virement PI-SPI…", false)
+                            runCatching { withContext(Dispatchers.IO) { Abonnement.virement(contexte, f.id) } }
+                                .onSuccess { virement = it }
+                                .onFailure { Avis.montrer(contexte, message(it)) }
+                            occupe = false
+                        }
+                    }) { Icon(Icons.Filled.AccountBalance, null); Text(" PI-SPI") }
+                    TextButton(onClick = { aPayer = null }) { Icon(Icons.Filled.Close, null); Text(" Annuler") }
+                }
+            },
         )
     }
+}
+
+/** Payer par virement PI-SPI : le QR de la banque, puis la référence du virement, confirmée par SAWALI. */
+@Composable
+private fun FenetreVirement(v: Virement, fermer: () -> Unit) {
+    val c = LocalContext.current
+    val portee = rememberCoroutineScope()
+    var reference by remember { mutableStateOf("") }
+    var occupe by remember { mutableStateOf(false) }
+    val image = remember(v.qr) {
+        runCatching { android.util.Base64.decode(v.qr, android.util.Base64.DEFAULT).let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }.asImageBitmap() }.getOrNull()
+    }
+    AlertDialog(
+        onDismissRequest = fermer,
+        title = { Text("Payer Par PI-SPI") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                image?.let { Image(it, "QR code PI-SPI de la banque", Modifier.size(200.dp).align(Alignment.CenterHorizontally)) }
+                Text("Montant : ${v.montant}", fontWeight = FontWeight.Bold)
+                SelectionContainer { Text("Référence à indiquer : ${v.reference}\nAdresse de paiement : ${v.adresse}", fontWeight = FontWeight.Bold, color = Marine) }
+                if (v.beneficiaire.isNotBlank()) Text("Bénéficiaire : ${v.beneficiaire}", fontSize = 13.sp)
+                Text(v.consigne, fontSize = 13.sp)
+                OutlinedTextField(reference, { reference = it.take(120) }, label = { Text("Référence donnée par ma banque") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            Button(enabled = !occupe && reference.trim().length >= 4, onClick = {
+                portee.launch {
+                    occupe = true
+                    Avis.montrer(c, "Envoi de la référence en cours…", false)
+                    runCatching { withContext(Dispatchers.IO) { Abonnement.declarerVirement(c, v.reference, reference) } }
+                        .onSuccess { Avis.montrer(c, "✓ Référence envoyée : votre abonnement s'ouvre dès la confirmation."); fermer() }
+                        .onFailure { Avis.montrer(c, it.message ?: "Envoi impossible") }
+                    occupe = false
+                }
+            }) { Icon(Icons.Filled.Check, null); Text(" J'ai Viré") }
+        },
+        dismissButton = { TextButton(onClick = fermer) { Icon(Icons.Filled.Close, null); Text(" Fermer") } },
+    )
 }
 
 @Composable

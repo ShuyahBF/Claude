@@ -24,6 +24,11 @@ class Verification(BaseModel):
     deposit_id: str = Field(min_length=8, max_length=80)
 
 
+class Virement(BaseModel):
+    reference: str = Field(min_length=4, max_length=40)
+    reference_bancaire: str = Field(min_length=4, max_length=120)
+
+
 class Code(BaseModel):
     code: str = Field(default="", max_length=20)
 
@@ -75,6 +80,15 @@ def monter_abonnement(app: FastAPI, transport=None) -> None:
     @app.post("/api/abonnement/verifier")
     async def verifier(d: Verification, x_jeton: Optional[str] = Header(None)):
         return await relayer("achat", {"utilisateur": await apprenant(x_jeton), "deposit_id": d.deposit_id})
+
+    @app.post("/api/abonnement/pispi/demander")
+    async def pispi_demander(d: Achat, x_jeton: Optional[str] = Header(None)):
+        return await relayer("pispi/demander", {"utilisateur": await apprenant(x_jeton), "formule_id": d.formule_id})
+
+    @app.post("/api/abonnement/pispi/declarer")
+    async def pispi_declarer(d: Virement, x_jeton: Optional[str] = Header(None)):
+        return await relayer("pispi/declarer", {"utilisateur": await apprenant(x_jeton), "reference": d.reference,
+                                                "reference_bancaire": d.reference_bancaire})
 
     @app.post("/api/abonnement/parrainage")
     async def parrainage(d: Code, x_jeton: Optional[str] = Header(None)):

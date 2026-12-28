@@ -249,7 +249,7 @@ def monter_identite(app: FastAPI, base, transport=None) -> None:
     async def acces(x_jeton: Optional[str] = Header(None)):
         r = await reglages()
         sortie = {"regles": r["regles"], "connecte": False, "niveau": "", "statut": "", "raisons": [], "expire_le": None, "abonne": False,
-                  "depot_actif": bool(cle())}
+                  "depot_actif": bool(cle()), "manques": manques(), "lecture_ia": bool(os.environ.get("ANTHROPIC_API_KEY", "").strip())}
         compte_id = await compte_de_session(x_jeton)
         if compte_id:
             compte = await (await base()).lire_compte(compte_id)
@@ -305,11 +305,20 @@ def monter_identite(app: FastAPI, base, transport=None) -> None:
         if not cle() or not fin.isdigit() or int(fin) < time.time() or not hmac.compare_digest(sceau, signe("admin|" + fin)):
             raise HTTPException(401, "Session d'administration expirée : reconnectez-vous.")
 
+    def manques() -> list:
+        """Ce qui manque dans Render, par le NOM de la variable seulement : aucune valeur n'est jamais renvoyée."""
+        c, n = os.environ.get("POLLENI_IDENTITE_CLE", "").strip(), os.environ.get("POLLENI_SUPER_ADMIN", "").strip()
+        sortie = []
+        if not cle():
+            sortie.append("POLLENI_IDENTITE_CLE absente" if not c else "POLLENI_IDENTITE_CLE trop courte (16 caractères au moins)")
+        if not normaliser_numero(n):
+            sortie.append("POLLENI_SUPER_ADMIN absente" if not n else "POLLENI_SUPER_ADMIN n'est pas un numéro valide")
+        return sortie
+
     def numero_admin() -> str:
-        n = normaliser_numero(os.environ.get("POLLENI_SUPER_ADMIN", ""))
-        if not n or not cle():
-            raise HTTPException(503, "Administration non configurée (POLLENI_SUPER_ADMIN et POLLENI_IDENTITE_CLE dans Render).")
-        return n
+        if manques():
+            raise HTTPException(503, "Administration non configurée dans Render : " + " ; ".join(manques()) + ".")
+        return normaliser_numero(os.environ.get("POLLENI_SUPER_ADMIN", ""))
 
     @app.post("/api/admin/code")
     async def demander_code(requete: Request):

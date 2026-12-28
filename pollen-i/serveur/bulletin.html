@@ -16,6 +16,10 @@
   .nombre{text-align:right;font-variant-numeric:tabular-nums}
   tbody tr:hover{background:rgba(56,189,248,.16)}
   button{padding:11px 14px;min-height:44px;border:0;border-radius:10px;background:#0a1e3d;color:#fff}
+  #acces{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin:12px 0}
+  #acces input,#acces select{display:block;width:100%;box-sizing:border-box;margin:6px 0;padding:10px;border:1px solid #94a3b8;border-radius:8px;font-size:16px}
+  #acces input[type=checkbox]{display:inline;width:auto}
+  #acces img{max-width:220px;display:block;margin:8px auto}
 </style>
 </head>
 <body>
@@ -23,6 +27,28 @@
 <main>
   <p id="message" role="status">Chargement…</p>
   <button id="actualiser">🔄 Actualiser</button>
+  <section id="acces" hidden>
+    <h2>🔐 Accès Du Parent</h2>
+    <p id="raison"></p>
+    <div id="connexion">
+      <input id="ident" placeholder="Mon numéro de téléphone ou e-mail" autocomplete="username">
+      <span style="display:flex;gap:6px;align-items:center"><input id="passe" type="password" placeholder="Mot de passe (8 caractères au moins)" autocomplete="current-password"><button type="button" id="oeil" aria-label="Afficher la saisie">👁</button></span>
+      <label><input type="checkbox" id="majeur"> J'ai 18 ans ou plus (pour créer mon compte)</label><br>
+      <button id="entrer">🔓 Me Connecter</button> <button id="creer">➕ Créer Mon Compte</button>
+    </div>
+    <div id="suite" hidden>
+      <h2>🪪 Ma CNIB</h2>
+      <p id="piece"></p>
+      <p>La photo est lue par une IA puis, au besoin, par le super-administrateur ; elle est chiffrée et effacée dès la décision.</p>
+      <input id="nom" placeholder="Nom et prénoms écrits sur la CNIB">
+      <input id="photo" type="file" accept="image/*" capture="environment">
+      <button id="deposer">📤 Envoyer Ma CNIB</button>
+      <h2>💳 Abonnement</h2>
+      <div id="formules"></div>
+      <div id="paiement"></div>
+      <p><button id="voir">🔄 Voir Le Bulletin</button> <button id="sortir">🚪 Me Déconnecter</button></p>
+    </div>
+  </section>
   <div id="contenu"></div>
 </main>
 <script>
@@ -58,8 +84,10 @@ function tableau(titre, lignes, colonnes) {
 
 async function lire() {
   el('message').textContent = 'Actualisation en cours…';
-  const r = await fetch('/api/bulletins/' + encodeURIComponent(id));
+  const r = await fetch('/api/bulletins/' + encodeURIComponent(id), { headers: session() ? { 'X-Compte': session() } : {} });
   const d = await r.json().catch(() => ({}));
+  if (r.status === 403) { el('contenu').replaceChildren(); await ouvrirAcces(d.detail); el('message').textContent = 'Accès à ouvrir.'; return; }
+  el('acces').hidden = true;
   if (!r.ok) throw new Error(d.detail || 'Partage introuvable.');
   const k = await crypto.subtle.importKey('raw', octets(cle), 'AES-GCM', false, ['decrypt']);
   const b = octets(d.donnees);
@@ -80,6 +108,102 @@ async function lire() {
   if (p.evaluations) tableau('Évaluations', p.evaluations, [['Date', (e) => e.le, (e) => date(e.le)], ['Matière', (e) => e.matiere.toLowerCase(), (e) => e.matiere], ['Questions', (e) => e.questions, (e) => e.repondues + ' / ' + e.questions, true], ['Note /10', (e) => e.note ?? -1, (e) => e.note == null ? 'À traiter' : e.note.toFixed(1), true]]);
   el('message').textContent = '✅ Mis à jour le ' + new Date(d.maj).toLocaleString('fr-FR');
 }
+// ----- Accès du parent : mêmes compte, pièce et abonnement que dans l'application -----
+const session = () => sessionStorage.getItem('parent') || '';
+async function api(methode, chemin, corps) {
+  const r = await fetch(chemin, { method: methode, headers: { 'Content-Type': 'application/json', 'X-Jeton': session() }, body: corps && JSON.stringify(corps) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'Impossible pour le moment (' + r.status + ').');
+  return d;
+}
+// Le mot de passe ne part jamais : on envoie la même « preuve » que l'application (PBKDF2)
+async function preuve(ident, passe) {
+  const m = await crypto.subtle.importKey('raw', new TextEncoder().encode(passe), 'PBKDF2', false, ['deriveBits']);
+  const b = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode('polleni-preuve:' + ident), iterations: 210000 }, m, 256);
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+function normaliser(saisie) {
+  const t = saisie.trim().toLowerCase();
+  if (/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(t)) return t;
+  let n = t.replace(/[\s.\-()+]/g, '');
+  if (/^\d{8}$/.test(n)) n = '226' + n;
+  return /^\d{10,15}$/.test(n) ? n : null;
+}
+const dire = (t) => { el('message').textContent = t; };
+const faire = (annonce, travail) => async () => { dire(annonce); try { await travail(); } catch (e) { erreur(e); } };
+async function connecter(creation) {
+  const ident = normaliser(el('ident').value), passe = el('passe').value;
+  if (!ident || passe.length < 8) throw new Error('Saisissez un numéro ou un e-mail et un mot de passe de 8 caractères au moins.');
+  if (creation && !el('majeur').checked) throw new Error('Cochez « J\'ai 18 ans ou plus ».');
+  const corps = { identifiant: ident, preuve: await preuve(ident, passe) };
+  if (creation) corps.accord_parent = true;
+  sessionStorage.setItem('parent', (await api('POST', creation ? '/api/comptes' : '/api/comptes/connexion', corps)).jeton);
+  el('passe').value = '';
+  await lire();
+}
+async function ouvrirAcces(raison) {
+  el('acces').hidden = false;
+  el('raison').textContent = raison || '';
+  const ouvert = !!session();
+  el('connexion').hidden = ouvert; el('suite').hidden = !ouvert;
+  if (!ouvert) return;
+  let a;
+  try { a = await api('GET', '/api/acces'); } catch (e) { sessionStorage.removeItem('parent'); return ouvrirAcces(raison); }
+  if (!a.connecte) { sessionStorage.removeItem('parent'); return ouvrirAcces(raison); }
+  el('piece').textContent = a.niveau === 'adulte' ? '✔ CNIB validée.' : a.statut === 'a_verifier' ? '⏳ En attente de vérification.' : (a.raisons || []).join(' ') || 'Aucune pièce envoyée.';
+  try {
+    const o = await api('GET', '/api/abonnement');
+    el('formules').replaceChildren(...(o.formules || []).map((f) => {
+      const p = document.createElement('p'), pp = document.createElement('button'), ps = document.createElement('button');
+      p.textContent = f.nom + ' · ' + f.prix.toLocaleString('fr-FR') + ' F · ' + f.duree_jours + ' jours ';
+      pp.textContent = '📱 Mobile Money'; pp.onclick = faire('Ouverture du paiement…', () => mobileMoney(f.id));
+      ps.textContent = '🏦 PI-SPI'; ps.onclick = faire('Préparation du virement…', () => virement(f.id));
+      p.append(pp, ' ', ps); return p;
+    }));
+    if (a.abonne) el('formules').prepend('✔ Abonnement en cours.');
+  } catch (e) { el('formules').textContent = e.message; }
+}
+function bouton(texte, action) { const b = document.createElement('button'); b.textContent = texte; b.onclick = action; return b; }
+async function suivreAchat(numero) {
+  const s = (await api('POST', '/api/abonnement/verifier', { deposit_id: numero })).statut;
+  dire(s === 'paye' ? '✅ Paiement reçu.' : s === 'echec' ? '⚠️ Paiement refusé.' : '⏳ Paiement pas encore confirmé.');
+  if (s === 'paye') await lire();
+}
+async function mobileMoney(formule) {
+  const r = await api('POST', '/api/abonnement/acheter', { formule_id: formule });
+  const lien = document.createElement('a'); lien.href = r.redirect_url; lien.target = '_blank'; lien.rel = 'noopener'; lien.textContent = '➡️ Ouvrir la page de paiement PawaPay';
+  el('paiement').replaceChildren(lien, document.createElement('br'), bouton('✔ J\'ai Payé : Vérifier', faire('Vérification…', () => suivreAchat(r.deposit_id))));
+  dire('Ouvrez la page de paiement, puis vérifiez.');
+}
+async function virement(formule) {
+  const r = await api('POST', '/api/abonnement/pispi/demander', { formule_id: formule }), b = r.bloc;
+  const texte = document.createElement('p'); texte.style.whiteSpace = 'pre-wrap';
+  texte.textContent = 'Montant : ' + b.montant_texte + '\nRéférence à indiquer : ' + r.reference + '\nAdresse de paiement : ' + b.adresse_paiement + '\nBénéficiaire : ' + b.titulaire + ' — ' + b.banque + '\n' + b.consigne;
+  const image = document.createElement('img'); image.src = b.qr_data_url; image.alt = 'QR code PI-SPI de la banque';
+  const champ = document.createElement('input'); champ.placeholder = 'Référence donnée par ma banque après le virement';
+  el('paiement').replaceChildren(image, texte, champ,
+    bouton('✔ J\'ai Viré : Envoyer La Référence', faire('Envoi…', async () => { await api('POST', '/api/abonnement/pispi/declarer', { reference: r.reference, reference_bancaire: champ.value }); dire('✅ Référence envoyée : en attente de confirmation.'); })), ' ',
+    bouton('🔄 Vérifier', faire('Vérification…', () => suivreAchat(r.reference))));
+  dire('Faites le virement avec le QR ci-dessous.');
+}
+async function deposer() {
+  const fichier = el('photo').files[0];
+  if (!fichier || el('nom').value.trim().length < 4) throw new Error('Saisissez votre nom et choisissez la photo de la CNIB.');
+  // Photo réduite dans le navigateur avant l'envoi
+  const source = await createImageBitmap(fichier), echelle = Math.min(1, 1600 / Math.max(source.width, source.height));
+  const toile = document.createElement('canvas'); toile.width = Math.round(source.width * echelle); toile.height = Math.round(source.height * echelle);
+  toile.getContext('2d').drawImage(source, 0, 0, toile.width, toile.height);
+  const r = await api('POST', '/api/identite', { type: 'cnib', nom: el('nom').value.trim(), image: toile.toDataURL('image/jpeg', 0.85).split(',')[1] });
+  el('photo').value = '';
+  await ouvrirAcces(el('raison').textContent);
+  dire(r.statut === 'verifiee' ? '✅ CNIB validée.' : '⏳ CNIB envoyée : en attente de vérification.');
+}
+el('entrer').onclick = faire('Connexion en cours…', () => connecter(false));
+el('creer').onclick = faire('Création du compte…', () => connecter(true));
+el('deposer').onclick = faire('Envoi et contrôle de la CNIB…', deposer);
+el('voir').onclick = faire('Actualisation en cours…', lire);
+el('sortir').onclick = () => { sessionStorage.removeItem('parent'); ouvrirAcces(el('raison').textContent); dire('Déconnecté.'); };
+el('oeil').onclick = () => { el('passe').type = el('passe').type === 'password' ? 'text' : 'password'; };
 const erreur = (e) => { el('message').textContent = '⚠️ ' + e.message; };
 el('actualiser').onclick = () => lire().catch(erreur);
 if (!id || !cle) erreur(new Error('Lien incomplet : ouvrez le lien reçu en entier.')); else lire().catch(erreur);

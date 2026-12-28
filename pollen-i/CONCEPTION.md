@@ -209,3 +209,4 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
 - Règles allumées : parent et créateur de classe = CNIB (18 ans) ; apprenant = CNIB ou justificatif d'établissement (toujours validé à la main) ; abonnement exigé ; contrôles faits par le SERVEUR.
 - Non concerné : le suivi des trajets sur la page Web du parent (positions seulement).
 - Tout message destiné à un parent porte l'identité de l'apprenant ; une invitation de classe porte le nom de la classe.
+- Version 1.31 : page Web du bulletin avec connexion, CNIB et abonnement du parent ; paiement PI-SPI (manuel, confirmé dans SAWALI) à côté de PawaPay.
