@@ -19,8 +19,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // versionCode : +1 à chaque APK livré
-        versionCode = 50
-        versionName = "1.42.0"
+        versionCode = 51
+        versionName = "1.43.0"
         // Adresse du serveur de suivi (dépôt Emergent, backend/pollen_i, servi par SAWALI sous /pollen-i)
         // Date et heure de fabrication de l'APK (heure du Burkina Faso = UTC), affichées avec la version
         buildConfigField("String", "DEPLOYE_LE", "\"${LocalDateTime.now(ZoneOffset.UTC).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))}\"")

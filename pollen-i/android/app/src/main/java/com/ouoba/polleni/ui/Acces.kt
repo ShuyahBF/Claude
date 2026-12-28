@@ -42,6 +42,7 @@ fun demanderBiometrie(activite: FragmentActivity, reussi: () -> Unit) {
 
 @Composable
 fun EcranInscription(modele: Modele) {
+    PagePrivee()                                   // jamais recopié sur la télé
     val contexte = LocalContext.current
     var nom by remember { mutableStateOf("") }
     var classe by remember { mutableStateOf("") }
@@ -80,6 +81,7 @@ fun EcranInscription(modele: Modele) {
 
 @Composable
 fun EcranVerrou(modele: Modele, profil: Profil) {
+    PagePrivee()                                   // jamais recopié sur la télé
     val contexte = LocalContext.current
     val activite = contexte as? FragmentActivity
     var passe by remember { mutableStateOf("") }
