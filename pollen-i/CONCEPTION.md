@@ -221,3 +221,4 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
 - Version 1.37.1 : partage aux parents réparé (session lue dans X-Compte) ; icône du profil rouge pour le super-administrateur, logo Google si la session vient de Google.
 - Page du bulletin : le champ du second facteur ne s'affiche que s'il est demandé ; POLLENI_COMPTES_LIBRES accepte les numéros à 8 chiffres.
 - Version 1.38.0 : « Ma Télé » : la télé ouvre /tv et affiche un code ; le téléphone relié y recopie ses écrans Pollen-i (sauf journal intime, portefeuille, pièce d'identité, compte, mot de passe) ; la lecture d'un cours y passe en grand texte (mémoire du serveur seulement).
+- Version 1.38.1 : « Format télé » : le téléphone passe à l'horizontale tant que la télé est reliée (désactivable) ; la page télé agrandit l'image.
