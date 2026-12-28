@@ -19,35 +19,72 @@ object Tele {
     /** Remplaçable dans les tests : (contexte, méthode, chemin, corps) -> réponse. */
     internal var transport: (Context, String, String, JSONObject?) -> JSONObject = CompteEnLigne::serveur
 
-    /** Identifiant de la télé reliée (vide = aucune) ; les écrans se mettent à jour tout seuls. */
+    /** La télé reliée (vide = aucune) et son code, gardés sur le téléphone et dans le compte en ligne. */
     var reliee by mutableStateOf("")
         private set
+    var code by mutableStateOf("")
+        private set
+    /** « Afficher sur la télé » : allumé par défaut dès qu'une télé est reliée. */
+    var actif by mutableStateOf(true)
+        private set
+    val diffuse get() = reliee.isNotEmpty() && actif
 
     private val CRAYONS = intArrayOf(0xFFD32F2F.toInt(), 0xFF1565C0.toInt(), 0xFF2E7D32.toInt(), 0xFF111111.toInt())
 
     private fun memoire(c: Context) = c.getSharedPreferences("tele", Context.MODE_PRIVATE)
-    private fun retenir(c: Context, id: String) { memoire(c).edit().putString("id", id).apply(); reliee = id; if (id.isNotEmpty()) Miroir.demarrer(c) }
-    fun charger(c: Context) { reliee = memoire(c).getString("id", "")!!; if (reliee.isNotEmpty()) Miroir.demarrer(c) }
-
-    fun appairer(c: Context, code: String) {
-        val r = transport(c, "POST", "/api/tv/appairer", JSONObject().put("code", code.filter { it.isDigit() }))
-        retenir(c, r.getString("id"))
+    private fun retenir(c: Context, id: String, son: String) {
+        memoire(c).edit().putString("id", id).putString("code", son).apply()
+        reliee = id; code = son
+        if (diffuse) Miroir.demarrer(c)
     }
 
-    /** La télé est oubliée même sans réseau : elle s'efface d'elle-même côté serveur. */
-    fun arreter(c: Context) {
-        val id = reliee
-        retenir(c, "")
-        if (id.isNotEmpty()) runCatching { transport(c, "DELETE", "/api/tv/$id", null) }
+    /** Relit la télé du téléphone ; à défaut (nouveau téléphone), celle gardée dans le compte. */
+    fun charger(c: Context) {
+        actif = memoire(c).getBoolean("actif", true)
+        reliee = memoire(c).getString("id", "")!!
+        code = memoire(c).getString("code", "")!!
+        if (diffuse) Miroir.demarrer(c)
+        else if (reliee.isEmpty()) {
+            val app = c.applicationContext
+            Thread { runCatching { retrouver(app) } }.start()
+        }
     }
 
-    fun envoyer(c: Context, vue: JSONObject) {
+    fun retrouver(c: Context) {
+        val r = transport(c, "GET", "/api/tv/mienne", null)
+        if (r.optString("id").isNotEmpty()) retenir(c, r.getString("id"), r.optString("code"))
+    }
+
+    fun appairer(c: Context, saisi: String) {
+        val r = transport(c, "POST", "/api/tv/appairer", JSONObject().put("code", saisi.filter { it.isDigit() }))
+        choisirActif(c, true)
+        retenir(c, r.getString("id"), r.optString("code"))
+    }
+
+    fun choisirActif(c: Context, oui: Boolean) {
+        memoire(c).edit().putBoolean("actif", oui).apply()
+        actif = oui
+        if (diffuse) Miroir.demarrer(c)
+    }
+
+    /** Retire la télé du compte et du téléphone. */
+    fun oublier(c: Context) {
         val id = reliee
-        if (id.isEmpty()) return
-        try {
-            transport(c, "PUT", "/api/tv/$id/vue", vue)
+        if (id.isNotEmpty()) transport(c, "DELETE", "/api/tv/$id", null)
+        retenir(c, "", "")
+    }
+
+    /** La télé regarde-t-elle en ce moment ? */
+    fun allumee(c: Context): Boolean = transport(c, "GET", "/api/tv/mienne", null).optBoolean("allumee")
+
+    /** Envoie ce que la télé doit montrer ; rend faux si elle est éteinte. */
+    fun envoyer(c: Context, vue: JSONObject): Boolean {
+        val id = reliee
+        if (id.isEmpty()) return false
+        return try {
+            transport(c, "PUT", "/api/tv/$id/vue", vue).optBoolean("allumee", true)
         } catch (e: IllegalStateException) {
-            if (e.message?.contains("reliée") == true) retenir(c, "")          // la télé a changé de code
+            if (e.message?.contains("reliée") == true) retenir(c, "", "")
             throw e
         }
     }

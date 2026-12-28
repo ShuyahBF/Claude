@@ -170,6 +170,16 @@ class DepotMemoire:
             self.comptes, self.blocs, self.codes = {}, {}, {}
         return self.comptes
 
+    async def lire_tele(self, id_):
+        f = self.__dict__.setdefault("teles", {}).get(id_)
+        return None if f is None else dict(f, comptes=list(f["comptes"]))
+
+    async def chercher_tele(self, code):
+        return next((dict(f, comptes=list(f["comptes"])) for f in self.__dict__.setdefault("teles", {}).values() if f["code"] == code), None)
+
+    async def ecrire_tele(self, tele):
+        self.__dict__.setdefault("teles", {})[tele["_id"]] = dict(tele)
+
     async def lire_compte(self, id_):
         f = self._c().get(id_)
         return None if f is None else dict(f)
@@ -263,6 +273,7 @@ class DepotMongo:
         from motor.motor_asyncio import AsyncIOMotorClient
         bd = AsyncIOMotorClient(adresse, tz_aware=True)[base]
         self.table = bd["suivis"]
+        self.teles = bd["teles"]                             # téléviseurs et leur code, gardés pour toujours
         self.presse = bd["presse"]                           # une seule fiche : le dernier passage des actualités
         self.compteurs = bd["compteurs"]                     # quotas (lecture des pages)
         self.comptes, self.blocs, self.codes = bd["comptes"], bd["blocs"], bd["codes_google"]
@@ -282,6 +293,7 @@ class DepotMongo:
         await self.partages.create_index([("classe", 1), ("le", -1)])
         await self.comptes.create_index("identite.empreinte", sparse=True)
         await self.journal.create_index("le")
+        await self.teles.create_index("code", unique=True)     # un code n'est jamais donné deux fois
 
     async def creer(self, fiche):
         await self.table.insert_one(fiche)
@@ -399,6 +411,15 @@ class DepotMongo:
             await self.partages.delete_many({"_id": {"$in": [e["_id"] for e in trop]}})
 
     # ----- Comptes des apprenants -----
+    async def lire_tele(self, id_):
+        return await self.teles.find_one({"_id": id_})
+
+    async def chercher_tele(self, code):
+        return await self.teles.find_one({"code": code})
+
+    async def ecrire_tele(self, tele):
+        await self.teles.replace_one({"_id": tele["_id"]}, tele, upsert=True)
+
     async def lire_compte(self, id_):
         return await self.comptes.find_one({"_id": id_})
 

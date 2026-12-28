@@ -88,8 +88,8 @@ internal fun Lecteur(pages: List<Cours>, depart: Int, ecriture: Boolean, avecPho
         if (fenetreTele) FenetreTele { fenetreTele = false }
         val enGrand = aExpliquer.isEmpty() && !reserve && !fenetreTele        // sinon la télé recopie l'écran, fenêtre comprise
         DisposableEffect(enGrand) { Miroir.lecture = enGrand; onDispose { Miroir.lecture = false } }
-        LaunchedEffect(Tele.reliee, page.id, page.texte, page.marques, photo, defile, enGrand) {
-            if (Tele.reliee.isEmpty() || !enGrand) return@LaunchedEffect
+        LaunchedEffect(Tele.reliee, Tele.actif, page.id, page.texte, page.marques, photo, defile, enGrand) {
+            if (!Tele.diffuse || !enGrand) return@LaunchedEffect
             surTele = "Envoi à la télé…"
             delay(400)
             surTele = runCatching {
@@ -111,7 +111,7 @@ internal fun Lecteur(pages: List<Cours>, depart: Int, ecriture: Boolean, avecPho
                     IconButton(onClick = fermer) { Icon(Icons.Filled.Close, "Fermer le plein écran", tint = Color.White) }
                     Text(page.chapitre.ifBlank { "Page De Cours" }, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { fenetreTele = true }) { Icon(Icons.Filled.Tv, "Afficher sur la télé", tint = if (Tele.reliee.isEmpty()) Color.White else Miel) }
+                    IconButton(onClick = { fenetreTele = true }) { Icon(Icons.Filled.Tv, "Afficher sur la télé", tint = if (Tele.diffuse) Miel else Color.White) }
                     if (ecriture) IconButton(enabled = !dessine && page.texte.isNotBlank(), onClick = {
                         if (!Platinium.ouvert(contexte)) reserve = true else {
                             dessine = true
@@ -155,7 +155,7 @@ internal fun Lecteur(pages: List<Cours>, depart: Int, ecriture: Boolean, avecPho
                         }
                     }
                 }
-                if (Tele.reliee.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (Tele.diffuse) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("📺 $surTele", Modifier.weight(1f), fontSize = 12.sp, color = Marine)
                     if (!photo) {
                         IconButton(enabled = defile > 0, onClick = { defile-- }) { Icon(Icons.Filled.KeyboardArrowUp, "Remonter le texte sur la télé") }

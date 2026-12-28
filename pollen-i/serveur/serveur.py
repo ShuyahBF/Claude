@@ -106,7 +106,7 @@ def creer_application(depot=None, transport=None) -> FastAPI:
     monter_identite(app, base, transport)
     monter_partage(app, base)
     monter_platinium(app, base, transport)
-    monter_tele(app)
+    monter_tele(app, base)
 
     async def fiche_de(id_: str, jeton: str, roles):
         """Rend la fiche et le rôle (« apprenant » ou « parent ») si le jeton est bon."""

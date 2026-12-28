@@ -6,6 +6,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -22,40 +23,49 @@ internal fun PagePrivee() = DisposableEffect(Unit) { Miroir.prive++; onDispose {
 
 internal fun erreurTele(e: Throwable) = if (e is IllegalStateException) e.message ?: "Impossible." else "Impossible : vérifiez la connexion Internet."
 
-/** Relier la télé par le code qu'elle affiche, ou arrêter l'affichage. */
+/** Une seule fois : saisir le code de la télé. Ensuite elle est retenue, ici et dans le compte. */
 @Composable
 internal fun FenetreTele(fermer: () -> Unit) {
     val c = LocalContext.current
     val portee = rememberCoroutineScope()
-    var code by remember { mutableStateOf("") }
+    var saisi by remember { mutableStateOf("") }
     var attente by remember { mutableStateOf(false) }
     AlertDialog(onDismissRequest = fermer, title = { Text("📺 Ma Télé") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (Tele.reliee.isNotEmpty()) Text("✓ Télé reliée. L'écran de Pollen-i s'y affiche. Le journal intime, le portefeuille, la pièce d'identité et le compte restent cachés. Gardez le téléphone droit : la télé met l'écran en deux colonnes.")
-                else {
-                    Text("1. Sur la télé, ouvrez le navigateur Internet à l'adresse :")
+                if (Tele.reliee.isNotEmpty()) {
+                    Text("✓ Ta télé est reliée. Son code : ${Tele.code.chunked(3).joinToString(" ")}", color = Marine, fontSize = 17.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Switch(Tele.actif, { Tele.choisirActif(c, it); Avis.montrer(c, if (it) "✓ La télé affiche Pollen-i." else "✓ La télé n'affiche plus rien de nouveau.", false) })
+                        Text("  Afficher sur la télé\n  enregistré automatiquement", fontSize = 13.sp)
+                    }
+                    Text("Le journal intime, le portefeuille, la pièce d'identité et le compte restent cachés.", fontSize = 12.sp)
+                } else {
+                    Text("1. Sur la télé, ouvre Internet à l'adresse :")
                     Text(BuildConfig.API_SUIVI.removePrefix("https://") + "/tv", color = Marine, fontSize = 15.sp)
-                    Text("2. Saisissez le code à 6 chiffres qu'elle affiche.")
-                    OutlinedTextField(code, { code = it.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Code de la télé *") },
+                    Text("2. Tape ici les 6 chiffres que la télé montre. Une seule fois.")
+                    OutlinedTextField(saisi, { saisi = it.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Code de la télé *") },
                         leadingIcon = { Icon(Icons.Filled.Tv, null) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 }
             }
         },
         confirmButton = {
-            if (Tele.reliee.isNotEmpty()) TextButton(onClick = {
-                portee.launch { withContext(Dispatchers.IO) { Tele.arreter(c) }; Avis.montrer(c, "✓ La télé ne reçoit plus rien.", false) }
-            }) { Icon(Icons.Filled.Stop, null); Text(" Arrêter") }
-            else TextButton(enabled = code.length == 6 && !attente, onClick = {
+            if (Tele.reliee.isEmpty()) TextButton(enabled = saisi.length == 6 && !attente, onClick = {
                 attente = true
                 Avis.montrer(c, "Liaison avec la télé en cours…", false)
                 portee.launch {
-                    runCatching { withContext(Dispatchers.IO) { Tele.appairer(c, code) } }
+                    runCatching { withContext(Dispatchers.IO) { Tele.appairer(c, saisi) } }
                         .onSuccess { Avis.montrer(c, "✓ Télé reliée.", false); fermer() }
                         .onFailure { Avis.montrer(c, erreurTele(it), true) }
                     attente = false
                 }
             }) { Icon(Icons.Filled.Link, null); Text(" Relier") }
+            else TextButton(onClick = {
+                portee.launch {
+                    val dit = runCatching { withContext(Dispatchers.IO) { Tele.oublier(c) }; "✓ Télé oubliée." }.getOrElse { erreurTele(it) }
+                    Avis.montrer(c, dit, false)
+                }
+            }) { Icon(Icons.Filled.LinkOff, null); Text(" Oublier Cette Télé") }
         },
         dismissButton = { TextButton(onClick = fermer) { Icon(Icons.Filled.Close, null); Text(" Fermer") } })
 }
