@@ -66,6 +66,7 @@ fun EcranEvaluation(modele: Modele) {
     var choisie by rememberSaveable { mutableLongStateOf(0L) }        // évaluation ouverte
     var ouverte by remember { mutableStateOf<Question?>(null) }
     var nouvelle by remember { mutableStateOf(false) }
+    var schema by remember { mutableStateOf(false) }
     var reglages by remember { mutableStateOf(false) }
     var effacer by remember { mutableStateOf(false) }
     fun nomDe(id: Long) = matieres.firstOrNull { it.id == id }?.nom ?: "Sans matière"
@@ -89,6 +90,9 @@ fun EcranEvaluation(modele: Modele) {
                     Icon(Icons.Filled.AutoAwesome, null); Spacer(Modifier.width(6.dp)); Text("Nouvelle Évaluation")
                 }
                 OutlinedButton(onClick = { reglages = true }) { Icon(Icons.Filled.Schedule, null); Spacer(Modifier.width(4.dp)); Text("Automatiques") }
+            }
+            if (!Espaces.inscrit() && !Espaces.enfant()) OutlinedButton(onClick = { schema = true }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.Draw, null); Text(" Question À Schéma (PLATINIUM)")
             }
             ListeEvaluations(epreuves, questions, reponses, ::nomDe) { choisie = it }
         } else {
@@ -117,6 +121,7 @@ fun EcranEvaluation(modele: Modele) {
     }
     if (nouvelle) FenetreNouvelle(modele, matieres, cours, profil, { choisie = 0 }) { nouvelle = false }
     if (reglages) FenetreAutomatiques(matieres) { reglages = false }
+    if (schema) FenetreSchema(modele, matieres, cours, profil) { schema = false }
     ouverte?.let { q ->
         FenetreReponse(q, nomDe(q.matiereId),
             Evaluation.extraits(cours.filter { it.matiereId == q.matiereId && (q.theme.isBlank() || it.chapitre.trim() == q.theme) }, Evaluation.COURS_MAXI),
@@ -381,6 +386,13 @@ private fun FenetreReponse(q: Question, matiere: String, cours: String, profil: 
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(q.question, fontWeight = FontWeight.Bold)
+                if (q.schema.isNotBlank()) {
+                    // Schéma à annoter : les traits aident à réfléchir, la note porte sur la réponse écrite
+                    var traits by rememberSaveable(q.id) { mutableStateOf("") }
+                    Box(Modifier.fillMaxWidth().height(320.dp)) {
+                        PagePhoto(Cours(id = -q.id, matiereId = q.matiereId, fichier = q.schema, ajouteLe = 0, marques = traits), true) { traits = it.ecrire() }
+                    }
+                }
                 val c = correction
                 if (c == null) {
                     OutlinedTextField(texte, { texte = it.take(4000) }, Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 240.dp), enabled = !attente,
@@ -476,4 +488,47 @@ private fun Courbe(notes: List<Double>) {
             drawRect(couleur(n), Offset(i * pas + pas * 0.15f, size.height - haut), Size(pas * 0.7f, haut))
         }
     }
+}
+
+/** Demander à Liluvine un schéma à compléter à partir des pages lues d'une matière. */
+@Composable
+private fun FenetreSchema(modele: Modele, matieres: List<Matiere>, cours: List<Cours>, profil: Profil?, fermer: () -> Unit) {
+    val contexte = LocalContext.current
+    val portee = rememberCoroutineScope()
+    var matiere by rememberSaveable { mutableLongStateOf((matieres.firstOrNull { m -> cours.any { it.matiereId == m.id && it.texte.isNotBlank() } } ?: matieres.first()).id) }
+    var enCours by remember { mutableStateOf(false) }
+    val pages = cours.filter { it.matiereId == matiere && it.texte.isNotBlank() }
+    AlertDialog(
+        onDismissRequest = { if (!enCours) fermer() },
+        title = { Bandeau("Question À Schéma", Icons.Filled.Draw) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Liste("Matière", matiere, matieres.map { it.id }, { id -> matieres.firstOrNull { it.id == id }?.nom ?: "Sans matière" }, { matiere = it })
+                if (!Platinium.ouvert(contexte)) Text("Réservé à la formule PLATINIUM : Plus → Abonnement.", color = Orange, fontSize = 13.sp)
+                else if (pages.isEmpty()) Text("Aucune page lue dans cette matière.", color = Orange, fontSize = 13.sp)
+                if (enCours) LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            Button(enabled = !enCours && pages.isNotEmpty() && Platinium.ouvert(contexte), onClick = {
+                val m = matieres.firstOrNull { it.id == matiere } ?: return@Button
+                enCours = true
+                Avis.montrer(contexte, "Liluvine prépare le schéma…", false)
+                portee.launch {
+                    val dit = runCatching {
+                        withContext(Dispatchers.IO) {
+                            val s = Platinium.schema(contexte, m.nom, profil?.classe ?: "", pages.joinToString("\n\n") { it.texte }, true)
+                            modele.ajouterSchema(m, "", Platinium.dessiner(contexte, s), s.getString("question"), s.optString("attendu"))
+                            Droits.actualiser(contexte)
+                        }
+                        "✓ Question à schéma ajoutée."
+                    }.getOrElse { message(it) }
+                    Avis.montrer(contexte, dit)
+                    enCours = false
+                    if (dit.startsWith("✓")) fermer()
+                }
+            }) { Icon(Icons.Filled.AutoAwesome, null); Text(if (enCours) " Patientez…" else " Créer Le Schéma") }
+        },
+        dismissButton = { TextButton(enabled = !enCours, onClick = fermer) { Icon(Icons.Filled.Close, null); Text(" Fermer") } },
+    )
 }
