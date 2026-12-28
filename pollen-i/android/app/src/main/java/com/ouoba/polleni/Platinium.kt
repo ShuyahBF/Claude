@@ -18,7 +18,8 @@ object Platinium {
     /** Remplaçable dans les tests. */
     internal var transport: (Context, String, String, JSONObject?) -> JSONObject = CompteEnLigne::serveur
 
-    fun ouvert(c: Context): Boolean = Droits.courant(c).niveau in listOf("platinium", "libre")
+    // La formule de CE téléphone, même dans l'espace d'un enfant : le serveur vérifie celui qui demande
+    fun ouvert(c: Context): Boolean = Droits.miens(c).niveau in listOf("platinium", "libre")
 
     private fun demande(c: Context, matiere: String, classe: String, cours: String) = JSONObject().put("appareil", Droits.appareil(c))
         .put("empreinte", Droits.empreinte(c)).put("matiere", matiere).put("classe", classe).put("cours", cours.take(8000))
@@ -35,6 +36,33 @@ object Platinium {
         val nom = nouveauNom()
         File(dossierCours(c), nom).outputStream().use { image.compress(Bitmap.CompressFormat.JPEG, 92, it) }
         return nom
+    }
+
+    // ----- Illustration créée par le parent : sa description (du texte) voyage, l'image est redessinée chez l'enfant -----
+    private val NOM_IMAGE = Regex("^[A-Za-z0-9_-]{1,80}\\.jpg$")
+
+    fun garderPourEnfant(c: Context, fichier: String, schema: JSONObject) = File(dossierCours(c), "$fichier.schema").writeText(schema.toString())
+
+    /** Chez le parent : ajoute la description à chaque nouvelle page illustrée qui part vers l'enfant. */
+    fun joindre(c: Context, changements: org.json.JSONArray) {
+        for (i in 0 until changements.length()) {
+            val x = changements.getJSONObject(i)
+            if (x.optString("t") != "Cours" || x.optString("op") != "ajout") continue
+            val fiche = File(dossierCours(c), x.getJSONObject("ligne").optString("fichier") + ".schema")
+            if (fiche.isFile) x.put("schema", JSONObject(fiche.readText()))
+        }
+    }
+
+    /** Chez l'enfant : redessine les images reçues. Le nom est contrôlé, rien n'est jamais écrasé. */
+    fun redessiner(c: Context, changements: org.json.JSONArray) {
+        for (i in 0 until changements.length()) {
+            val x = changements.getJSONObject(i)
+            val schema = x.optJSONObject("schema") ?: continue
+            val nom = x.optJSONObject("ligne")?.optString("fichier") ?: continue
+            val cible = File(dossierCours(c).apply { mkdirs() }, nom)
+            if (!NOM_IMAGE.matches(nom) || cible.exists()) continue
+            runCatching { val image = image(schema); cible.outputStream().use { image.compress(Bitmap.CompressFormat.JPEG, 92, it) } }
+        }
     }
 
     fun image(schema: JSONObject): Bitmap {

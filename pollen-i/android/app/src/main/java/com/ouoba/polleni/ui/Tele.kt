@@ -19,10 +19,6 @@ import kotlinx.coroutines.withContext
 
 internal fun erreurTele(e: Throwable) = if (e is IllegalStateException) e.message ?: "Impossible." else "Impossible : vérifiez la connexion Internet."
 
-/** À placer dans une page privée : tant qu'elle est ouverte, la recopie n'en montre rien. */
-@Composable
-internal fun PagePrivee() = DisposableEffect(Unit) { com.ouoba.polleni.Miroir.prive++; onDispose { com.ouoba.polleni.Miroir.prive-- } }
-
 /** Une seule fois : saisir le code de la télé. Ensuite elle est retenue, ici et dans le compte. */
 @Composable
 internal fun FenetreTele(fermer: () -> Unit) {
@@ -40,7 +36,7 @@ internal fun FenetreTele(fermer: () -> Unit) {
                         Text("  Envoyer mes révisions à la télé\n  enregistré automatiquement", fontSize = 13.sp)
                     }
                     Text("Sur la télé, choisis avec la télécommande : Mes Cours, Mon Planning, Mes Évaluations. Le journal intime, le portefeuille et l'identité n'y vont jamais.", fontSize = 12.sp)
-                    Text("Pour commander la télé depuis ce téléphone : sur la première page de la télé, coche « Synchroniser avec mon téléphone ».", fontSize = 12.sp, color = Marine)
+                    Text("Pour commander la télé depuis ce téléphone : active « Suivre mon téléphone » dans le bandeau du haut de la télé.", fontSize = 12.sp, color = Marine)
                 } else {
                     Text("1. Sur la télé, ouvre Internet à l'adresse :")
                     Text(BuildConfig.API_SUIVI.removePrefix("https://") + "/tv", color = Marine, fontSize = 15.sp)

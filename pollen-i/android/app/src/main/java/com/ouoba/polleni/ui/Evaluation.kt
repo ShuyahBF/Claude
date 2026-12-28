@@ -341,18 +341,10 @@ private fun FenetreReponse(q: Question, matiere: String, cours: String, profil: 
     var correction by remember { mutableStateOf<Correction?>(null) }
     var attente by remember { mutableStateOf(false) }
     var confirmer by remember { mutableStateOf(false) }
-
-    // La télé montre la question en grand, son schéma, puis la note après correction (jamais la réponse tapée)
-    val note = correction?.note
-    var vueTele by remember(q.id) { mutableStateOf<org.json.JSONObject?>(null) }
-    LaunchedEffect(q.id, note) {
-        vueTele = withContext(Dispatchers.IO) {
-            val schema = if (q.schema.isBlank()) "" else Tele.vue(contexte, "", Cours(matiereId = q.matiereId, fichier = q.schema, ajouteLe = 0), true).optString("image")
-            org.json.JSONObject().put("titre", "Question : $matiere").put("image", schema)
-                .put("texte", q.question + (note?.let { "\n\n⭐ Note : $it/20" } ?: ""))
-        }
-    }
-    DisposableEffect(vueTele) { Miroir.premierPlan = vueTele; onDispose { Miroir.premierPlan = null } }
+    // La télé qui suit le téléphone ouvre la même question, et sa correction quand elle est arrivée
+    val questionTele = org.json.JSONObject().put("ecran", "question").put("serie", q.epreuveId).put("question", q.id).put("corrigee", correction != null)
+    SideEffect { com.ouoba.polleni.Tele.question = questionTele }
+    DisposableEffect(Unit) { onDispose { com.ouoba.polleni.Tele.question = null } }
 
     // Le temps de réponse s'arrête à la demande d'évaluation
     LaunchedEffect(essai, correction, attente) { while (correction == null && !attente) { delay(1_000); secondes++ } }

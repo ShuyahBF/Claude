@@ -52,6 +52,7 @@ fun EcranCours(modele: Modele) {
     val portee = rememberCoroutineScope()
 
     if (matiere == 0L) matieres.firstOrNull()?.let { matiere = it.id }
+    SideEffect { com.ouoba.polleni.Tele.matiereVue = matiere }
     val choix = matieres.map { it.id } + if (cours.any { c -> matieres.none { it.id == c.matiereId } }) listOf(-1L) else emptyList()
     val pages = cours.filter { c ->
         val dansLaMatiere = if (matiere == -1L) matieres.none { it.id == c.matiereId } else c.matiereId == matiere

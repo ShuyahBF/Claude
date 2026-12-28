@@ -88,6 +88,7 @@ object PartageSuivi {
                 val copie = lot.getString("base")                          // les correspondances valent pour une même copie
                 val corr = ids.optJSONObject(copie) ?: JSONObject().also { ids.put(copie, it) }
                 repris += Fusion.appliquer(base, lot.getJSONArray("changements"), corr)
+                Platinium.redessiner(c, lot.getJSONArray("changements"))
             }
             dernier = n
             m.edit().putInt("retour", n).putString("ids", ids.toString()).remove("signature").apply()
@@ -191,6 +192,7 @@ object Espaces {
         if (reference.exists()) {
             val actuel = Donnees.exporter(base) { null }
             val changements = Fusion.changements(reference.readText(), actuel)
+            Platinium.joindre(c, changements)
             if (changements.length() > 0) {
                 val lot = JSONObject().put("base", f.optString("maj")).put("changements", changements).toString()
                 val r = appel("POST", "/api/bulletins/$id/retour", jetonRetour(cleTexte), JSONObject().put("donnees", Chiffre.chiffrer(cle, lot.toByteArray())))

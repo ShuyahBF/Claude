@@ -69,6 +69,9 @@ object Droits {
 
     fun courant(c: Context): Droit = memoire(c).getString(cleReponse(), null)?.let { runCatching { lire(JSONObject(it)) }.getOrNull() } ?: Droit()
 
+    /** Les droits du propriétaire du téléphone, quel que soit l'espace affiché. */
+    fun miens(c: Context): Droit = memoire(c).getString("reponse", null)?.let { runCatching { lire(JSONObject(it)) }.getOrNull() } ?: Droit()
+
     /** Un abonnement en cours, quelle que soit la formule : le sien, ou celui de l'enfant suivi. L'essai ne compte pas. */
     fun abonne(c: Context): Boolean {
         val maintenant = maintenant(c)
