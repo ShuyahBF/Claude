@@ -394,7 +394,7 @@ class DepotMongo:
         await self.blocs.update_one({"compte": compte, "nom": nom}, {"$set": {"contenu": contenu, "taille": len(contenu)}}, upsert=True)
 
     async def ecrire_photo_partage(self, id_, nom, contenu, expire):
-        await self.blocs.update_one({"compte": id_, "nom": nom}, {"$set": {"contenu": contenu, "expire": expire}}, upsert=True)
+        await self.blocs.update_one({"compte": id_, "nom": nom}, {"$set": {"contenu": contenu, "taille": len(contenu), "expire": expire}}, upsert=True)
 
     async def prolonger_photos(self, id_, expire):
         await self.blocs.update_many({"compte": id_}, {"$set": {"expire": expire}})
@@ -403,7 +403,7 @@ class DepotMongo:
         await self.blocs.delete_many({"compte": compte, "nom": {"$nin": list(noms)}})
 
     async def tailles(self, compte):
-        return {b["nom"]: b["taille"] async for b in self.blocs.find({"compte": compte}, {"nom": 1, "taille": 1})}
+        return {b["nom"]: b.get("taille", 0) async for b in self.blocs.find({"compte": compte}, {"nom": 1, "taille": 1})}
 
     async def ecrire_code(self, empreinte, compte, expire):
         await self.codes.insert_one({"_id": empreinte, "compte": compte, "expire": expire,

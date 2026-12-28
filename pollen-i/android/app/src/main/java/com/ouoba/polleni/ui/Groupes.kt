@@ -193,13 +193,15 @@ private fun SuiviDansApplication(modele: Modele) {
             Icon(Icons.Filled.Sync, null); Text(" Synchroniser")
         }
         OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { ouvrirEspace(contexte, "") }) { Icon(Icons.Filled.Person, null); Text(" Revenir À Mon Espace") }
+        Espaces.parrainage(contexte)?.let { CarteParrainage(it) }
         return
     }
 
     Text("Je Suis L'Apprenant : J'envoie Mon Travail", fontWeight = FontWeight.Bold, color = Marine)
     Text("Gratuit pour le parent, couvert par votre abonnement. Le parent travaille sur une copie de vos matières, cours, planning, échéances, médicaments et évaluations, et peut vous aider : " +
         "questions, corrections du planning… Votre journal intime ne part pas. Donnez ce lien seulement à votre parent : il peut modifier vos données." +
-        if (CompteEnLigne.connecte(contexte)) "" else " Sans compte en ligne, les photos des pages ne partent pas (le texte oui).", fontSize = 13.sp)
+        " Les photos des pages ne partent pas : seul le texte lu par l'IA est envoyé." +
+        if (CompteEnLigne.connecte(contexte)) "" else " Sans compte en ligne, votre parrainage n'est pas transmis.", fontSize = 13.sp)
     Button(enabled = !occupe, modifier = Modifier.fillMaxWidth(), onClick = {
         faire("Envoi en cours…") {
             PartageSuivi.synchroniser(contexte)
@@ -270,11 +272,36 @@ private fun FenetreSuivi(enfant: Suivi1, fermer: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(message, fontSize = 12.sp)
                 donnees?.let { ResumeSuivi(it) }
+                Espaces.parrainage(contexte, enfant.id)?.let { CarteParrainage(it) }
+                    ?: Text("Parrainage non reçu : votre enfant doit être connecté à son compte en ligne.", fontSize = 12.sp)
             }
         },
         confirmButton = { TextButton(onClick = { tour++ }) { Icon(Icons.Filled.Refresh, null); Text(" Actualiser") } },
         dismissButton = { TextButton(onClick = fermer) { Icon(Icons.Filled.Close, null); Text(" Fermer") } },
     )
+}
+
+/** L'abonnement et le parrainage de l'enfant, en lecture. */
+@Composable
+internal fun CarteParrainage(p: JSONObject) {
+    val contexte = LocalContext.current
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("🎁 Abonnement Et Parrainage", fontWeight = FontWeight.Bold, color = Marine)
+            Text("Abonnement : " + p.optString("abonnement").ifBlank { "aucun en cours" }, fontSize = 13.sp)
+            if (p.optString("code").isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Code de parrainage : ${p.optString("code")}", fontSize = 13.sp, modifier = Modifier.weight(1f))
+                IconButton(onClick = {
+                    contexte.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_TEXT, Abonnement.texteInvitation(p.optString("code"))), "Partager le code").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }) { Icon(Icons.Filled.Share, "Partager le code de parrainage", tint = Marine) }
+            }
+            if (p.has("requis")) {
+                Text("Parrainages réussis : ${p.optInt("enCours")} / ${p.optInt("requis")}", fontSize = 13.sp)
+                Text("Points : ${p.optInt("solde")} disponible(s), ${p.optInt("gagnes")} gagné(s) · ${p.optInt("joursGagnes")} jour(s) d'abonnement obtenus", fontSize = 13.sp)
+            }
+        }
+    }
 }
 
 /** Progression, évaluations, matières et cours d'un apprenant. */
@@ -306,7 +333,7 @@ fun ResumeSuivi(d: JSONObject) {
     liste("cours").forEachIndexed { i, c ->
         Column(Modifier.fillMaxWidth().clickable { ouverte = if (ouverte == i) -1 else i }.padding(vertical = 4.dp)) {
             Text((if (ouverte == i) "▼ " else "▶ ") + "${c.getString("matiere")} · ${c.getString("chapitre").ifBlank { "Sans chapitre" }} · ${jour(c.getLong("le"))}", fontSize = 13.sp)
-            if (ouverte == i) Text(c.getString("texte").ifBlank { "Page sans texte lu : ouvrez l'espace de l'enfant pour voir la photo." }, fontSize = 12.sp)
+            if (ouverte == i) Text(c.getString("texte").ifBlank { "Texte pas encore reçu pour cette page." }, fontSize = 12.sp)
         }
     }
 }

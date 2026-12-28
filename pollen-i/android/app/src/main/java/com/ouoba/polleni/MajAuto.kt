@@ -71,6 +71,10 @@ object MajAuto {
         echec.value = message
     }
 
+    /** Ce téléphone a déjà refusé une installation silencieuse (« Permission denied ») : on ne la retente plus. */
+    fun dejaRefusee(c: Context) = memoire(c).getBoolean("refus", false)
+    fun noterRefus(c: Context) { memoire(c).edit().putBoolean("refus", true).apply() }
+
     fun echecDe(c: Context, code: Int): String = memoire(c).let { if (it.getInt("code", 0) == code) it.getString("echec", "")!! else "" }
     private const val TRAVAIL_SOON = 701
     private const val TRAVAIL_PERIODIQUE = 702
@@ -120,13 +124,17 @@ object MajAuto {
         val v = prete.value ?: return
         val apk = fichier(c, v)
         if (!apk.exists() || !autorisee(c)) return
+        // Après un échec, on demande la confirmation visible : un téléphone qui exige un mot de passe
+        // ne peut pas le demander pour une installation silencieuse
+        val visible = echecDe(c, v.code).isNotEmpty() || dejaRefusee(c)
         enCours.value = true
         noterEchec(c, v.code, "")
         runCatching {
             val installateur = c.packageManager.packageInstaller
             val reglages = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
             reglages.setAppPackageName(c.packageName)
-            if (Build.VERSION.SDK_INT >= 31) reglages.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            if (Build.VERSION.SDK_INT >= 31) reglages.setRequireUserAction(
+                if (visible) PackageInstaller.SessionParams.USER_ACTION_REQUIRED else PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
             val numero = installateur.createSession(reglages)
             installateur.openSession(numero).use { session ->
                 session.openWrite("base.apk", 0, apk.length()).use { sortie -> apk.inputStream().use { it.copyTo(sortie) }; session.fsync(sortie) }
@@ -143,6 +151,8 @@ object MajAuto {
     /** Installation discrète : écran quitté, Android 12+, autorisation donnée, et rien d'important en cours. */
     fun installerSiDiscret(c: Context) {
         if (Build.VERSION.SDK_INT < 31 || aLEcran || ServiceSonnerie.enCours) return
+        // Personne ne peut répondre à une demande de confirmation hors de l'écran : on attend l'ouverture
+        if (dejaRefusee(c)) return
         // Une plage de concentration est en cours : une mise à jour peut couper le verrou (Android désactive l'accessibilité), on attend sa fin
         if (com.ouoba.polleni.concentration.Reglages.minutesRestantesPlage(c) != null) return
         // Trajets en cours sans « toujours autoriser » : la mise à jour les arrêterait jusqu'à la prochaine ouverture
@@ -190,6 +200,7 @@ class RecepteurInstallation : BroadcastReceiver() {
         if (etat != PackageInstaller.STATUS_PENDING_USER_ACTION) {
             if (maj != 0 && etat != PackageInstaller.STATUS_SUCCESS) {
                 // La raison reste dans le bandeau : un message qui disparaît ne permet pas de comprendre
+                if (intention.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)?.contains("Permission denied") == true) MajAuto.noterRefus(contexte)
                 MajAuto.noterEchec(contexte, maj, raisonEchec(etat, intention.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)))
                 if (MajAuto.aLEcran) Avis.montrer(contexte, "La mise à jour n'est pas passée : la raison est affichée en haut.", true)
                 return

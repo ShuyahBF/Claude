@@ -88,6 +88,8 @@ class MainActivity : FragmentActivity() {
         super.onStop()
         if (isChangingConfigurations) return
         modele.enArrierePlan()
+        val app = applicationContext
+        if (PartageSuivi.actif(app)) kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { runCatching { PartageSuivi.synchroniser(app) } }
         // Écran quitté : un passage est programmé dans quelques minutes pour installer la mise à jour
         MajAuto.aLEcran = false
         MajAuto.programmer(this)

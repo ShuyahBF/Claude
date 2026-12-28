@@ -67,7 +67,7 @@ fun BandeauMiseAJour() {
             Icon(Icons.Filled.SystemUpdate, null)
             Spacer(Modifier.width(8.dp))
             Text(if (!autorisee) "Version ${v.nom} : autorisez une fois les mises à jour automatiques"
-                else if (Build.VERSION.SDK_INT >= 31) "Version ${v.nom} prête : elle s'installera toute seule quand vous quitterez Pollen-i"
+                else if (Build.VERSION.SDK_INT >= 31 && !MajAuto.dejaRefusee(contexte)) "Version ${v.nom} prête : elle s'installera toute seule quand vous quitterez Pollen-i"
                 else "Version ${v.nom} prête à installer")
         }
         if (echec.isNotEmpty()) Text("⚠ Échec : $echec", color = Color(0xFFB3261E), fontSize = 13.sp)

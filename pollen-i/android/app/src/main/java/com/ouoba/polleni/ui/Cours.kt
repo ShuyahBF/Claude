@@ -98,11 +98,11 @@ fun EcranCours(modele: Modele) {
             items(pages, key = { it.id }) { c ->
                 Card(Modifier.fillMaxWidth().clickable { ouvert = c }) {
                     Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (!lectureSeule) Vignette(c.fichier, 220, Modifier.width(110.dp).aspectRatio(0.75f), ContentScale.Crop)
+                        if (!lectureSeule && !Espaces.enfant()) Vignette(c.fichier, 220, Modifier.width(110.dp).aspectRatio(0.75f), ContentScale.Crop)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(c.chapitre.ifBlank { "Sans chapitre" }, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(c.texte.ifBlank { if (lectureSeule) "Texte pas encore lu par le créateur." else "Texte pas encore lu : touchez la page puis « Lire Le Texte (IA) »." },
-                                fontSize = 12.sp, maxLines = 8, overflow = TextOverflow.Ellipsis)
+                            Text(c.texte.ifBlank { if (lectureSeule) "Texte pas encore lu par le créateur." else if (Espaces.enfant()) "Texte pas encore reçu : votre enfant doit lire la page par l'IA, puis ouvrir Pollen-i avec Internet." else "Texte pas encore lu : touchez la page puis « Lire Le Texte (IA) »." },
+                                fontSize = 12.sp, maxLines = if (Espaces.enfant()) 40 else 8, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -175,7 +175,8 @@ private fun FenetrePage(origine: Cours, matieres: List<Matiere>, modele: Modele,
     }
 
     Fenetre("Page De Cours", Icons.Filled.MenuBook, fermer, valider = { modele.enregistrer(nouvelle); fermer() }, modifie = nouvelle != origine) {
-        Box(Modifier.fillMaxWidth().height(if (texte.isBlank()) 320.dp else 220.dp).clipToBounds().pointerInput(Unit) {
+        val sansImage = Espaces.enfant()
+        if (!sansImage) Box(Modifier.fillMaxWidth().height(if (texte.isBlank()) 320.dp else 220.dp).clipToBounds().pointerInput(Unit) {
             detectTransformGestures { _, deplacement, facteur, _ ->
                 zoom = (zoom * facteur).coerceIn(1f, 5f)
                 decalageX = if (zoom == 1f) 0f else decalageX + deplacement.x
@@ -187,19 +188,20 @@ private fun FenetrePage(origine: Cours, matieres: List<Matiere>, modele: Modele,
             }, ContentScale.Fit)
         }
         if (texte.isNotBlank()) {
-            OutlinedTextField(texte, { texte = it }, Modifier.fillMaxWidth().heightIn(max = 260.dp),
+            OutlinedTextField(texte, { texte = it }, Modifier.fillMaxWidth().heightIn(max = if (sansImage) 4000.dp else 260.dp),
                 label = { Text("Texte lu par l'IA : à relire") }, leadingIcon = { Icon(Icons.Filled.Notes, null) })
             TextButton(onClick = {
                 pressePapiers.setText(AnnotatedString(texte))
                 Avis.montrer(contexte, "Texte copié", false)
             }) { Icon(Icons.Filled.ContentCopy, null); Text(" Copier le texte") }
         }
-        Button(enabled = !lecture, onClick = { lire() }) {
+        if (!sansImage) Button(enabled = !lecture, onClick = { lire() }) {
             Icon(Icons.Filled.DocumentScanner, null); Spacer(Modifier.width(6.dp))
             Text(if (lecture) "Lecture en cours…" else if (texte.isBlank()) "Lire Le Texte (IA)" else "Relire Avec L'IA")
         }
         if (lecture) LinearProgressIndicator(Modifier.fillMaxWidth())
-        Text("La photo est envoyée au serveur pour être lue, elle n'y est pas gardée.", fontSize = 12.sp)
+        if (!sansImage) Text("La photo est envoyée au serveur pour être lue, elle n'y est pas gardée.", fontSize = 12.sp)
+        else if (texte.isBlank()) Text("Aucun texte reçu pour cette page.", fontSize = 13.sp)
         Liste("Matière", matiere, matieres.map { it.id }, { id -> matieres.firstOrNull { it.id == id }?.nom ?: "Sans matière" }, { matiere = it })
         Champ(chapitre, { chapitre = it }, "Chapitre", Icons.Filled.Bookmark)
         Champ(note, { note = it }, "Ma note", Icons.Filled.Edit)
