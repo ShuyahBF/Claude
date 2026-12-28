@@ -298,6 +298,7 @@ internal fun EcranPlus(nouveaux: Int, enfant: Map<String, Int> = emptyMap(), esp
                 repeat(3 - rangee.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+        CarteFormations()
         TelechargerEtInstaller()
     }
 }

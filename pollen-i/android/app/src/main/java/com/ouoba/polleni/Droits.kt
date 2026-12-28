@@ -69,6 +69,15 @@ object Droits {
 
     fun courant(c: Context): Droit = memoire(c).getString(cleReponse(), null)?.let { runCatching { lire(JSONObject(it)) }.getOrNull() } ?: Droit()
 
+    /** Un abonnement en cours, quelle que soit la formule : le sien, ou celui de l'enfant suivi. L'essai ne compte pas. */
+    fun abonne(c: Context): Boolean {
+        val maintenant = maintenant(c)
+        return memoire(c).all.filterKeys { it.startsWith("reponse") }.values.any { texte ->
+            val d = runCatching { lire(JSONObject(texte as String)) }.getOrNull() ?: return@any false
+            d.niveauA(maintenant) in listOf("basique", "pro", "platinium", "libre")
+        }
+    }
+
     fun garder(c: Context, reponse: JSONObject) = memoire(c).edit().putString(cleReponse(), reponse.toString()).apply()
 
     /** Demande les droits au serveur (hors du fil principal). Sans réseau : la dernière réponse reste valable. */
