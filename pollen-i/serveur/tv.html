@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pollen-i sur la télé</title>
+<style>
+  body{margin:0;font-family:system-ui,sans-serif;background:#0A1E3D;color:#fff}
+  #attente{text-align:center;padding:6vh 4vw}
+  #attente h1{font-size:4vw;margin:0 0 4vh}
+  #code{font-size:12vw;font-weight:bold;letter-spacing:1vw;color:#E5A100;margin:2vh 0}
+  p{font-size:2.4vw;line-height:1.5}
+  #vue{display:none;min-height:100vh;background:#FFF9EC;color:#0A1E3D}
+  header{position:sticky;top:0;background:#0A1E3D;color:#fff;padding:1.2vh 3vw;font-size:2.2vw;font-weight:bold}
+  #image{display:block;max-width:100%;max-height:96vh;margin:1vh auto}
+  #texte{white-space:pre-wrap;font-size:2.8vw;line-height:1.55;padding:2vh 5vw 40vh}
+  #etat{position:fixed;right:1vw;bottom:1vh;font-size:1.5vw;background:#0A1E3D;color:#fff;padding:.6vh 1vw;border-radius:8px}
+  button{font-size:2.2vw;padding:1.2vh 2vw;border-radius:40px;border:0;background:#E5A100;color:#0A1E3D;font-weight:bold}
+</style>
+</head>
+<body>
+<div id="attente">
+  <h1>🐝 Pollen-i sur la télé</h1>
+  <p>Sur le téléphone, ouvrez Pollen-i : <b>Plus → Ma Télé</b>, puis saisissez ce code.</p>
+  <div id="code">……</div>
+  <p id="aide">Patientez…</p>
+  <button id="plein" type="button">⛶ Plein écran</button>
+</div>
+<div id="vue">
+  <header id="titre"></header>
+  <img id="image" alt="Écran de Pollen-i">
+  <div id="texte"></div>
+</div>
+<div id="etat"></div>
+<script>
+// Écrit à l'ancienne (var, XMLHttpRequest) : les navigateurs de télé sont souvent anciens.
+var tele = null, version = 0, position = 0;
+var couleurs = ['#FFF176', '#A5D6A7', '#F8BBD0'];
+function el(i) { return document.getElementById(i); }
+function appel(methode, chemin, jeton, suite) {
+  var x = new XMLHttpRequest();
+  x.open(methode, chemin, true);
+  if (jeton) x.setRequestHeader('X-Jeton', jeton);
+  x.onload = function () { var r = {}; try { r = JSON.parse(x.responseText); } catch (e) {} suite(x.status, r); };
+  x.onerror = x.ontimeout = function () { suite(0, {}); };
+  x.timeout = 20000;
+  x.send();
+}
+function ecran(vue) { el('attente').style.display = vue ? 'none' : 'block'; el('vue').style.display = vue ? 'block' : 'none'; }
+function nouveauCode() {
+  appel('POST', '/api/tv', null, function (s, r) {
+    if (s !== 201) { el('aide').textContent = r.detail || 'Serveur injoignable, nouvel essai dans un instant…'; return setTimeout(nouveauCode, 15000); }
+    tele = r; version = 0; position = 0; ecran(false);
+    el('code').textContent = r.code.slice(0, 3) + ' ' + r.code.slice(3);
+    el('aide').textContent = 'Ce code est valable 10 minutes.';
+    interroger();
+  });
+}
+function afficher(v) {
+  el('titre').textContent = v.titre;
+  el('titre').style.display = v.titre ? 'block' : 'none';
+  el('image').style.display = v.image ? 'block' : 'none';
+  if (v.image) el('image').src = 'data:image/jpeg;base64,' + v.image;
+  var zone = el('texte'), t = v.texte || '', ici = 0;
+  zone.textContent = '';
+  var marques = (v.surlignes || []).slice().sort(function (a, b) { return a[0] - b[0]; });
+  marques.forEach(function (m) {
+    var d = Math.max(ici, m[0]), f = Math.min(t.length, m[1]);
+    if (f <= d) return;
+    zone.appendChild(document.createTextNode(t.slice(ici, d)));
+    var s = document.createElement('span');
+    s.style.background = couleurs[m[2]] || couleurs[0];
+    s.textContent = t.slice(d, f);
+    zone.appendChild(s);
+    ici = f;
+  });
+  zone.appendChild(document.createTextNode(t.slice(ici)));
+  ecran(true);
+  if (v.position !== position || v.position === 0) { position = v.position; window.scrollTo(0, position * window.innerHeight * 0.6); }
+}
+function interroger() {
+  appel('GET', '/api/tv/' + tele.id + '?v=' + version, tele.jeton, function (s, r) {
+    if (s === 404) return nouveauCode();
+    if (s !== 200) el('etat').textContent = '⚠ Connexion perdue, nouvel essai…';
+    else {
+      el('etat').textContent = r.appaire ? '✓ Relié au téléphone' : '';
+      if (r.appaire && !r.version) el('aide').textContent = '✓ Téléphone relié : l’écran de Pollen-i va s’afficher.';
+      if (r.vue) { version = r.version; afficher(r.vue); }
+    }
+    setTimeout(interroger, 2000);
+  });
+}
+el('plein').onclick = function () { var d = document.documentElement; (d.requestFullscreen || d.webkitRequestFullscreen || function () {}).call(d); };
+nouveauCode();
+</script>
+</body>
+</html>

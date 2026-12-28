@@ -41,6 +41,7 @@ private fun ouvrirNavigateur(c: Context, adresse: String) = c.startActivity(Inte
 // ===== Mon compte en ligne : connexion, synchronisation, Google, suppression =====
 @Composable
 fun EcranCompte() {
+    PagePrivee()                                   // jamais recopié sur la télé
     val contexte = LocalContext.current
     val portee = rememberCoroutineScope()
     var tour by remember { mutableIntStateOf(0) }                  // relit l'état du compte à l'écran
