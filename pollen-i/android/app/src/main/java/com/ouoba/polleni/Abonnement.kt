@@ -12,6 +12,8 @@ data class Souscription(val nom: String, val expireLe: String, val joursRestants
 data class Points(val requis: Int, val points: Int, val valeur: Int, val enCours: Int, val solde: Int, val gagnes: Int, val joursGagnes: Int)
 data class Offre(val formules: List<Formule>, val souscriptions: List<Souscription>, val code: String, val aUnParrain: Boolean, val points: Points?)
 
+data class Virement(val reference: String, val montant: String, val adresse: String, val beneficiaire: String, val consigne: String, val qr: String)
+
 object Abonnement {
     /** Remplaçable dans les tests. */
     internal var transport: (Context, String, String, JSONObject?) -> JSONObject = CompteEnLigne::serveur
@@ -52,6 +54,19 @@ object Abonnement {
         if (statut == "paye" || statut == "echec") retenirPaiement(c, "")
         return statut
     }
+
+    /** Demande de virement PI-SPI : QR de la banque, montant et référence à indiquer. */
+    fun virement(c: Context, formuleId: String): Virement {
+        val r = transport(c, "POST", "/api/abonnement/pispi/demander", JSONObject().put("formule_id", formuleId))
+        val b = r.getJSONObject("bloc")
+        retenirPaiement(c, r.getString("reference"))
+        return Virement(r.getString("reference"), b.optString("montant_texte"), b.optString("adresse_paiement"),
+            listOf(b.optString("titulaire"), b.optString("banque")).filter { it.isNotBlank() }.joinToString(" — "),
+            b.optString("consigne"), b.optString("qr_data_url").substringAfter("base64,", ""))
+    }
+
+    fun declarerVirement(c: Context, reference: String, referenceBancaire: String): String =
+        transport(c, "POST", "/api/abonnement/pispi/declarer", JSONObject().put("reference", reference).put("reference_bancaire", referenceBancaire.trim())).optString("statut")
 
     fun parrain(c: Context, code: String): String =
         transport(c, "POST", "/api/abonnement/parrainage", JSONObject().put("code", code.trim().uppercase())).optString("message")

@@ -108,3 +108,24 @@ def test_parcours_complet(monkeypatch):
     assert lire().status_code == 403
     assert c.post("/api/comptes/connexion", json={"identifiant": "70000001", "preuve": "a" * 64}).status_code == 200
     assert c.get("/api/admin/journal", headers=a).json()["journal"] and c.get("/admin").status_code == 200
+
+
+def test_pispi_et_diagnostic(monkeypatch):
+    monkeypatch.setenv("LILUVINE_WA_HMAC", "cle-de-test")
+    monkeypatch.delenv("POLLENI_IDENTITE_CLE", raising=False)
+    monkeypatch.setenv("POLLENI_SUPER_ADMIN", "abc")
+    vus = []
+
+    def sawali(r):
+        vus.append(r.url.path)
+        return httpx.Response(200, json={"reference": "ABO-1234ABCD", "statut": "pispi_verification", "bloc": {}})
+
+    c = TestClient(creer_application(DepotMemoire(), httpx.MockTransport(sawali)))
+    d = c.post("/api/admin/code").json()["detail"]
+    assert "POLLENI_IDENTITE_CLE absente" in d and "POLLENI_SUPER_ADMIN n'est pas un numéro valide" in d and "abc" not in d
+    assert c.post("/api/abonnement/pispi/demander", json={"formule_id": "f1"}).status_code == 401
+    h = {"X-Jeton": c.post("/api/comptes", json={"identifiant": "70000001", "preuve": "a" * 64, "accord_parent": True}).json()["jeton"]}
+    assert c.post("/api/abonnement/pispi/demander", json={"formule_id": "f1"}, headers=h).status_code == 200
+    assert c.post("/api/abonnement/pispi/declarer", json={"reference": "ABO-1234ABCD", "reference_bancaire": "VIR-9"}, headers=h).status_code == 200
+    assert vus[-2:] == ["/api/formules-plateformes/pispi/demander", "/api/formules-plateformes/pispi/declarer"]
+    assert "PI-SPI" in c.get("/bulletin").text
