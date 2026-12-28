@@ -201,3 +201,4 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
 - À l'ouverture, chacun choisit « Mon Espace » ou une de ses classes. Les corrections de réponses comptent sur la formule de l'inscrit, la préparation des questions sur celle du créateur.
 - Version 1.26 : l'inscrit lit aussi les cours, sous forme du texte lu par l'OCR (aucune photo), sans rien pouvoir modifier.
 - Version 1.27 : dans l'espace de l'enfant, les cours montrent le texte seul (aucune photo transférée) ; abonnement et parrainage de l'enfant visibles par le parent ; après un refus « Permission denied », la mise à jour demande une confirmation visible.
+- Version 1.28 : « partages » = contacts différents à qui le lien a été envoyé par WhatsApp depuis Pollen-i (empreinte du numéro seule, gardée sur le téléphone ; envoi non vérifiable), visible par le parent.

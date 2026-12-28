@@ -52,6 +52,8 @@ fun EcranAbonnement(allerAuCompte: () -> Unit) {
     var occupe by remember { mutableStateOf(false) }
     var aPayer by remember { mutableStateOf<Formule?>(null) }
     var codeParrain by remember { mutableStateOf("") }
+    var codeAEnvoyer by remember { mutableStateOf("") }
+    if (codeAEnvoyer.isNotBlank()) FenetreEnvoiLien(codeAEnvoyer) { codeAEnvoyer = "" }
     val connecte = CompteEnLigne.connecte(contexte)
 
     fun message(e: Throwable) = if (e is IllegalStateException) e.message ?: "Impossible." else "Impossible : vérifiez la connexion Internet."
@@ -139,7 +141,7 @@ fun EcranAbonnement(allerAuCompte: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Mon code : ${o.code}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Marine, modifier = Modifier.weight(1f))
                 IconButton(onClick = {
-                    contexte.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Abonnement.texteInvitation(o.code)), "Partager mon code"))
+                    codeAEnvoyer = o.code
                 }) { Icon(Icons.Filled.Share, "Partager mon code", tint = Marine) }
             }
             if (!o.aUnParrain && o.souscriptions.isEmpty()) {
