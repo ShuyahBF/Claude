@@ -215,9 +215,18 @@ def monter_identite(app: FastAPI, base, transport=None) -> None:
             journal_serveur.warning("Lecture de la pièce indisponible : revue humaine")
             return None
 
+    def super_admin(compte: dict) -> bool:
+        """Le compte LIÉ au Google désigné dans Render : identité prouvée par Google. Un numéro de téléphone saisi à la création
+        d'un compte n'est pas vérifié : il ne donne aucun droit."""
+        courriels = [e.strip().lower() for e in os.environ.get("POLLENI_SUPER_ADMIN_GOOGLE", "").split(",") if "@" in e]
+        return (compte.get("google") or {}).get("email", "") in courriels
+
+    def niveau_du_compte(compte: dict) -> str:
+        return "adulte" if super_admin(compte) else niveau_de(compte, date.today())
+
     async def abonne(compte: dict) -> bool:
         """Abonnement en cours. SAWALI injoignable : on ne pénalise pas l'apprenant honnête."""
-        if compte.get("dispense"):
+        if compte.get("dispense") or super_admin(compte):
             return True
         connu = cache_abonnement.get(compte["_id"])
         if connu and time.time() - connu[0] < 300:
@@ -236,7 +245,7 @@ def monter_identite(app: FastAPI, base, transport=None) -> None:
         compte = await (await base()).lire_compte(compte_id) if compte_id else None
         if not compte:
             raise HTTPException(403, "Réservé aux inscrits : connectez-vous à votre compte Pollen-i (Plus → Mon Compte En Ligne).")
-        a = niveau_de(compte, date.today())
+        a = niveau_du_compte(compte)
         if not a or (niveau == "adulte" and a != "adulte"):
             attendu = "une CNIB validée (18 ans au moins)" if niveau == "adulte" else "une CNIB ou un justificatif d'établissement validé"
             raise HTTPException(403, f"Il faut {attendu} : Plus → Ma Pièce D'identité.")
@@ -268,7 +277,8 @@ def monter_identite(app: FastAPI, base, transport=None) -> None:
         if compte_id:
             compte = await (await base()).lire_compte(compte_id)
             p = compte.get("identite") or {}
-            sortie.update(connecte=True, niveau=niveau_de(compte, date.today()), statut=p.get("statut", ""), raisons=p.get("raisons", []),
+            sortie.update(connecte=True, niveau=niveau_du_compte(compte), statut="verifiee" if super_admin(compte) else p.get("statut", ""),
+                          raisons=[] if super_admin(compte) else p.get("raisons", []),
                           expire_le=p.get("expire_le"), abonne=await abonne(compte),
                           nom=p.get("nom", "") if p.get("statut") == "verifiee" else "")
         sortie["acces"] = not r["regles"] or bool(sortie["niveau"] and sortie["abonne"])

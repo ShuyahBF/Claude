@@ -126,7 +126,7 @@ internal fun PorteAcces(contenu: @Composable () -> Unit) {
     LaunchedEffect(Unit) { verifier(false) }
     if (admis) { contenu(); return }
     val etat = Identite.etat(c)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Réservé Aux Inscrits", fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Text("Pollen-i s'ouvre avec un compte connecté, une pièce d'identité validée et un abonnement en cours. Vos données restent sur ce téléphone.")
         Text((if (etat.optBoolean("connecte")) "✔" else "✖") + " Compte connecté")

@@ -129,3 +129,18 @@ def test_pispi_et_diagnostic(monkeypatch):
     assert c.post("/api/abonnement/pispi/declarer", json={"reference": "ABO-1234ABCD", "reference_bancaire": "VIR-9"}, headers=h).status_code == 200
     assert vus[-2:] == ["/api/formules-plateformes/pispi/demander", "/api/formules-plateformes/pispi/declarer"]
     assert "PI-SPI" in c.get("/bulletin").text
+
+
+def test_compte_google_du_super_admin_toujours_admis(monkeypatch):
+    import asyncio
+    monkeypatch.setenv("POLLENI_SUPER_ADMIN_GOOGLE", "chef@gmail.com")
+    depot = DepotMemoire()
+    asyncio.run(depot.ecrire_reglages({"regles": True}))
+    c = TestClient(creer_application(depot))
+    h = {"X-Jeton": c.post("/api/comptes", json={"identifiant": "70000021", "preuve": "a" * 64, "accord_parent": True}).json()["jeton"]}
+    assert c.get("/api/acces", headers=h).json()["acces"] is False          # ni pièce, ni lien Google : bloqué
+    compte = asyncio.run(depot.chercher_compte("identifiant", "22670000021"))
+    compte["google"] = {"sub": "1", "email": "chef@gmail.com"}
+    asyncio.run(depot.ecrire_compte(compte))
+    a = c.get("/api/acces", headers=h).json()
+    assert a["acces"] is True and a["niveau"] == "adulte"
