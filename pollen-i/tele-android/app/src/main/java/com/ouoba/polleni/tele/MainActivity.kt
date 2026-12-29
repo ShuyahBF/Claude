@@ -8,6 +8,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -37,6 +38,10 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.parseColor("#0A1E3D"))
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            // Pont vers la page : son bouton « Quitter » ferme l'application (la page ne peut rien demander d'autre)
+            addJavascriptInterface(object {
+                @JavascriptInterface fun quitter() { runOnUiThread { finish() } }
+            }, "PolleniTele")
             webViewClient = object : WebViewClient() {
                 // Aucune autre adresse que la télé de Pollen-i
                 override fun shouldOverrideUrlLoading(vue: WebView, demande: WebResourceRequest) =
