@@ -17,6 +17,8 @@ Durée annoncée par LG pour son contrôle : 2 à 3 semaines en moyenne. Chaque 
 ## Étape 1 — Essayer l'application sur votre télé (obligatoire avant l'envoi)
 Essai du 29/12/2026 sur une LG 55LJ540V (webOS 3.9) : la version 1.0.2 s'installe par webOS Dev Manager, apparaît dans le lanceur et son écran d'entrée
 s'affiche en entier (la 1.0.1, déclarée en 1920 × 1080, était coupée). Les points 1 et 2 de la grille sont donc constatés.
+Même jour (SAWALI lots 658 et 659) : le défilement piloté par le téléphone fonctionne sur cette télé ; captures et scénario des écrans refaits avec la nouvelle barre du haut
+(logo, zoom, coccinelle, quitter) et la page « À Propos » (25 pages). Le fichier .ipk ne change pas : la page est servie par SAWALI et se recharge seule.
 LG rejette un dossier dont la grille n'est pas remplie avec de VRAIS résultats. Installez le fichier `.ipk` sur la télé
 (Mode développeur, voir `../LISEZ-MOI.md`), puis vérifiez les 26 points ci-dessous. Pour chacun qui fonctionne, écrivez **Pass**
 dans la colonne « Test Result » de la grille (feuille 1). Les 27 autres lignes sont déjà remplies « N/A » avec leur raison.

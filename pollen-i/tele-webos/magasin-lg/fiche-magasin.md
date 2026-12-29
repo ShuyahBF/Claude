@@ -23,7 +23,8 @@ Pollen-i aide les élèves et les étudiants à organiser leurs révisions. Cett
 le planning de la semaine, les matières, les pages de cours avec leurs passages surlignés, les évaluations avec leurs corrections, la progression, les échéances.
 
 - Un code à saisir une seule fois relie la télé au téléphone.
-- « Suivre mon téléphone » : la télé reproduit l'écran du téléphone, page après page.
+- « Suivre mon téléphone » (pictogramme coccinelle, en couleurs quand il est actif) : la télé reproduit l'écran du téléphone, page après page.
+- Zoom du contenu de 60 à 100 %, bouton « Quitter », page « À Propos ».
 - Tout se pilote à la télécommande : flèches, OK, Retour.
 - « Voir Une Démonstration » montre l'application avec des révisions d'exemple, sans téléphone.
 
@@ -36,7 +37,8 @@ Pollen-i helps students organise their revision. This app shows on the TV what t
 lesson pages with highlighted passages, quizzes with corrections, progress and deadlines.
 
 - A code typed once links the TV to the phone.
-- "Suivre mon téléphone" (Follow my phone): the TV mirrors the phone screen, page by page.
+- "Suivre mon téléphone" (Follow my phone, ladybug pictogram, coloured when active): the TV mirrors the phone screen, page by page.
+- Content zoom from 60 to 100 %, "Exit" button, "About" page.
 - Fully usable with the remote: arrow keys, OK, Back.
 - "Voir Une Démonstration" (See a demonstration) shows the app with sample material, no phone needed.
 
