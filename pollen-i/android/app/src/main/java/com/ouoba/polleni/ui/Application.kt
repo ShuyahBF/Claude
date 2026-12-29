@@ -350,6 +350,40 @@ private fun TuileGuide(modifier: Modifier) {
 
 internal const val ADRESSE_GUIDE = "https://api.sawalismartsystems.com/pollen-i/aide"
 
+/** « Plus » → À Propos : l'éditeur, les droits, la version, et comment joindre l'équipe et Liluvine. */
+@Composable
+private fun TuileAPropos(modifier: Modifier) {
+    val c = LocalContext.current
+    var ouverte by remember { mutableStateOf(false) }
+    // Ouvre un courriel, un appel ou le site ; sans application pour le faire, on le dit
+    fun ouvrir(adresse: String) {
+        runCatching { c.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(adresse))) }
+            .onFailure { Avis.montrer(c, "Aucune application pour ouvrir : $adresse") }
+    }
+    TuilePlus(Icons.Filled.Info, "À Propos", modifier) { ouverte = true }
+    if (ouverte) AlertDialog(
+        onDismissRequest = { ouverte = false },
+        title = { Text("À Propos De Pollen-i", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Pollen-i", fontWeight = FontWeight.Bold, color = Marine)
+                Text("Plateforme d'aide aux études : planning, cours, évaluations, progression.")
+                Text("Version ${com.ouoba.polleni.BuildConfig.VERSION_NAME} · déployée le ${com.ouoba.polleni.BuildConfig.DEPLOYE_LE}", fontSize = 12.sp, color = Color.Gray)
+                Text("Éditeur", fontWeight = FontWeight.Bold, color = Marine)
+                Text("SAWALI SMART SYSTEMS SARL — Ouagadougou, Burkina Faso")
+                Text("© 2026 SAWALI SMART SYSTEMS SARL. Tous droits réservés. Pollen-i, Liluvine et leurs logos appartiennent à SAWALI SMART SYSTEMS.", fontSize = 12.sp)
+                Text("Nous Joindre", fontWeight = FontWeight.Bold, color = Marine)
+                TextButton(onClick = { ouvrir("mailto:contact@sawalismartsystems.com") }) { Icon(Icons.Filled.Email, null); Text(" contact@sawalismartsystems.com") }
+                TextButton(onClick = { ouvrir("tel:+22625658165") }) { Icon(Icons.Filled.Phone, null); Text(" +226 25 65 81 65") }
+                TextButton(onClick = { ouvrir("https://sawalismartsystems.com") }) { Icon(Icons.Filled.Public, null); Text(" sawalismartsystems.com") }
+                Text("Liluvine, Ta Coach", fontWeight = FontWeight.Bold, color = Marine)
+                Text("Le bouton d'assistance, en bas de la page d'ouverture, ouvre la conversation avec Liluvine et l'équipe.")
+            }
+        },
+        confirmButton = { TextButton(onClick = { ouverte = false }) { Icon(Icons.Filled.Close, null); Text(" Fermer") } },
+    )
+}
+
 @Composable
 internal fun EcranPlus(nouveaux: Int, enfant: Map<String, Int> = emptyMap(), espaces: Int = 0, classes: Int = 0, ouvrir: (Onglet) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -363,7 +397,7 @@ internal fun EcranPlus(nouveaux: Int, enfant: Map<String, Int> = emptyMap(), esp
                     if (n > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(n, "nouveauté(s)") }
                 }) { ouvrir(o) }
             }
-        } + listOf<@Composable (Modifier) -> Unit>({ TuileIdentite(it) }, { TuileFormations(it) }, { TuileTempsEcran(it) }, { TuileTele(it) }, { TuileGuide(it) })
+        } + listOf<@Composable (Modifier) -> Unit>({ TuileIdentite(it) }, { TuileFormations(it) }, { TuileTempsEcran(it) }, { TuileTele(it) }, { TuileGuide(it) }, { TuileAPropos(it) })
         tuiles.chunked(3).forEach { rangee ->
             Row(Modifier.fillMaxWidth()) {
                 rangee.forEach { it(Modifier.weight(1f)) }

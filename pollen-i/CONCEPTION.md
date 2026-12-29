@@ -228,6 +228,9 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
 - La page télé se recharge d'elle-même quand la liaison est perdue, pour ne jamais rester sur une ancienne présentation.
 - Version 1.39.0 : la télé a un code permanent, jamais réattribué, gardé sur le téléphone et dans le compte ; les pages de travail y sont redessinées en grandes cartes au format paysage (plus de colonnes).
 - Version 1.40.0 : la télé devient un écran de révision qu'on parcourt à la télécommande (cours et photos, planning de la semaine, évaluations) ; le téléphone y dépose les révisions (30 jours, effacées avec « Oublier »). La recopie d'écran est retirée.
+- **1.48.0 (29/12/2026)** : tuile « À Propos » dans « Plus » (éditeur, droits, version, contacts) ; le dossier de la télé porte `eleve` (nom de l'apprenant suivi, quand le parent est dans l'espace de son enfant).
+- **Télé, SAWALI lots 656 à 658 (29/12/2026)** : sur webOS 3.9 la fenêtre de l'application ne défile pas ; la page télé déplace elle-même son contenu (`allerA`, `bouger`, jamais `window.scrollBy`).
+  Barre du haut : logo, zoom de 60 à 100 % (`polleni_zoom`), 🐞 = « Suivre mon téléphone », ⏻ = quitter (webOS), nom de l'apprenant suivi. Démonstration : sept pages, six schémas dessinés sur place. « Plus » → « À Propos ».
 - **1.47.0 (29/12/2026)** : tuile « Guide » dans « Plus » (`TuileGuide`, `ADRESSE_GUIDE`) : ouvre le guide en ligne dans le navigateur du téléphone.
 - **Application webOS 1.0.2 (29/12/2026)** : premier essai réel sur une LG 55LJ540V (webOS 3.9) : installation par webOS Dev Manager réussie, mais écran COUPÉ (seuls les deux tiers
   gauches visibles) avec `"resolution": "1920x1080"`. Passée à `"1280x720"` (la télé agrandit elle-même) : CONFIRMÉ par le propriétaire (photo du 29/12/2026, écran entier). Ne jamais revenir à 1920x1080. Le paquet se fabrique depuis un dossier
