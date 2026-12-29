@@ -159,6 +159,8 @@ object Tele {
         val reponses = base.lireReponses().groupBy { it.questionId }
         val semaine = semaineDe()
         val o = JSONObject()
+        // Le parent travaille dans l'espace de son enfant : la télé affiche le nom de l'apprenant suivi
+        o.put("eleve", if (Espaces.enfant()) Espaces.nom(c).take(60) else "")
         o.put("matieres", liste(base.lireMatieres()) { JSONObject().put("id", it.id).put("nom", it.nom).put("coef", it.coefficient) })
         o.put("planning", liste(base.lireSeances()) { s ->
             val statut = if (s.statutSemaine != semaine) "" else when (s.statut) { Statut.FAITE -> "faite"; Statut.MANQUEE -> "manquee"; else -> "" }
