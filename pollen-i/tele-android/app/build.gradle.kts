@@ -14,8 +14,8 @@ android {
         minSdk = 21
         targetSdk = 35
         // versionCode : +1 à chaque APK livré
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
         // La télé de Pollen-i, servie par SAWALI : l'application reste à jour sans réinstallation
         buildConfigField("String", "ADRESSE", "\"https://api.sawalismartsystems.com/pollen-i/tv\"")
     }

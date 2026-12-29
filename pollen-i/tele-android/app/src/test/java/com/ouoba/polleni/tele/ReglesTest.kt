@@ -20,4 +20,13 @@ class ReglesTest {
         assertFalse(Regles.permise("https://exemple.org/pollen-i/tv", base))
         assertFalse(Regles.permise("https://api.sawalismartsystems.com.exemple.org/pollen-i/tv", base))
     }
+
+    @Test fun demarrage_a_l_allumage() {
+        assertTrue(Regles.estAllumage("android.intent.action.BOOT_COMPLETED"))
+        assertTrue(Regles.estAllumage("android.intent.action.QUICKBOOT_POWERON"))
+        assertFalse(Regles.estAllumage("android.intent.action.SCREEN_ON")); assertFalse(Regles.estAllumage(null))
+        assertTrue(Regles.demarragePossible(28, false))      // Android 9 : aucune autorisation à demander
+        assertFalse(Regles.demarragePossible(29, false))     // Android 10 : refusé sans l'autorisation
+        assertTrue(Regles.demarragePossible(34, true))
+    }
 }

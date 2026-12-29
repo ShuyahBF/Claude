@@ -1,6 +1,13 @@
 package com.ouoba.polleni.tele
 
 import android.annotation.SuppressLint
+import android.app.PictureInPictureParams
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import android.util.Rational
 import android.app.Activity
 import android.graphics.Color
 import android.os.Bundle
@@ -41,6 +48,22 @@ class MainActivity : Activity() {
             // Pont vers la page : son bouton « Quitter » ferme l'application (la page ne peut rien demander d'autre)
             addJavascriptInterface(object {
                 @JavascriptInterface fun quitter() { runOnUiThread { finish() } }
+
+                // Petite fenêtre (image dans l'image) : Pollen-i reste visible dans un coin pendant qu'on regarde autre chose
+                @JavascriptInterface fun peutPip() = peutPip
+                @JavascriptInterface fun pip() { runOnUiThread { reduire() } }
+
+                // Démarrage automatique à l'allumage de la télé
+                @JavascriptInterface fun demarrageAuto() = Demarrage.voulu(this@MainActivity)
+                @JavascriptInterface fun definirDemarrageAuto(oui: Boolean): String {
+                    Demarrage.definir(this@MainActivity, oui)
+                    if (!oui || Regles.demarragePossible(Build.VERSION.SDK_INT, Demarrage.autorise(this@MainActivity))) return "ok"
+                    // Android 10 et suivants : il faut l'autorisation « afficher par-dessus » ; on ouvre son réglage
+                    val ouvert = runCatching {
+                        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                    }.isSuccess
+                    return if (ouvert) "autorisation" else "impossible"
+                }
             }, "PolleniTele")
             webViewClient = object : WebViewClient() {
                 // Aucune autre adresse que la télé de Pollen-i
@@ -73,6 +96,15 @@ class MainActivity : Activity() {
 
         if (etat == null) page.loadUrl(adresse) else page.restoreState(etat)
         page.requestFocus()
+    }
+
+    /** La télé sait-elle afficher une application en petite fenêtre ? (Android 8 au moins, et pas toutes les télés) */
+    private val peutPip get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+
+    /** Passe en petite fenêtre, au format de l'écran (16 / 9). */
+    private fun reduire() {
+        if (!peutPip) return
+        runCatching { enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()) }
     }
 
     private fun montrerPanne(oui: Boolean) {

@@ -228,6 +228,8 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
 - La page télé se recharge d'elle-même quand la liaison est perdue, pour ne jamais rester sur une ancienne présentation.
 - Version 1.39.0 : la télé a un code permanent, jamais réattribué, gardé sur le téléphone et dans le compte ; les pages de travail y sont redessinées en grandes cartes au format paysage (plus de colonnes).
 - Version 1.40.0 : la télé devient un écran de révision qu'on parcourt à la télécommande (cours et photos, planning de la semaine, évaluations) ; le téléphone y dépose les révisions (30 jours, effacées avec « Oublier »). La recopie d'écran est retirée.
+- **Pollen-i Télé 1.0.2 (29/12/2026)** : petite fenêtre (image dans l'image, `PolleniTele.pip()`, Android 8+ si la télé le permet) et démarrage automatique (`Demarrage`, option éteinte au départ ;
+  Android 10+ exige l'autorisation « afficher par-dessus », d'où `SYSTEM_ALERT_WINDOW`). Réglés dans la page télé (SAWALI lot 661). Impossibles sur webOS grand public.
 - **1.49.0 et Pollen-i Télé 1.0.1 (29/12/2026)** : « À Propos » donne le WhatsApp de Liluvine (+226 25 65 81 65, lien `wa.me`). Android TV : pont `PolleniTele.quitter()` ;
   la page télé (SAWALI lot 660) n'affiche « Quitter » que si ce pont existe (ou sur webOS).
 - **1.48.0 (29/12/2026)** : tuile « À Propos » dans « Plus » (éditeur, droits, version, contacts) ; le dossier de la télé porte `eleve` (nom de l'apprenant suivi, quand le parent est dans l'espace de son enfant).
