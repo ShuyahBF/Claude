@@ -75,6 +75,8 @@ class MainActivity : FragmentActivity() {
         MajAuto.annulerProchain(this)
         // Concentration : pare-feu, garde en vie et réveils remis dans l'état voulu
         Thread { runCatching { com.ouoba.polleni.concentration.Pare.appliquer(applicationContext) } }.start()
+        // Pastille de Liluvine (grande image des alertes) : relue chez SAWALI une fois par jour, en arrière-plan
+        Thread { runCatching { PastilleLiluvine.rafraichir(applicationContext) } }.start()
         // À chaque ouverture, on réarme l'alarme (certains téléphones les suppriment)
         lifecycleScope.launch {
             Rappels.programmer(applicationContext)

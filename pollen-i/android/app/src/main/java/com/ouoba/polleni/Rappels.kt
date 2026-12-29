@@ -110,6 +110,9 @@ object Rappels {
         val n = Notification.Builder(contexte, canal).setSmallIcon(R.drawable.ic_pollen).setContentTitle(titre).setContentText(texte)
             .setStyle(Notification.BigTextStyle().bigText(texte)).setContentIntent(ouvrir).setAutoCancel(true)
             .setCategory(Notification.CATEGORY_REMINDER)
+        // Grande image : la pastille de Liluvine (logo de SAWALI + avatar), si le téléphone en a une copie.
+        // La petite icône de la barre d'état reste la silhouette de Pollen-i : Android l'impose d'une seule couleur.
+        PastilleLiluvine.image(contexte)?.let { n.setLargeIcon(it) }
         if (seanceANoter != null) {
             listOf(FAITE to "✅ Faite", MANQUEE to "❌ Manquée").forEach { (action, libelle) ->
                 val i = Intent(contexte, RecepteurRappels::class.java).setAction(action).putExtra("seance", seanceANoter).putExtra("numero", numero)
