@@ -336,6 +336,20 @@ internal fun TuilePlus(picto: ImageVector, libelle: String, modifier: Modifier, 
     }
 }
 
+/** « Plus » → Guide : le guide d'utilisation en ligne (module par module) s'ouvre dans le navigateur du téléphone. */
+@Composable
+private fun TuileGuide(modifier: Modifier) {
+    val c = LocalContext.current
+    TuilePlus(Icons.Filled.Help, "Guide", modifier) {
+        Avis.montrer(c, "Ouverture du guide en cours…", false)
+        // Aucun navigateur sur le téléphone : on le dit au lieu de fermer l'application
+        runCatching { c.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(ADRESSE_GUIDE))) }
+            .onFailure { Avis.montrer(c, "Aucun navigateur pour ouvrir le guide : $ADRESSE_GUIDE") }
+    }
+}
+
+internal const val ADRESSE_GUIDE = "https://api.sawalismartsystems.com/pollen-i/aide"
+
 @Composable
 internal fun EcranPlus(nouveaux: Int, enfant: Map<String, Int> = emptyMap(), espaces: Int = 0, classes: Int = 0, ouvrir: (Onglet) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -349,7 +363,7 @@ internal fun EcranPlus(nouveaux: Int, enfant: Map<String, Int> = emptyMap(), esp
                     if (n > 0) Box(Modifier.align(Alignment.TopEnd)) { Compteur(n, "nouveauté(s)") }
                 }) { ouvrir(o) }
             }
-        } + listOf<@Composable (Modifier) -> Unit>({ TuileIdentite(it) }, { TuileFormations(it) }, { TuileTempsEcran(it) }, { TuileTele(it) })
+        } + listOf<@Composable (Modifier) -> Unit>({ TuileIdentite(it) }, { TuileFormations(it) }, { TuileTempsEcran(it) }, { TuileTele(it) }, { TuileGuide(it) })
         tuiles.chunked(3).forEach { rangee ->
             Row(Modifier.fillMaxWidth()) {
                 rangee.forEach { it(Modifier.weight(1f)) }

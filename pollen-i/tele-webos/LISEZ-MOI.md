@@ -9,7 +9,7 @@ Elle affiche la page servie par SAWALI (`/pollen-i/tv`) : les nouveautés arrive
 - `icon.png` (80 × 80) et `largeIcon.png` (130 × 130) : le grain de pollen.
 
 ## Fabriquer le paquet
-`npx @webos-tools/cli ares-package --no-minify pollen-i/tele-webos -o sortie` → `com.ouoba.polleni.tele_1.0.1_all.ipk`.
+copier `appinfo.json`, `index.html`, `icon.png`, `largeIcon.png` et `splash.png` dans un dossier vide (sans `magasin-lg/` ni ce fichier), puis `npx @webos-tools/cli ares-package --no-minify <ce dossier> -o sortie` → `com.ouoba.polleni.tele_1.0.2_all.ipk`.
 À chaque version : changer `version` dans `appinfo.json` ET le `v=` de l'adresse dans `index.html`.
 
 ## Installer sur une télé (hors magasin LG)
