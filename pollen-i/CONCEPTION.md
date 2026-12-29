@@ -230,7 +230,7 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
 - Version 1.40.0 : la télé devient un écran de révision qu'on parcourt à la télécommande (cours et photos, planning de la semaine, évaluations) ; le téléphone y dépose les révisions (30 jours, effacées avec « Oublier »). La recopie d'écran est retirée.
 - **1.47.0 (29/12/2026)** : tuile « Guide » dans « Plus » (`TuileGuide`, `ADRESSE_GUIDE`) : ouvre le guide en ligne dans le navigateur du téléphone.
 - **Application webOS 1.0.2 (29/12/2026)** : premier essai réel sur une LG 55LJ540V (webOS 3.9) : installation par webOS Dev Manager réussie, mais écran COUPÉ (seuls les deux tiers
-  gauches visibles) avec `"resolution": "1920x1080"`. Passée à `"1280x720"` (la télé agrandit elle-même) : à confirmer par le propriétaire. Le paquet se fabrique depuis un dossier
+  gauches visibles) avec `"resolution": "1920x1080"`. Passée à `"1280x720"` (la télé agrandit elle-même) : CONFIRMÉ par le propriétaire (photo du 29/12/2026, écran entier). Ne jamais revenir à 1920x1080. Le paquet se fabrique depuis un dossier
   qui ne contient que les cinq fichiers de l'application (jamais `magasin-lg/`).
 - **Guide d'utilisation (29/12/2026, SAWALI lot 655)** : page publique `https://api.sawalismartsystems.com/pollen-i/aide` (`backend/pollen_i/aide.html` dans Emergent), module par module.
   Tout module ajouté ou modifié dans l'application met ce guide à jour. Publicité Meta : `pollen-i/publicite-meta/` (textes, visuels, `visuels.py` pour les refaire).
