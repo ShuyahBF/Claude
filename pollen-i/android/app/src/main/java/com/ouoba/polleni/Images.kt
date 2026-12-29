@@ -13,6 +13,9 @@ import java.io.File
 
 fun dossierCours(contexte: Context): File = File(contexte.filesDir, "cours").apply { mkdirs() }
 
+/** L'image de cette page est-elle sur ce téléphone ? (dans l'espace d'un enfant, seules les illustrations créées ici le sont) */
+fun imagePresente(contexte: Context, nom: String): Boolean = nom.isNotBlank() && File(dossierCours(contexte), nom).isFile
+
 fun nouveauNom(): String = "page-${System.currentTimeMillis()}-${(0..9999).random()}.jpg"
 
 /** La page réduite et remise droite avant envoi (une photo d'appareil pèse trop lourd pour les données mobiles). */
