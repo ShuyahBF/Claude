@@ -102,7 +102,7 @@ fun EcranCours(modele: Modele) {
             items(pages, key = { it.id }) { c ->
                 Card(Modifier.fillMaxWidth().clickable { ouvert = c }) {
                     Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (!lectureSeule && !Espaces.enfant()) Vignette(c.fichier, 220, Modifier.width(110.dp).aspectRatio(0.75f), ContentScale.Crop)
+                        if (!lectureSeule && (!Espaces.enfant() || imagePresente(contexte, c.fichier))) Vignette(c.fichier, 220, Modifier.width(110.dp).aspectRatio(0.75f), ContentScale.Crop)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(c.chapitre.ifBlank { "Sans chapitre" }, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(c.texte.ifBlank { if (lectureSeule) "Texte pas encore lu par le créateur." else if (Espaces.enfant()) "Texte pas encore reçu : votre enfant doit lire la page par l'IA, puis ouvrir Pollen-i avec Internet." else "Texte pas encore lu : touchez la page puis « Lire Le Texte (IA) »." },
@@ -186,7 +186,7 @@ private fun FenetrePage(origine: Cours, matieres: List<Matiere>, modele: Modele,
     }
 
     Fenetre("Page De Cours", Icons.Filled.MenuBook, fermer, valider = { modele.enregistrer(nouvelle); fermer() }, modifie = nouvelle != origine) {
-        val sansImage = Espaces.enfant()
+        val sansImage = Espaces.enfant() && !imagePresente(contexte, origine.fichier)     // l'illustration créée par le parent se voit chez lui
         if (!sansImage) Box(Modifier.fillMaxWidth().height(if (texte.isBlank()) 320.dp else 220.dp).clipToBounds().pointerInput(Unit) {
             detectTransformGestures { _, deplacement, facteur, _ ->
                 zoom = (zoom * facteur).coerceIn(1f, 5f)
@@ -206,12 +206,12 @@ private fun FenetrePage(origine: Cours, matieres: List<Matiere>, modele: Modele,
                 Avis.montrer(contexte, "Texte copié", false)
             }) { Icon(Icons.Filled.ContentCopy, null); Text(" Copier le texte") }
         }
-        if (!sansImage) Button(enabled = !lecture, onClick = { lire() }) {
+        if (!Espaces.enfant()) Button(enabled = !lecture, onClick = { lire() }) {
             Icon(Icons.Filled.DocumentScanner, null); Spacer(Modifier.width(6.dp))
             Text(if (lecture) "Lecture en cours…" else if (texte.isBlank()) "Lire Le Texte (IA)" else "Relire Avec L'IA")
         }
         if (lecture) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (!sansImage) Text("La photo est envoyée au serveur pour être lue, elle n'y est pas gardée.", fontSize = 12.sp)
+        if (!Espaces.enfant()) Text("La photo est envoyée au serveur pour être lue, elle n'y est pas gardée.", fontSize = 12.sp)
         else if (texte.isBlank()) Text("Aucun texte reçu pour cette page.", fontSize = 13.sp)
         Liste("Matière", matiere, matieres.map { it.id }, { id -> matieres.firstOrNull { it.id == id }?.nom ?: "Sans matière" }, { matiere = it })
         Champ(chapitre, { chapitre = it }, "Chapitre", Icons.Filled.Bookmark)

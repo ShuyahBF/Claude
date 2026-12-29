@@ -228,6 +228,12 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
 - La page télé se recharge d'elle-même quand la liaison est perdue, pour ne jamais rester sur une ancienne présentation.
 - Version 1.39.0 : la télé a un code permanent, jamais réattribué, gardé sur le téléphone et dans le compte ; les pages de travail y sont redessinées en grandes cartes au format paysage (plus de colonnes).
 - Version 1.40.0 : la télé devient un écran de révision qu'on parcourt à la télécommande (cours et photos, planning de la semaine, évaluations) ; le téléphone y dépose les révisions (30 jours, effacées avec « Oublier »). La recopie d'écran est retirée.
+- **1.46.0 (29/12/2026)** : (1) dans l'espace d'un enfant, une image PRÉSENTE sur le téléphone du parent s'affiche (liste des cours, fiche de la page, lecteur) :
+  `imagePresente` ; avant, ces écrans cachaient toujours les images, donc le parent ne voyait pas les illustrations qu'il venait de créer. (2) L'onglet « Progression »
+  est reproduit sur la télé (`reponses` dans le dossier, sans le texte des réponses ; écran `progression`, SAWALI lot 654).
+- **Magasin LG (29/12/2026)** : la télé propose, sans téléphone relié, « Voir Une Démonstration » (données inventées, pour les testeurs de LG et pour découvrir) et « Confidentialité » ;
+  page publique `/pollen-i/tv/confidentialite`. Dossier de dépôt : `pollen-i/tele-webos/magasin-lg/` (guide, fiche, icône, captures). Les deux documents de LG remplis
+  (scénario des écrans, grille d'auto-contrôle) sont remis au propriétaire, pas rangés dans ce dépôt (modèles appartenant à LG).
 - **1.45.0 (29/12/2026) — la télé est le MIROIR du téléphone** (propriétaire : « il faut voir la TV comme le miroir du téléphone ») :
   la page télé (`backend/pollen_i/tv.html`, SAWALI lot 652) reprend les écrans du téléphone un à un : mêmes couleurs, mêmes tableaux et cartes, mêmes onglets en bas
   (Planning, Matières, Cours, Eval, Plus). Chaque écran du téléphone décrit ce qu'il montre (`PageTele` : écran, colonne triée et sens, filtre, taille du texte) et sa

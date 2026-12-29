@@ -185,6 +185,14 @@ object Tele {
                         .put("exactitude", r.exactitude).put("qualite", r.qualite).put("duree", Evaluation.duree(r.delaiSec))
                 })
         })
+        // Progression : chaque réponse évaluée (les 300 dernières), sans le texte de la réponse
+        val questions = base.lireQuestions().associateBy { it.id }
+        o.put("reponses", liste(reponses.values.flatten().sortedBy { it.quand }.takeLast(300).filter { it.questionId in questions }) { r ->
+            val q = questions.getValue(r.questionId)
+            JSONObject().put("id", r.id).put("question", r.questionId).put("matiere", q.matiereId).put("theme", q.theme).put("ms", r.quand)
+                .put("quand", SimpleDateFormat("dd/MM HH:mm", Locale.FRANCE).format(Date(r.quand)))
+                .put("note", r.note).put("exactitude", r.exactitude).put("qualite", r.qualite).put("delai", r.delaiSec).put("vocal", r.vocal)
+        })
         // Échéances : celles qui restent d'abord, puis les terminées les plus récentes (60 en tout), comme les deux listes du téléphone
         val aujourdhui = LocalDate.now()
         val echeances = base.lireEcheances().sortedBy { it.jour }

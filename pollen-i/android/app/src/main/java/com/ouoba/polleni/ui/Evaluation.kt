@@ -315,7 +315,8 @@ private fun VueProgressionParMatiere(matieres: List<Matiere>, cours: List<Cours>
     Liste("Matière", matiere, matieres.map { it.id }, { id -> matieres.firstOrNull { it.id == id }?.nom ?: "Sans matière" }, { matiere = it; chapitre = TOUS })
     Liste("Chapitre", chapitre, chapitres, { it }, { chapitre = it })
     val ids = questions.filter { it.matiereId == matiere && (chapitre == TOUS || it.theme == chapitre) }.map { it.id }.toSet()
-    VueProgression(reponses.filter { it.questionId in ids }, questions)
+    VueProgression(reponses.filter { it.questionId in ids }, questions,
+        org.json.JSONObject().put("ecran", "progression").put("matiere", matiere).put("chapitre", if (chapitre == TOUS) "" else chapitre.take(80)))
 }
 
 /** L'onglet actif, et lui seul : blanc en gras sur bleu marine, petit trait miel sous le texte. */
@@ -437,11 +438,14 @@ private fun FenetreReponse(q: Question, matiere: String, cours: String, profil: 
 
 /** Première et dernière fois, courbe des notes, puis chaque essai dans un tableau triable. */
 @Composable
-private fun VueProgression(reponses: List<Reponse>, questions: List<Question>) {
-    if (reponses.isEmpty()) { Text("Aucune réponse évaluée pour le moment."); return }
-    val p = Evaluation.progression(reponses)
+private fun VueProgression(reponses: List<Reponse>, questions: List<Question>, tele: org.json.JSONObject) {
     var tri by rememberSaveable { mutableIntStateOf(0) }
     var croissant by rememberSaveable { mutableStateOf(false) }
+    val defilement = androidx.compose.foundation.lazy.rememberLazyListState()
+    PageTele(tele.put("tri", tri).put("sens", if (croissant) 1 else -1))
+    DefilementTele(defilement)
+    if (reponses.isEmpty()) { Text("Aucune réponse évaluée pour le moment."); return }
+    val p = Evaluation.progression(reponses)
     var choisie by remember { mutableStateOf<Reponse?>(null) }
     val valeurs: List<(Reponse) -> Double> = listOf({ it.quand.toDouble() }, { it.note }, { it.exactitude }, { it.qualite }, { it.delaiSec.toDouble() }, { if (it.vocal) 1.0 else 0.0 })
     val lignes = reponses.sortedBy(valeurs[tri]).let { if (croissant) it else it.reversed() }
@@ -464,7 +468,7 @@ private fun VueProgression(reponses: List<Reponse>, questions: List<Question>) {
                 modifier = Modifier.weight(poids[i]).clickable { if (tri == i) croissant = !croissant else { tri = i; croissant = true } }.padding(horizontal = 3.dp))
         }
     }
-    LazyColumn {
+    LazyColumn(state = defilement) {
         items(lignes, key = { it.id }) { r ->
             Row(Modifier.fillMaxWidth().background(if (choisie?.id == r.id) Color(0xFFF6A35B) else Color.Transparent).clickable { choisie = r }.padding(vertical = 8.dp)) {
                 val cases = listOf(date(r.quand), Evaluation.note(r.note), Evaluation.note(r.exactitude), Evaluation.note(r.qualite), Evaluation.duree(r.delaiSec), if (r.vocal) "Voix" else "Écrit")
