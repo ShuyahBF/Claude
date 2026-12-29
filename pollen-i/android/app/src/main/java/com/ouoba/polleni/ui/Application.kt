@@ -377,7 +377,8 @@ private fun TuileAPropos(modifier: Modifier) {
                 TextButton(onClick = { ouvrir("tel:+22625658165") }) { Icon(Icons.Filled.Phone, null); Text(" +226 25 65 81 65") }
                 TextButton(onClick = { ouvrir("https://sawalismartsystems.com") }) { Icon(Icons.Filled.Public, null); Text(" sawalismartsystems.com") }
                 Text("Liluvine, Ta Coach", fontWeight = FontWeight.Bold, color = Marine)
-                Text("Le bouton d'assistance, en bas de la page d'ouverture, ouvre la conversation avec Liluvine et l'équipe.")
+                // Liluvine répond sur WhatsApp à ce numéro
+                TextButton(onClick = { ouvrir("https://wa.me/22625658165") }) { Icon(Icons.Filled.Chat, null); Text(" WhatsApp : +226 25 65 81 65") }
             }
         },
         confirmButton = { TextButton(onClick = { ouverte = false }) { Icon(Icons.Filled.Close, null); Text(" Fermer") } },
