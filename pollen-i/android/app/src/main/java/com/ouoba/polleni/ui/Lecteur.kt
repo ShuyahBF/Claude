@@ -85,9 +85,10 @@ internal fun Lecteur(pages: List<Cours>, depart: Int, ecriture: Boolean, avecPho
         var defile by remember(page.id, photo) { mutableIntStateOf(0) }       // de 0 (haut) à 1000 (bas)
         // Chez le parent, les photos de l'enfant sont absentes : seules les images présentes ici s'affichent
         val voirPhoto = avecPhoto || (page.fichier.isNotBlank() && java.io.File(dossierCours(contexte), page.fichier).isFile)
-        val pageTele = org.json.JSONObject().put("ecran", "lecture").put("page", page.id).put("photo", photo && voirPhoto).put("defile", defile)
+        val pageTele = org.json.JSONObject().put("ecran", "lecture").put("page", page.id).put("photo", photo && voirPhoto).put("defile", defile / 10 * 10)
+            .put("taille", taille).toString()
         SideEffect { Tele.lecture = pageTele }
-        DisposableEffect(Unit) { onDispose { Tele.lecture = null } }
+        DisposableEffect(Unit) { onDispose { Tele.lecture = "" } }
         LaunchedEffect(Unit) { Tele.charger(contexte) }
         if (fenetreTele) FenetreTele { fenetreTele = false }
         fun garder(m: Marques) {

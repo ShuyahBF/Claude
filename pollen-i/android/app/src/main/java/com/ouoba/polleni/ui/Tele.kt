@@ -17,6 +17,40 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** L'écran affiché décrit à la télé ce qu'il montre : elle le reproduit quand elle suit le téléphone. */
+@Composable
+internal fun PageTele(page: org.json.JSONObject) {
+    val texte = page.toString()
+    val dernier = rememberUpdatedState(texte)
+    SideEffect { Tele.page = texte }
+    DisposableEffect(Unit) { onDispose { if (Tele.page == dernier.value) { Tele.page = ""; Tele.defile = 0 } } }
+}
+
+/** La hauteur de défilement de l'écran part aussi vers la télé (par pas de 1 %). */
+@Composable
+internal fun DefilementTele(etat: androidx.compose.foundation.ScrollState) {
+    LaunchedEffect(etat.value, etat.maxValue) {
+        Tele.defile = if (etat.maxValue in 1 until Int.MAX_VALUE) (etat.value * 100L / etat.maxValue).toInt() * 10 else 0
+    }
+}
+
+@Composable
+internal fun DefilementTele(etat: androidx.compose.foundation.lazy.LazyListState) {
+    val hauteur by remember(etat) { derivedStateOf { hauteurListe(etat) } }
+    LaunchedEffect(hauteur) { Tele.defile = hauteur }
+}
+
+/** Liste paresseuse : rang de la première ligne visible (et sa part cachée) rapporté aux lignes qu'il reste à faire défiler. */
+private fun hauteurListe(etat: androidx.compose.foundation.lazy.LazyListState): Int {
+    val visibles = etat.layoutInfo.visibleItemsInfo
+    val premiere = visibles.firstOrNull() ?: return 0
+    if (!etat.canScrollBackward) return 0
+    if (!etat.canScrollForward) return 1000
+    val cachee = if (premiere.size > 0) -premiere.offset.toFloat() / premiere.size else 0f
+    val reste = (etat.layoutInfo.totalItemsCount - visibles.size).coerceAtLeast(1)
+    return (((premiere.index + cachee) / reste).coerceIn(0f, 1f) * 100).toInt() * 10
+}
+
 internal fun erreurTele(e: Throwable) = if (e is IllegalStateException) e.message ?: "Impossible." else "Impossible : vérifiez la connexion Internet."
 
 /** Une seule fois : saisir le code de la télé. Ensuite elle est retenue, ici et dans le compte. */

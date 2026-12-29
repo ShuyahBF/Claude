@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pollen-i Télé : la télé de Pollen-i, installée dans le lanceur de la télé (plus d'adresse à saisir). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Internet seulement : la page de la télé vient de SAWALI -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Ni écran tactile ni interface « télé » exigés : l'application s'installe sur une télé comme sur une tablette -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <application
+        android:allowBackup="false"
+        android:banner="@drawable/banniere"
+        android:icon="@mipmap/ic_launcher"
+        android:label="Pollen-i Télé"
+        android:theme="@style/Theme.Tele">
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout"
+            android:exported="true"
+            android:screenOrientation="sensorLandscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <!-- Lanceur d'une tablette ou d'un téléphone, et lanceur d'une télé Android TV -->
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

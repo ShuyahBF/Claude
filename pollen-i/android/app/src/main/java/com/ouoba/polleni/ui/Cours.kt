@@ -52,7 +52,9 @@ fun EcranCours(modele: Modele) {
     val portee = rememberCoroutineScope()
 
     if (matiere == 0L) matieres.firstOrNull()?.let { matiere = it.id }
-    SideEffect { com.ouoba.polleni.Tele.matiereVue = matiere }
+    val lignes = androidx.compose.foundation.lazy.rememberLazyListState()
+    PageTele(org.json.JSONObject().put("ecran", "pages").put("matiere", matiere).put("chapitre", chapitre.trim().take(80)))
+    DefilementTele(lignes)
     val choix = matieres.map { it.id } + if (cours.any { c -> matieres.none { it.id == c.matiereId } }) listOf(-1L) else emptyList()
     val pages = cours.filter { c ->
         val dansLaMatiere = if (matiere == -1L) matieres.none { it.id == c.matiereId } else c.matiereId == matiere
@@ -96,7 +98,7 @@ fun EcranCours(modele: Modele) {
         Text("${pages.size} page(s)", fontSize = 12.sp)
         if (Espaces.administration()) Text("Les inscrits reçoivent le texte des pages, pas les photos : touchez chaque page puis « Lire Le Texte (IA) ».",
             fontSize = 12.sp, color = Marine)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(state = lignes, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(pages, key = { it.id }) { c ->
                 Card(Modifier.fillMaxWidth().clickable { ouvert = c }) {
                     Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

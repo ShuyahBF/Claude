@@ -39,24 +39,30 @@ object Tele {
     var suit by mutableStateOf(false)
         private set
 
-    // Où se trouve l'utilisateur : l'onglet, la matière choisie, puis la page ou la question ouverte par-dessus
+    // Où se trouve l'utilisateur. La télé est le MIROIR du téléphone : chaque écran décrit ici ce qu'il montre
+    // (écran, colonne triée, filtre), en texte JSON ; « defile » est sa hauteur de défilement (0 en haut, 1000 en bas).
+    // La page lue ou la question ouverte par-dessus passent devant. Vide = rien à montrer.
     var onglet by mutableStateOf("")
-    var matiereVue by mutableStateOf(0L)
-    var planningSemaine by mutableStateOf(false)
-    var jourVu by mutableStateOf(1)
-    var lecture by mutableStateOf<JSONObject?>(null)
-    var question by mutableStateOf<JSONObject?>(null)
+    var page by mutableStateOf("")
+    var defile by mutableStateOf(0)
+    var lecture by mutableStateOf("")
+    var question by mutableStateOf("")
+    private val MONTRES = setOf("PLANNING", "MATIERES", "COURS", "EVAL", "ECHEANCES", "MEDICAMENTS")
 
-    /** La page à montrer sur la télé ; null = page privée ou sans équivalent, la télé reste où elle est. */
-    fun ou(): JSONObject? = question ?: lecture ?: when (onglet) {
-        "PLANNING" -> if (planningSemaine) JSONObject().put("ecran", "semaine") else JSONObject().put("ecran", "jour").put("jour", jourVu)
-        "MATIERES" -> JSONObject().put("ecran", "cours")
-        "COURS" -> JSONObject().put("ecran", "pages").put("matiere", matiereVue)
-        "EVAL" -> JSONObject().put("ecran", "evaluations")
-        "ECHEANCES" -> JSONObject().put("ecran", "echeances")
-        "MEDICAMENTS" -> JSONObject().put("ecran", "medicaments")
-        "PLUS" -> JSONObject().put("ecran", "accueil")
-        else -> null
+    /** L'écran à reproduire sur la télé ; null = page privée ou sans équivalent, la télé reste où elle est. */
+    fun ou(): JSONObject? {
+        val dessus = question.ifEmpty { lecture }
+        if (dessus.isNotEmpty()) return JSONObject(dessus).also { o ->
+            // La page lue garde la matière et le filtre de chapitre de la liste d'où elle vient (même « 2 / 5 » sur la télé)
+            val liste = if (page.isEmpty()) null else JSONObject(page)
+            if (o.optString("ecran") == "lecture" && liste?.optString("ecran") == "pages")
+                o.put("matiere", liste.optLong("matiere")).put("chapitre", liste.optString("chapitre"))
+        }
+        return when {
+            onglet == "PLUS" -> JSONObject().put("ecran", "accueil")
+            onglet in MONTRES && page.isNotEmpty() -> JSONObject(page).put("defile", defile)
+            else -> null
+        }
     }
 
     private val CRAYONS = intArrayOf(0xFFD32F2F.toInt(), 0xFF1565C0.toInt(), 0xFF2E7D32.toInt(), 0xFF111111.toInt())
@@ -153,7 +159,7 @@ object Tele {
         val reponses = base.lireReponses().groupBy { it.questionId }
         val semaine = semaineDe()
         val o = JSONObject()
-        o.put("matieres", liste(base.lireMatieres()) { JSONObject().put("id", it.id).put("nom", it.nom) })
+        o.put("matieres", liste(base.lireMatieres()) { JSONObject().put("id", it.id).put("nom", it.nom).put("coef", it.coefficient) })
         o.put("planning", liste(base.lireSeances()) { s ->
             val statut = if (s.statutSemaine != semaine) "" else when (s.statut) { Statut.FAITE -> "faite"; Statut.MANQUEE -> "manquee"; else -> "" }
             JSONObject().put("jour", s.jour).put("debut", s.debut).put("fin", s.fin).put("matiere", s.matiereId).put("statut", statut)
@@ -166,20 +172,40 @@ object Tele {
         })
         val series = base.lireQuestions().groupBy { it.epreuveId }.values.sortedByDescending { serie -> serie.minOf { it.creeLe } }.take(30)
         o.put("evaluations", liste(series) { serie ->
-            JSONObject().put("id", serie.first().epreuveId).put("matiere", serie.first().matiereId).put("date", jourMois(serie.minOf { it.creeLe }))
-                .put("questions", liste(serie) { q ->
-                    val x = JSONObject().put("id", q.id).put("q", q.question).put("schema", photo("q${q.id}", q.schema))
+            val quand = serie.minOf { it.creeLe }
+            JSONObject().put("id", serie.first().epreuveId).put("matiere", serie.first().matiereId).put("date", jourMois(quand))
+                .put("quand", SimpleDateFormat("dd/MM HH:mm", Locale.FRANCE).format(Date(quand)))
+                .put("questions", liste(serie.sortedBy { it.id }) { q ->
+                    val essais = reponses[q.id].orEmpty()
+                    val x = JSONObject().put("id", q.id).put("q", q.question).put("schema", photo("q${q.id}", q.schema)).put("theme", q.theme).put("essais", essais.size)
                     // La correction ne part qu'après la réponse : la télé ne doit pas souffler
-                    val r = reponses[q.id]?.maxByOrNull { it.quand }
+                    val r = essais.maxByOrNull { it.quand }
                     if (r == null) x.put("note", JSONObject.NULL)
                     else x.put("note", r.note).put("reponse", r.texte).put("commentaire", r.commentaire).put("corrige", r.corrige)
+                        .put("exactitude", r.exactitude).put("qualite", r.qualite).put("duree", Evaluation.duree(r.delaiSec))
                 })
         })
-        o.put("echeances", liste(base.lireEcheances().sortedBy { it.jour }.take(30)) {
+        // Échéances : celles qui restent d'abord, puis les terminées les plus récentes (60 en tout), comme les deux listes du téléphone
+        val aujourdhui = LocalDate.now()
+        val echeances = base.lireEcheances().sortedBy { it.jour }
+        o.put("echeances", liste((echeances.filter { !it.terminee } + echeances.filter { it.terminee }.reversed()).take(60).sortedBy { it.jour }) {
             val d = LocalDate.ofEpochDay(it.jour)
             JSONObject().put("titre", it.titre).put("categorie", it.categorie).put("date", "%02d/%02d".format(d.dayOfMonth, d.monthValue))
+                .put("jour", it.jour).put("date_fr", dateFr(it.jour)).put("montant", it.montant).put("terminee", it.terminee)
+                .put("delai", if (it.terminee) "" else delaiEnClair(d, aujourdhui)).put("retard", !it.terminee && d.isBefore(aujourdhui))
         })
-        o.put("medicaments", liste(base.lireMedicaments()) { JSONObject().put("nom", it.nom).put("dose", it.dose).put("heures", it.heures) })
+        val medicaments = base.lireMedicaments()
+        o.put("medicaments", liste(medicaments) {
+            JSONObject().put("nom", it.nom).put("dose", it.dose).put("heures", it.heures)
+                .put("periode", "du ${dateFr(it.debut)}" + if (it.fin == 0L) "" else " au ${dateFr(it.fin)}")
+        })
+        // Les prises d'aujourd'hui, cochées ou non
+        val jour = aujourdhui.toEpochDay()
+        val faites = base.lirePrises(jour).mapTo(HashSet()) { it.medicamentId to it.heure }
+        o.put("prises", liste(medicaments.filter { it.debut <= jour && (it.fin == 0L || jour <= it.fin) }
+            .flatMap { m -> m.heures.split(',').map { h -> h to m } }.sortedBy { it.first }) { (h, m) ->
+            JSONObject().put("heure", h).put("nom", m.nom).put("dose", m.dose).put("faite", (m.id to h) in faites)
+        })
         return o to photos
     }
 

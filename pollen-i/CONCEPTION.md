@@ -228,6 +228,14 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
 - La page télé se recharge d'elle-même quand la liaison est perdue, pour ne jamais rester sur une ancienne présentation.
 - Version 1.39.0 : la télé a un code permanent, jamais réattribué, gardé sur le téléphone et dans le compte ; les pages de travail y sont redessinées en grandes cartes au format paysage (plus de colonnes).
 - Version 1.40.0 : la télé devient un écran de révision qu'on parcourt à la télécommande (cours et photos, planning de la semaine, évaluations) ; le téléphone y dépose les révisions (30 jours, effacées avec « Oublier »). La recopie d'écran est retirée.
+- **1.45.0 (29/12/2026) — la télé est le MIROIR du téléphone** (propriétaire : « il faut voir la TV comme le miroir du téléphone ») :
+  la page télé (`backend/pollen_i/tv.html`, SAWALI lot 652) reprend les écrans du téléphone un à un : mêmes couleurs, mêmes tableaux et cartes, mêmes onglets en bas
+  (Planning, Matières, Cours, Eval, Plus). Chaque écran du téléphone décrit ce qu'il montre (`PageTele` : écran, colonne triée et sens, filtre, taille du texte) et sa
+  hauteur de défilement (`DefilementTele`, de 0 à 1000) ; `Tele.ou()` les envoie, la télé les reproduit. Tout écran créé ou retouché sur le téléphone doit être repris sur la télé
+  (même présentation) et appeler `PageTele`. Non reproduits : la saisie d'une réponse, l'onglet « Progression », le zoom d'une photo, les boutons d'action (créer, photographier).
+  La bande « La télé suit mon téléphone » est sous la barre du haut (elle ne cache plus les onglets).
+- **Applications télé (29/12/2026)** : `pollen-i/tele-webos` (LG webOS, paquet `.ipk`) et `pollen-i/tele-android` (Android TV, `com.ouoba.polleni.tele`, ShuyahStore) ouvrent la même page
+  depuis le lanceur de la télé (`?app=webos|android&v=…`). Voir leur `LISEZ-MOI.md`.
 - **1.44.0 (28/12/2026) — « Suivre mon téléphone »** (remplace la recopie d'écran de la 1.43.0, refusée par le propriétaire : « exactement l'affichage TV ») :
   bascule dans le bandeau du haut de la télé. Le téléphone n'envoie que des NUMÉROS (page, matière, jour, question, défilement) ; la télé ouvre la même page avec
   son propre affichage paysage (planning en jour ou en semaine selon le téléphone). La bascule ne s'active que sur la télé ; bandeau et « Arrêter » sur le téléphone.

@@ -70,6 +70,12 @@ fun EcranEvaluation(modele: Modele) {
     var reglages by remember { mutableStateOf(false) }
     var effacer by remember { mutableStateOf(false) }
     fun nomDe(id: Long) = matieres.firstOrNull { it.id == id }?.nom ?: "Sans matière"
+    val cartes = androidx.compose.foundation.lazy.rememberLazyListState()
+    // La télé reproduit l'évaluation ouverte (la liste se décrit elle-même, avec son tri ; « Progression » reste sur le téléphone)
+    if (vue == 0 && epreuves.any { it.id == choisie }) {
+        PageTele(org.json.JSONObject().put("ecran", "evaluation").put("serie", choisie))
+        DefilementTele(cartes)
+    }
 
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Évaluation Avec Liluvine", fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -114,7 +120,7 @@ fun EcranEvaluation(modele: Modele) {
                 confirmButton = { Button(onClick = { effacer = false; choisie = 0; siennes.forEach { modele.supprimer(it) } }) { Icon(Icons.Filled.Delete, null); Text(" Supprimer") } },
                 dismissButton = { TextButton(onClick = { effacer = false }) { Icon(Icons.Filled.Close, null); Text(" Annuler") } },
             )
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(state = cartes, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(siennes, key = { it.id }) { q -> CarteQuestion(q, reponses.filter { it.questionId == q.id }.sortedBy { it.quand }) { ouverte = q } }
             }
         }
@@ -142,6 +148,9 @@ private fun ColumnScope.ListeEvaluations(epreuves: List<Epreuve>, questions: Lis
         2 -> compareBy { it.second.questions }
         else -> compareBy { it.second.note ?: -1.0 }
     }).let { if (croissant) it else it.reversed() }
+    val defilement = androidx.compose.foundation.lazy.rememberLazyListState()
+    PageTele(org.json.JSONObject().put("ecran", "evaluations").put("tri", tri).put("sens", if (croissant) 1 else -1))
+    DefilementTele(defilement)
     val titres = listOf("Date / Heure", "Matière", "Quest.", "Score")
     val poids = listOf(1.3f, 1.5f, 0.8f, 1f)
     Row(Modifier.fillMaxWidth().background(Marine).padding(vertical = 8.dp)) {
@@ -151,7 +160,7 @@ private fun ColumnScope.ListeEvaluations(epreuves: List<Epreuve>, questions: Lis
                 modifier = Modifier.weight(poids[i]).clickable { if (tri == i) croissant = !croissant else { tri = i; croissant = true } }.padding(horizontal = 4.dp))
         }
     }
-    LazyColumn(Modifier.weight(1f, fill = false)) {
+    LazyColumn(Modifier.weight(1f, fill = false), state = defilement) {
         items(triees, key = { it.first.id }) { (e, b) ->
             Row(Modifier.fillMaxWidth().clickable { ouvrir(e.id) }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 val gras = if (b.aTraiter) FontWeight.Bold else FontWeight.Normal
@@ -342,9 +351,12 @@ private fun FenetreReponse(q: Question, matiere: String, cours: String, profil: 
     var attente by remember { mutableStateOf(false) }
     var confirmer by remember { mutableStateOf(false) }
     // La télé qui suit le téléphone ouvre la même question, et sa correction quand elle est arrivée
+    val defilement = rememberScrollState()
+    val hauteur = if (defilement.maxValue in 1 until Int.MAX_VALUE) (defilement.value * 100L / defilement.maxValue).toInt() * 10 else 0
     val questionTele = org.json.JSONObject().put("ecran", "question").put("serie", q.epreuveId).put("question", q.id).put("corrigee", correction != null)
+        .put("defile", hauteur).toString()
     SideEffect { com.ouoba.polleni.Tele.question = questionTele }
-    DisposableEffect(Unit) { onDispose { com.ouoba.polleni.Tele.question = null } }
+    DisposableEffect(Unit) { onDispose { com.ouoba.polleni.Tele.question = "" } }
 
     // Le temps de réponse s'arrête à la demande d'évaluation
     LaunchedEffect(essai, correction, attente) { while (correction == null && !attente) { delay(1_000); secondes++ } }
@@ -388,7 +400,7 @@ private fun FenetreReponse(q: Question, matiere: String, cours: String, profil: 
             }
         },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(defilement), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(q.question, fontWeight = FontWeight.Bold)
                 if (q.schema.isNotBlank()) {
                     // Schéma à annoter : les traits aident à réfléchir, la note porte sur la réponse écrite

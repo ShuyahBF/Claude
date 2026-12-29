@@ -38,6 +38,9 @@ fun EcranMatieres(modele: Modele) {
     var colonne by remember { mutableIntStateOf(0) }
     var sens by remember { mutableIntStateOf(0) }       // 0 = ordre d'origine, 1 = croissant, -1 = décroissant
     val minutes = seances.groupBy { it.matiereId }.mapValues { e -> e.value.sumOf { it.fin - it.debut } }
+    val lignes = androidx.compose.foundation.lazy.rememberLazyListState()
+    PageTele(org.json.JSONObject().put("ecran", "matieres").put("tri", colonne).put("sens", sens))
+    DefilementTele(lignes)
 
     val triees = if (sens == 0) matieres else {
         val base = when (colonne) {
@@ -68,7 +71,7 @@ fun EcranMatieres(modele: Modele) {
             Entete("Matière", 0, 2f); Entete("Coef.", 1, 1f); Entete("Par semaine", 2, 1.3f)
         }
         if (matieres.isEmpty()) Text("Aucune matière pour le moment.")
-        LazyColumn {
+        LazyColumn(state = lignes) {
             items(triees, key = { it.id }) { m ->
                 Row(Modifier.fillMaxWidth().clickable { edition = m }.padding(vertical = 14.dp, horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(2f), verticalAlignment = Alignment.CenterVertically) {

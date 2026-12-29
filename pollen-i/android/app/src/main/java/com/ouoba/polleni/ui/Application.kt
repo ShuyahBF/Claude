@@ -146,7 +146,6 @@ fun Application(modele: Modele) {
                         runCatching { com.ouoba.polleni.Tele.envoyerOu(ici, org.json.JSONObject(ou)) }
                     }
                 }
-                if (com.ouoba.polleni.Tele.suit) BandeauSuivi(Modifier.align(Alignment.BottomCenter))
             }
         }
     }
@@ -154,13 +153,12 @@ fun Application(modele: Modele) {
 
 /** Toujours visible tant que la télé suit le téléphone, avec de quoi l'arrêter. */
 @Composable
-private fun BandeauSuivi(modifier: Modifier) {
+private fun BandeauSuivi() {
     val c = LocalContext.current
     val portee = rememberCoroutineScope()
-    Row(modifier.navigationBarsPadding().padding(8.dp).background(Color(0xFF0A1E3D), RoundedCornerShape(24.dp)).padding(start = 16.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Text("📺 La télé suit mon téléphone", color = Color.White, fontSize = 13.sp)
-        TextButton(onClick = {
+    Row(Modifier.fillMaxWidth().background(Color(0xFF0A1E3D)).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("📺 La télé suit mon téléphone", Modifier.weight(1f), color = Color.White, fontSize = 13.sp)
+        TextButton(contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp), modifier = Modifier.heightIn(min = 32.dp), onClick = {
             portee.launch {
                 val dit = withContext(Dispatchers.IO) { runCatching { com.ouoba.polleni.Tele.arreterSuivi(c); "✓ La télé ne suit plus le téléphone." }.getOrElse { erreurTele(it) } }
                 Avis.montrer(c, dit, false)
@@ -273,6 +271,7 @@ private fun Principal(modele: Modele, rappels: Boolean) {
         if (choix) ChoixEspace { choix = false; Espaces.choisi = true }
         Scaffold(bottomBar = { BarreOnglets(if (onglet.dansPlus) Onglet.PLUS else onglet, nouveaux, aTraiter, if (enfant.isEmpty()) null else nouvellesEnfant, nouvellesEspaces + nouvellesClasses) { aller(it) } }) { marges ->
             Column(Modifier.fillMaxSize().padding(marges)) {
+            if (com.ouoba.polleni.Tele.suit) BandeauSuivi()
             if (enfant.isNotEmpty()) Row(Modifier.fillMaxWidth().background(Miel), verticalAlignment = Alignment.CenterVertically) {
                 Text(when {
                     Espaces.enfant() -> "👨‍👩‍👧 Espace de ${Espaces.nom(contexte)}"

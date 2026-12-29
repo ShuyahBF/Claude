@@ -45,7 +45,10 @@ fun EcranEcheances(modele: Modele) {
         if (colonne == 2) liste = liste.sortedBy { it.montant == 0L }       // les montants vides restent en dernier
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val defilement = rememberScrollState()
+    PageTele(org.json.JSONObject().put("ecran", "echeances").put("terminees", voirTerminees).put("tri", colonne).put("sens", if (croissant) 1 else -1))
+    DefilementTele(defilement)
+    Column(Modifier.fillMaxSize().verticalScroll(defilement).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Rappels D'Échéances", fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Button(modifier = Modifier.fillMaxWidth(), onClick = {
             ouverte = Echeance(titre = "", jour = aujourdhui.plusDays(7).toEpochDay())
