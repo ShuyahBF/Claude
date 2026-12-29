@@ -228,6 +228,9 @@ Le lot 1 contient les champs LMD (semestre, UE, crédits) sur chaque matière.
 - La page télé se recharge d'elle-même quand la liaison est perdue, pour ne jamais rester sur une ancienne présentation.
 - Version 1.39.0 : la télé a un code permanent, jamais réattribué, gardé sur le téléphone et dans le compte ; les pages de travail y sont redessinées en grandes cartes au format paysage (plus de colonnes).
 - Version 1.40.0 : la télé devient un écran de révision qu'on parcourt à la télécommande (cours et photos, planning de la semaine, évaluations) ; le téléphone y dépose les révisions (30 jours, effacées avec « Oublier »). La recopie d'écran est retirée.
+- **Guide d'utilisation (29/12/2026, SAWALI lot 655)** : page publique `https://api.sawalismartsystems.com/pollen-i/aide` (`backend/pollen_i/aide.html` dans Emergent), module par module.
+  Tout module ajouté ou modifié dans l'application met ce guide à jour. Publicité Meta : `pollen-i/publicite-meta/` (textes, visuels, `visuels.py` pour les refaire).
+- **Télé rechargée seule (lot 655)** : `/api/tv/{id}` rend l'empreinte de la page ; une télé restée sur une ancienne page se recharge. Cause du constat « Progression ouvre Plus » (télé ouverte avant le déploiement).
 - **1.46.0 (29/12/2026)** : (1) dans l'espace d'un enfant, une image PRÉSENTE sur le téléphone du parent s'affiche (liste des cours, fiche de la page, lecteur) :
   `imagePresente` ; avant, ces écrans cachaient toujours les images, donc le parent ne voyait pas les illustrations qu'il venait de créer. (2) L'onglet « Progression »
   est reproduit sur la télé (`reponses` dans le dossier, sans le texte des réponses ; écran `progression`, SAWALI lot 654).
