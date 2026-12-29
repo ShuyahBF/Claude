@@ -3,6 +3,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Internet seulement : la page de la télé vient de SAWALI -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Démarrage automatique (option, éteinte au départ) : être prévenu quand la télé s'allume… -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- … et, à partir d'Android 10, avoir le droit d'ouvrir l'écran sans que personne n'ait touché la télécommande -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Ni écran tactile ni interface « télé » exigés : l'application s'installe sur une télé comme sur une tablette -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -15,7 +19,9 @@
         android:theme="@style/Theme.Tele">
         <activity
             android:name=".MainActivity"
-            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout"
+            android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
             android:exported="true"
             android:screenOrientation="sensorLandscape">
             <intent-filter>
@@ -25,5 +31,12 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Reçoit « la télé vient de s'allumer » ; n'ouvre Pollen-i que si l'option est allumée -->
+        <receiver android:name=".Demarrage" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
