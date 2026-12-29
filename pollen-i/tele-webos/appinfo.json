@@ -1,0 +1,15 @@
+{
+  "id": "com.ouoba.polleni.tele",
+  "version": "1.0.0",
+  "vendor": "SAWALI SMART SYSTEMS",
+  "type": "web",
+  "main": "index.html",
+  "title": "Pollen-i",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "bgColor": "#0A1E3D",
+  "iconColor": "#0A1E3D",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "requiredACG": []
+}

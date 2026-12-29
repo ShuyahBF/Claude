@@ -30,7 +30,10 @@ fun EcranMedicaments(modele: Modele) {
     val dujour = medicaments.filter { it.debut <= jour && (it.fin == 0L || jour <= it.fin) }
         .flatMap { m -> m.heures.split(',').map { it to m } }.sortedBy { it.first }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val defilement = rememberScrollState()
+    PageTele(org.json.JSONObject().put("ecran", "medicaments"))
+    DefilementTele(defilement)
+    Column(Modifier.fillMaxSize().verticalScroll(defilement).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Mes Médicaments", fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Button(modifier = Modifier.fillMaxWidth(), onClick = { ouvert = Medicament(nom = "", heures = "08:00", debut = jour) }) {
             Icon(Icons.Filled.Add, null); Text(" Nouveau Traitement")

@@ -88,15 +88,22 @@ class TeleTest {
             }
         }
         Tele.appairer(c, "123456")
-        // Planning en jour puis en semaine ; une page ouverte passe devant l'onglet ; les pages privées n'envoient rien
-        Tele.onglet = "PLANNING"; Tele.planningSemaine = false; Tele.jourVu = 3
+        // Miroir : l'écran décrit ce qu'il montre (tri, hauteur) ; une page ouverte passe devant ; les pages privées n'envoient rien
+        Tele.onglet = "MATIERES"; Tele.page = JSONObject().put("ecran", "matieres").put("tri", 2).put("sens", -1).toString(); Tele.defile = 640
+        Tele.ou()!!.let { assertEquals("matieres", it.getString("ecran")); assertEquals(2, it.getInt("tri")); assertEquals(640, it.getInt("defile")) }
+        Tele.onglet = "PLANNING"; Tele.page = JSONObject().put("ecran", "jour").put("jour", 3).toString()
         assertEquals("jour", Tele.ou()!!.getString("ecran"))
-        Tele.planningSemaine = true
-        assertEquals("semaine", Tele.ou()!!.getString("ecran"))
-        Tele.lecture = JSONObject().put("ecran", "lecture").put("page", 4)
-        assertEquals("lecture", Tele.ou()!!.getString("ecran"))
-        Tele.lecture = null; Tele.onglet = "JOURNAL"
+        Tele.onglet = "COURS"; Tele.page = JSONObject().put("ecran", "pages").put("matiere", 7).put("chapitre", "eau").toString()
+        Tele.lecture = JSONObject().put("ecran", "lecture").put("page", 4).put("taille", 24).toString()
+        Tele.ou()!!.let { assertEquals("lecture", it.getString("ecran")); assertEquals(7, it.getInt("matiere")); assertEquals("eau", it.getString("chapitre")) }
+        Tele.question = JSONObject().put("ecran", "question").put("question", 2).toString()
+        assertEquals("question", Tele.ou()!!.getString("ecran"))
+        Tele.question = ""; Tele.lecture = ""; Tele.page = ""
+        assertNull(Tele.ou())                                                  // écran pas encore décrit : rien ne part
+        Tele.onglet = "PLUS"; assertEquals("accueil", Tele.ou()!!.getString("ecran"))
+        Tele.onglet = "JOURNAL"; Tele.page = JSONObject().put("ecran", "matieres").toString()
         assertNull(Tele.ou())
+        Tele.page = ""
         Tele.envoyerOu(c, JSONObject().put("ecran", "semaine"))
         assertTrue(envois.isEmpty())                                           // la télé n'a rien demandé
         demande = true; assertTrue(Tele.regarder(c)); assertTrue(Tele.suit)

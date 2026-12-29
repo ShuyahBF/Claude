@@ -262,6 +262,7 @@ interface Acces {
     @Upsert suspend fun enregistrer(m: Medicament)
     @Delete suspend fun supprimer(m: Medicament)
     @Query("SELECT * FROM Prise WHERE jour >= :depuis") fun prises(depuis: Long): Flow<List<Prise>>
+    @Query("SELECT * FROM Prise WHERE jour = :jour") suspend fun lirePrises(jour: Long): List<Prise>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun cocher(p: Prise)
     @Delete suspend fun decocher(p: Prise)
     @Query("DELETE FROM Prise WHERE medicamentId = :medicament") suspend fun viderPrises(medicament: Long)

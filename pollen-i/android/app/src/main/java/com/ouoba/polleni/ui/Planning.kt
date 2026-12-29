@@ -35,12 +35,14 @@ fun EcranPlanning(modele: Modele) {
     val lectureSeule = com.ouoba.polleni.Espaces.inscrit()     // planning d'une classe : on le consulte
     val noms = matieres.associate { it.id to it.nom }
     val conflits = decouper(creneaux).second
-    SideEffect { com.ouoba.polleni.Tele.planningSemaine = semaine; com.ouoba.polleni.Tele.jourVu = jour }
+    val defilement = rememberScrollState()
+    PageTele(org.json.JSONObject().put("ecran", if (semaine) "semaine" else "jour").put("jour", jour))
+    DefilementTele(defilement)
 
     fun toast(t: String) = Avis.montrer(contexte, t, true)
     fun generer() { toast("Calcul du planning en cours…"); modele.generer { toast(it) } }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(defilement).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BanniereAccueil()                                        // annonces de la régie SAWALI (rien s'il n'y en a pas)
         Text(if (lectureSeule) "Planning De La Classe" else "Mon Planning", fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
