@@ -6,15 +6,17 @@ Durée annoncée par LG pour son contrôle : 2 à 3 semaines en moyenne. Chaque 
 ## Ce qui est prêt
 | Élément | Fichier |
 |---|---|
-| Application | `com.ouoba.polleni.tele_1.0.1_all.ipk` |
+| Application | `com.ouoba.polleni.tele_1.0.2_all.ipk` |
 | Icône du magasin (400 × 400) | `icone-magasin-400.png` |
 | Captures (1920 × 1080) | dossier `captures/` |
 | Textes de la fiche et note aux testeurs | `fiche-magasin.md` |
-| Scénario des écrans (obligatoire) | `UX_Scenario_Pollen-i_1.0.1.pptx` |
-| Grille d'auto-contrôle (obligatoire) | `Self_Checklist_Pollen-i_1.0.1.xlsx` |
+| Scénario des écrans (obligatoire) | `UX_Scenario_Pollen-i_1.0.2.pptx` |
+| Grille d'auto-contrôle (obligatoire) | `Self_Checklist_Pollen-i_1.0.2.xlsx` |
 | Politique de confidentialité | https://api.sawalismartsystems.com/pollen-i/tv/confidentialite |
 
 ## Étape 1 — Essayer l'application sur votre télé (obligatoire avant l'envoi)
+Essai du 29/12/2026 sur une LG 55LJ540V (webOS 3.9) : la version 1.0.2 s'installe par webOS Dev Manager, apparaît dans le lanceur et son écran d'entrée
+s'affiche en entier (la 1.0.1, déclarée en 1920 × 1080, était coupée). Les points 1 et 2 de la grille sont donc constatés.
 LG rejette un dossier dont la grille n'est pas remplie avec de VRAIS résultats. Installez le fichier `.ipk` sur la télé
 (Mode développeur, voir `../LISEZ-MOI.md`), puis vérifiez les 26 points ci-dessous. Pour chacun qui fonctionne, écrivez **Pass**
 dans la colonne « Test Result » de la grille (feuille 1). Les 27 autres lignes sont déjà remplies « N/A » avec leur raison.

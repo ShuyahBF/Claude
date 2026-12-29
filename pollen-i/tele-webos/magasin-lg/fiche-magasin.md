@@ -8,8 +8,8 @@
 - **Langue de l'application** : français
 - **Pays de diffusion** : pays francophones seulement (Burkina Faso, Côte d'Ivoire, Sénégal, Mali, Niger, Togo, Bénin, Cameroun, France, Belgique…).
   LG refuse une application sans anglais si elle est diffusée dans une région anglophone.
-- **Version** : 1.0.1 — fichier `com.ouoba.polleni.tele_1.0.1_all.ipk`
-- **Résolution** : 1920 × 1080
+- **Version** : 1.0.2 — fichier `com.ouoba.polleni.tele_1.0.2_all.ipk`
+- **Résolution de l'application** : 1280 × 720 (HD), agrandie par la télé ; captures fournies en 1920 × 1080
 - **Télés visées** : la plus ancienne version proposée (webOS 3.0 / téléviseurs 2016) jusqu'aux plus récentes
 - **Blocage par pays (Geo-block)** : non
 - **Politique de confidentialité** : https://api.sawalismartsystems.com/pollen-i/tv/confidentialite
