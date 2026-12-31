@@ -32,6 +32,21 @@ export function fusionner(camerasOnvif = [], appareils = []) {
   return [...lignes.values()];
 }
 
+/** Ce que les ports ouverts disent du FLUX LOCAL (celui que Vigie sait lire), affiché sous l'adresse.
+ *  Rend { ports, texte, ton } avec ton = « oui » (vert), « peut-etre » (ambre) ou « non » (gris), ou null quand il n'y a
+ *  rien à dire : adresse ajoutée à la main (jamais sondée), routeur, ou appareil connu seulement par ONVIF. */
+export function diagnosticPorts(l) {
+  if (l.manuelle || String(l.type || "").startsWith("Routeur")) return null;
+  const ports = l.ports || [];
+  const liste = ports.length ? `Ports : ${[...ports].sort((a, b) => a - b).join(", ")}` : "";
+  const ouvert = (...p) => p.some((x) => ports.includes(x));
+  if (l.onvif) return { ports: liste, texte: "Flux local : oui (ONVIF)", ton: "oui" };
+  if (ouvert(554, 8554, 37777, 34567)) return { ports: liste, texte: "Flux local probable", ton: "oui" };
+  if (ouvert(8899)) return { ports: liste, texte: "Flux local possible", ton: "peut-etre" };
+  if (ports.length) return { ports: liste, texte: "Flux local incertain", ton: "peut-etre" };
+  return { ports: "Aucun port de caméra ouvert", texte: "Pas de flux local détecté", ton: "non" };
+}
+
 /** Ligne d'une adresse ajoutée à la main (on ne sait rien d'elle : ONVIF sera essayé à l'import). */
 export function ligneManuelle(hote, port) {
   return { hote, port: Number(port) || 80, nom: "", materiel: "", onvif: false, manuelle: true, mac: "", macAleatoire: false, fabricant: "", marque: "",
