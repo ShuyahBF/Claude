@@ -10,13 +10,14 @@
 // Ce fichier ne touche ni à l'écran ni au réseau : il est testé par tests/autonome.test.mjs avec un faux téléphone.
 // =============================================================================
 import REFERENCE_PASSERELLE from "./demoReference.js";
-import { lireFlux } from "./onvifLocal.js";
+import { chercherPilotage, lireFlux } from "./onvifLocal.js";
 import { VERSION } from "../version.js";
 
 // ------------------------------------------------------------------ ce que le téléphone sait lire seul
 // Protocoles lisibles SANS passerelle (les autres demandent un PC : webcam USB, fichier vidéo, RTMP, téléphone-caméra…)
 export const PROTOCOLES_AUTONOMES = ["rtsp", "onvif", "hls", "mjpeg", "instantane", "url"];
 const AVEC_HOTE = ["rtsp", "onvif", "hls", "mjpeg", "instantane"];
+export const PILOTAGES_AUTONOMES = ["", "onvif"];
 
 /** Listes de référence du formulaire, limitées à ce que le téléphone sait faire. */
 export function referenceAutonome() {
@@ -24,6 +25,9 @@ export function referenceAutonome() {
     ...REFERENCE_PASSERELLE,
     protocoles: PROTOCOLES_AUTONOMES.map((code) => REFERENCE_PASSERELLE.protocoles.find((p) => p.code === code)).filter(Boolean)
       .map((p) => ({ ...p, aide: p.aide.replace(/[Ll]a passerelle/g, "Vigie") })),
+    // Pilotage : le téléphone seul ne parle que la norme ONVIF (les interfaces propres aux marques demandent une passerelle)
+    pilotages: (REFERENCE_PASSERELLE.pilotages || []).filter((p) => PILOTAGES_AUTONOMES.includes(p.code))
+      .map((p) => ({ ...p })),
     detecteurs: {
       visages: { disponible: true, message: "" },
       plaques: { disponible: false, message: "La lecture des plaques demande une passerelle (PC du réseau) : indisponible en mode autonome." },
@@ -46,6 +50,8 @@ export function controler(fiche) {
   if (fiche.protocole === "url" && !/^(rtsp|https?):\/\/[^/\s]+/i.test(String(fiche.url || "").trim())) {
     throw erreur("Adresse incorrecte : en mode autonome, elle doit commencer par rtsp://, http:// ou https://.");
   }
+  if (!PILOTAGES_AUTONOMES.includes(fiche.pilotage || "")) throw erreur("Ce type de pilotage demande une passerelle (PC du réseau) : le téléphone seul ne pilote que par ONVIF.");
+  if (fiche.pilotage && !AVEC_HOTE.includes(fiche.protocole)) throw erreur("Le pilotage demande une caméra jointe par son adresse sur le réseau (RTSP, ONVIF, HTTP).");
 }
 
 const portParDefaut = (protocole, securise) => ({ rtsp: 554, onvif: 80 }[protocole] || (securise ? 443 : 80));
@@ -102,6 +108,7 @@ function nettoyer(corps, ancienne = {}) {
     mot_de_passe: corps.mot_de_passe === null || corps.mot_de_passe === undefined ? (ancienne.mot_de_passe || "") : String(corps.mot_de_passe),
     url: String(corps.url || "").trim(), detecter_visages: !!corps.detecter_visages, detecter_plaques: false, surveillance: false,
     cadence: Number(corps.cadence) || 2,
+    pilotage: corps.pilotage || "", pilotage_port: corps.pilotage && Number(corps.pilotage_port) ? Number(corps.pilotage_port) : null,
   };
 }
 
@@ -211,9 +218,21 @@ export function creerPasserelleLocale(natif) {
     return c;
   }
 
+  /** Prépare le pilotage ONVIF d'une fiche : { port, service, jeton, positions }. Le port de la fiche est essayé seul ;
+   *  sans port, celui de la fiche ONVIF, sinon les ports usuels en parallèle. Le résultat est gardé pour les ouvertures suivantes. */
+  const pilotagesPrets = new Map();                       // clé « hôte|port|utilisateur » → préparation
+  async function preparer(c) {
+    const port = c.pilotage_port || (c.protocole === "onvif" ? (c.port || 80) : null);
+    const cle = `${c.hote}|${port || ""}|${c.utilisateur || ""}`;
+    if (!pilotagesPrets.has(cle)) pilotagesPrets.set(cle, await chercherPilotage(http, c.hote, port, c.utilisateur, c.mot_de_passe));
+    return pilotagesPrets.get(cle);
+  }
+
   /** Ouvre le direct d'une fiche (enregistrée ou à l'essai). ONVIF : la caméra est d'abord interrogée pour connaître son flux. */
   async function ouvrirDirect(c) {
     let source;
+    // Pilotage : préparé EN MÊME TEMPS que la lecture du flux ; s'il échoue, le direct s'ouvre quand même, sans les flèches
+    const pilotage = c.pilotage === "onvif" ? preparer(c).catch((e) => ({ erreur: e.message })) : Promise.resolve(null);
     if (c.protocole === "onvif") {
       const flux = await lireFlux(http, c.hote, c.port || 80, c.utilisateur, c.mot_de_passe);
       const p = flux.profils[0];
@@ -221,8 +240,10 @@ export function creerPasserelleLocale(natif) {
     } else {
       source = sourceDirect(c);
     }
-    await natif("direct.ouvrir", { camera_id: c.id || 0, nom: c.nom, detecter_visages: !!c.detecter_visages, ...source });
-    return { ouvert: true, adresse: adresseAffichee(c) };
+    const p = await pilotage;
+    await natif("direct.ouvrir", { camera_id: c.id || 0, nom: c.nom, detecter_visages: !!c.detecter_visages, ...source,
+      ...(p && !p.erreur ? { pilotage_service: p.service, pilotage_jeton: p.jeton, pilotage_positions: p.positions } : {}) });
+    return { ouvert: true, adresse: adresseAffichee(c), ...(p && p.erreur ? { avertissement: `Direct ouvert sans pilotage : ${p.erreur}` } : {}) };
   }
 
   function chercher() {
@@ -271,6 +292,16 @@ export function creerPasserelleLocale(natif) {
       const ancienne = corps.id ? await camera(corps.id).catch(() => ({})) : {};
       return ouvrirDirect({ ...nettoyer({ ...corps, nom: corps.nom || "Essai" }, ancienne), id: corps.id || 0 });
     }
+    if (route === "/pilotage/essayer") {
+      // « Essayer Le Pilotage » : interroge la caméra SANS la faire bouger ; rend le port trouvé et le nombre de positions
+      controler({ ...corps, nom: corps.nom || "Essai" });
+      if (!corps.pilotage) throw erreur("Choisissez d'abord un type de pilotage.");
+      const ancienne = corps.id ? await camera(corps.id).catch(() => ({})) : {};
+      const c = nettoyer({ ...corps, nom: corps.nom || "Essai" }, ancienne);
+      pilotagesPrets.clear();                              // un essai repart toujours de zéro (mot de passe peut-être corrigé)
+      const p = await preparer(c);
+      return { port: p.port, positions: p.positions.length };
+    }
     if ((r = route.match(/^\/cameras\/(\d+)\/ouvrir$/))) return ouvrirDirect(await camera(r[1]));
     if ((r = route.match(/^\/cameras\/(\d+)\/etat$/))) { await camera(r[1]); return DIRECT_ARRETE; }
     if ((r = route.match(/^\/cameras\/(\d+)$/))) {
@@ -281,6 +312,7 @@ export function creerPasserelleLocale(natif) {
         return { ok: true };
       }
       controler(corps);
+      pilotagesPrets.clear();                              // adresse ou identifiants peut-être changés
       Object.assign(c, nettoyer(corps, c));
       await ecrire();
       return fichePublique(c);

@@ -46,6 +46,9 @@ from version import VERSION
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s : %(message)s")
 journal = logging.getLogger("vigie")
+# La bibliothèque HTTP écrit chaque adresse appelée dans le journal ; or certaines caméras (Foscam) reçoivent leur mot de passe
+# DANS l'adresse : ce journal est réduit aux avertissements pour qu'aucun mot de passe n'y soit jamais écrit.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 

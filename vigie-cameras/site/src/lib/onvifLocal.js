@@ -41,7 +41,7 @@ export async function enteteSecurite(utilisateur, motDePasse, nonce = null, cree
 async function enveloppe(corps, utilisateur, motDePasse) {
   return '<?xml version="1.0" encoding="UTF-8"?>'
     + '<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:tds="http://www.onvif.org/ver10/device/wsdl" '
-    + 'xmlns:trt="http://www.onvif.org/ver10/media/wsdl" xmlns:tt="http://www.onvif.org/ver10/schema">'
+    + 'xmlns:trt="http://www.onvif.org/ver10/media/wsdl" xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl" xmlns:tt="http://www.onvif.org/ver10/schema">'
     + `${await enteteSecurite(utilisateur, motDePasse)}<s:Body>${corps}</s:Body></s:Envelope>`;
 }
 
@@ -90,11 +90,11 @@ export function decomposerFlux(flux) {
 }
 
 /** Pose une question à la caméra et rend sa réponse (XML). Traduit les échecs en français. */
-async function appeler(http, adresse, corps, utilisateur, motDePasse) {
+async function appeler(http, adresse, corps, utilisateur, motDePasse, delai = 6000) {
   let reponse;
   try {
     reponse = await http({ url: adresse, methode: "POST", entetes: { "Content-Type": "application/soap+xml; charset=utf-8" },
-      corps: await enveloppe(corps, utilisateur, motDePasse), delai: 6000 });
+      corps: await enveloppe(corps, utilisateur, motDePasse), delai });
   } catch (e) {
     throw erreur(/délai/i.test(e.message) ? "La caméra ne répond pas (délai dépassé) : vérifiez l'adresse et le port ONVIF."
       : (/réseau local/i.test(e.message) ? e.message : "Caméra injoignable : vérifiez l'adresse, le port ONVIF et le réseau."));
@@ -146,4 +146,78 @@ export async function lireFlux(http, hote, port, utilisateur = "", motDePasse = 
   }
   if (!resultat.length) throw erreur("La caméra n'a donné l'adresse d'aucun flux vidéo.");
   return { fabricant, modele, profils: resultat };
+}
+
+// =============================================================================
+// Pilotage (orientation, zoom) par ONVIF — même logique que passerelle/onvif.py (classe Pilote)
+// =============================================================================
+// Le site PRÉPARE le pilotage (où est le service ? quel profil ? quelles positions mémorisées ?) ; les ordres eux-mêmes
+// (bouger, arrêter, aller à une position) sont ensuite envoyés par l'écran vidéo de l'application, qui a les flèches.
+
+/** Ports ONVIF les plus répandus (2020 = TP-Link Tapo, 8000 = Reolink, 8899 = nombreuses caméras d'Asie). */
+export const PORTS_PILOTAGE = [80, 2020, 8000, 8899, 8080, 5000];
+
+/** Réponse « GetCapabilities » → adresse du service de pilotage (vide = caméra fixe). */
+export function lireAdressePilotage(xml) {
+  const m = /<(?:[\w.-]+:)?PTZ\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?PTZ>/.exec(xml || "");
+  return m ? premier(m[1], "XAddr") : "";
+}
+
+/** Réponse « GetProfiles » → jeton du premier profil qui a un réglage de pilotage (sinon le premier profil). */
+export function lireJetonPilotable(xml) {
+  let premierJeton = "";
+  const motif = /<(?:[\w.-]+:)?Profiles\b([^>]*)>([\s\S]*?)<\/(?:[\w.-]+:)?Profiles>/g;
+  let m;
+  while ((m = motif.exec(xml || ""))) {
+    const jeton = decoder((/\btoken="([^"]*)"/.exec(m[1]) || [])[1] || "");
+    if (!jeton) continue;
+    premierJeton = premierJeton || jeton;
+    if (/<(?:[\w.-]+:)?PTZConfiguration\b/.test(m[2])) return jeton;
+  }
+  return premierJeton;
+}
+
+/** Réponse « GetPresets » → [{ jeton, nom }] ; une position sans nom porte son numéro. */
+export function lirePositions(xml) {
+  const positions = [];
+  const motif = /<(?:[\w.-]+:)?Preset\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:[\w.-]+:)?Preset>)/g;
+  let m;
+  while ((m = motif.exec(xml || ""))) {
+    const jeton = decoder((/\btoken="([^"]*)"/.exec(m[1]) || [])[1] || "");
+    if (jeton) positions.push({ jeton, nom: premier(m[2] || "", "Name") || `Position ${jeton}` });
+  }
+  return positions;
+}
+
+const cheminDe = (adresse, defaut) => (/^https?:\/\/[^/]+(\/[^?#]*)/.exec(adresse) || [])[1] || defaut;
+
+/** Prépare le pilotage sur UN port. Rend { port, service, jeton, positions } ; lève une erreur en français sinon. */
+export async function preparerPilotage(http, hote, port, utilisateur = "", motDePasse = "", delai = 4000) {
+  const appareil = `http://${hote}:${port}/onvif/device_service`;
+  const capacites = await appeler(http, appareil, "<tds:GetCapabilities><tds:Category>All</tds:Category></tds:GetCapabilities>", utilisateur, motDePasse, delai);
+  const annonce = lireAdressePilotage(capacites);
+  if (!annonce) throw erreur("Cette caméra n'annonce aucun pilotage ONVIF : c'est sans doute une caméra fixe.");
+  // On garde le CHEMIN annoncé, mais l'hôte et le port qui répondent (une caméra annonce parfois une adresse interne fausse)
+  const service = `http://${hote}:${port}${cheminDe(annonce, "/onvif/PTZ")}`;
+  const annonceMedia = lireAdresseMedia(capacites);
+  const media = annonceMedia ? `http://${hote}:${port}${cheminDe(annonceMedia, "/onvif/Media")}` : appareil;
+  const jeton = lireJetonPilotable(await appeler(http, media, "<trt:GetProfiles/>", utilisateur, motDePasse, delai));
+  if (!jeton) throw erreur("La caméra n'annonce aucun profil à piloter.");
+  let positions = [];
+  try {
+    positions = lirePositions(await appeler(http, service, `<tptz:GetPresets><tptz:ProfileToken>${echapper(jeton)}</tptz:ProfileToken></tptz:GetPresets>`, utilisateur, motDePasse, delai));
+  } catch { /* pas de positions mémorisées : jamais bloquant */ }
+  return { port, service, jeton, positions };
+}
+
+/** Essaie les ports EN PARALLÈLE et rend la préparation du premier (dans l'ordre de la liste) où le pilotage répond.
+ *  `port` connu : lui seul est essayé. Aucune réponse : l'erreur la plus parlante (mot de passe > caméra fixe > injoignable). */
+export async function chercherPilotage(http, hote, port, utilisateur = "", motDePasse = "") {
+  const ports = port ? [Number(port)] : PORTS_PILOTAGE;
+  const essais = await Promise.allSettled(ports.map((p) => preparerPilotage(http, hote, p, utilisateur, motDePasse)));
+  const reussi = essais.find((e) => e.status === "fulfilled");
+  if (reussi) return reussi.value;
+  const messages = essais.map((e) => e.reason.message);
+  throw erreur(messages.find((m) => /identifiant/.test(m)) || messages.find((m) => /fixe/.test(m))
+    || "Aucun service ONVIF ne répond sur cette caméra : activez ONVIF dans ses réglages (et créez-y un compte ONVIF si elle le demande).");
 }

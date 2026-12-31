@@ -54,6 +54,16 @@ await appelDemo(`/detections/${id}`, { methode: "DELETE" });
 assert.equal(listerDetections(new URLSearchParams("taille=200")).total, 27);
 assert.equal((await appelDemo("/detections", { methode: "DELETE" })).effacees, 27);
 
+// Pilotage : la caméra d'exemple motorisée a deux positions ; les ordres sont acceptés, un ordre inconnu refusé en français
+assert.equal((await appelDemo("/cameras/1/pilotage")).positions.length, 2);
+assert.deepEqual(await appelDemo("/cameras/2/pilotage"), { type: "", positions: [] });
+assert.deepEqual(await appelDemo("/cameras/1/pilotage", { methode: "POST", corps: { action: "bouger", pan: 1 } }), { ok: true });
+await assert.rejects(appelDemo("/cameras/1/pilotage", { methode: "POST", corps: { action: "danser" } }), /inconnu/);
+assert.equal((await appelDemo("/pilotage/essayer", { methode: "POST", corps: { pilotage: "foscam" } })).port, 88);
+// La référence embarquée porte le catalogue mondial et les listes finies
+const ref = await appelDemo("/reference");
+assert.ok(ref.fabricants.length >= 60 && ref.pilotages.length >= 5 && ref.centres_tuya.length >= 5 && ref.conseils.length > 5);
+
 // Une fonction inconnue répond par une phrase française, pas par une erreur technique
 await assert.rejects(appelDemo("/inconnu"), /mode découverte/);
 console.log("demo : OK");

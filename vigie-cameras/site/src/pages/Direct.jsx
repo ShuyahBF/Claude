@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import EnTete from "@/components/EnTete";
 import PastilleEtat from "@/components/PastilleEtat";
+import PavePilotage from "@/components/PavePilotage";
 import Picto from "@/components/Picto";
 import { useToast } from "@/components/Toast";
 import { adresseImage, api } from "@/lib/api";
@@ -91,6 +92,8 @@ export default function Direct() {
             )}
             {camera && !camera.detecter_visages && !camera.detecter_plaques && <span className="text-slate-600">Aucune détection activée sur cette caméra (bouton crayon de la fiche).</span>}
           </div>
+          {/* Caméra motorisée : flèches, zoom et positions mémorisées */}
+          {camera && camera.pilotage && <PavePilotage camera={camera} />}
         </div>
 
         {/* Dernières détections de cette caméra */}

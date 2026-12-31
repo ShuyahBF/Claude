@@ -62,6 +62,17 @@
     <string name="direct_enregistrer">Enregistrer</string>
     <string name="direct_arreter">Arrêter</string>
     <string name="direct_fermer">Fermer</string>
+    <string name="pilotage_gauche">Tourner à gauche (maintenir)</string>
+    <string name="pilotage_droite">Tourner à droite (maintenir)</string>
+    <string name="pilotage_haut">Tourner vers le haut (maintenir)</string>
+    <string name="pilotage_bas">Tourner vers le bas (maintenir)</string>
+    <string name="pilotage_zoom_avant">Rapprocher (zoom avant, maintenir)</string>
+    <string name="pilotage_zoom_arriere">Élargir (zoom arrière, maintenir)</string>
+    <string name="pilotage_positions">Positions</string>
+    <string name="pilotage_positions_titre">Positions mémorisées dans la caméra</string>
+    <string name="pilotage_deplacement">Déplacement vers « %1$s » en cours…</string>
+    <string name="pilotage_ordre_recu">Ordre reçu : la caméra se place sur « %1$s ».</string>
+    <string name="pilotage_annuler">Annuler</string>
     <string name="direct_capture_en_cours">Capture en cours…</string>
     <string name="direct_rien_a_capturer">Aucune image à garder : le direct n\'est pas encore affiché.</string>
     <string name="direct_image_gardee">Image gardée · %1$d %% d\'espace libre</string>

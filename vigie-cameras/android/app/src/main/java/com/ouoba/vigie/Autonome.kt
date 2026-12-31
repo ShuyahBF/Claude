@@ -143,6 +143,10 @@ object Autonome {
                 .putExtra(DirectActivity.CLE_UTILISATEUR, a.optString("utilisateur"))
                 .putExtra(DirectActivity.CLE_MOT_DE_PASSE, a.optString("mot_de_passe"))
                 .putExtra(DirectActivity.CLE_VISAGES, a.optBoolean("detecter_visages", false))
+                // Pilotage (caméra motorisée) : préparé par le site ; accepté seulement vers une adresse du réseau local
+                .putExtra(DirectActivity.CLE_PILOTAGE_SERVICE, a.optString("pilotage_service").takeIf { PilotageOnvif.serviceAccepte(it) }.orEmpty())
+                .putExtra(DirectActivity.CLE_PILOTAGE_JETON, a.optString("pilotage_jeton"))
+                .putExtra(DirectActivity.CLE_PILOTAGE_POSITIONS, a.optJSONArray("pilotage_positions")?.toString().orEmpty())
         )
         return JSONObject().put("ouvert", true)
     }

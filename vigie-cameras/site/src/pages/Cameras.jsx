@@ -45,7 +45,9 @@ export default function Cameras() {
   const ouvrirDirect = async (camera) => {
     toast.info(`Ouverture du direct de « ${camera.nom} » en cours…`);
     try {
-      await api(`/cameras/${camera.id}/ouvrir`, { methode: "POST" });
+      const r = await api(`/cameras/${camera.id}/ouvrir`, { methode: "POST" });
+      // (caméra réglée « pilotable » mais qui n'a pas répondu : le direct est ouvert quand même, on dit pourquoi les flèches manquent)
+      if (r && r.avertissement) toast.erreur(r.avertissement);
     } catch (err) {
       toast.erreur(err.message);
     }
