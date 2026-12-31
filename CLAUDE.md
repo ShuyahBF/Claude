@@ -224,3 +224,9 @@ Les règles générales (livraison, version et lot, tableaux, HFSQL, chargement 
 ## Hébergement : plus de Render gratuit (règle du propriétaire, 28/12/2026)
 - Aucun nouveau service Render en offre GRATUITE (« free »), sauf demande expresse du propriétaire. Constat : quota gratuit dépassé le 28/12/2026, services suspendus (dont Pollen-i, « Serveur injoignable »).
 - Un nouveau serveur est d'abord logé dans un service payant existant (ex. SAWALI) ; sinon, proposer une offre payante et attendre l'accord du propriétaire (coût).
+
+## Couleurs des libellés et des valeurs (règle du propriétaire, 31/12/2026)
+- Sur tout écran et page (web, WinForms, Android) : les TEXTES (libellés de champs, en-têtes de colonnes, intitulés) sont en BLEU NUIT (`#0A1E3D`)
+  et en GRAS ; les VALEURS des données (listes, champs de saisie, cellules de tableau) sont en NOIR. Les couleurs qui signalent un état (montant,
+  alerte, référence, ligne sélectionnée, onglet actif) restent. Mise en œuvre globale (feuille de style ou fonction unique) ; les écrans existants
+  suivent lot par lot, tout écran créé ou retouché applique la règle.
