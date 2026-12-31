@@ -101,3 +101,31 @@ Tests : `site/tests/autonome.test.mjs` (faux téléphone) et `gradle :app:testDe
 Fabrication : `cd site && npm run construire-android` construit le site autonome (`VITE_AUTONOME=1`, routes par « # ») et le copie dans `android/app/src/main/assets/autonome/` (dossier généré, non commité) — à lancer **avant** de construire l'APK.
 
 Limites connues : la surveillance ne fonctionne que tant que l'écran du direct est ouvert ; les caméras sans flux standard (beaucoup de Xiaomi, Tapo sans RTSP activé) ne sont pas lisibles ; identification HTTP « Digest » non gérée pour MJPEG / image fixe ; ce qui est gardé est une suite d'images, pas une vidéo.
+
+## Catalogue mondial, caméras Tuya / Smart Life et pilotage (version 2.2.0)
+
+**60 marques des trois continents.** Dans le formulaire d'une caméra, le champ « Fabricant » propose 60 marques (Amériques, Europe,
+Asie-Pacifique). En choisir une pré-remplit le port, le chemin du flux et le type de pilotage. La saisie reste libre.
+
+**Marques qui passent par Internet.** Pour une marque qui ne se lit pas comme une caméra ordinaire, Vigie affiche le bon chemin
+d'accès au lieu de laisser chercher :
+
+| Marque | Accès | Dans Vigie |
+|---|---|---|
+| Tuya / Smart Life | interface officielle (Tuya Cloud) | protocole « Tuya / Smart Life » (avec une passerelle) |
+| Google Nest | interface officielle (Device Access, accord Google) | pas encore pris en charge |
+| Ring, Arlo | interface réservée aux partenaires agréés | non lisible |
+| Verkada, Ubiquiti UniFi, Ezviz, Wyze, Eufy, TP-Link Tapo | flux local à activer dans l'application de la marque | RTSP ou « Adresse complète » |
+| Xiaomi, Blink | aucune interface officielle connue | non lisible (relais go2rtc pour Xiaomi) |
+
+**Caméra Tuya / Smart Life** (une seule fois) : sur la plateforme développeur de Tuya, créer un projet « Cloud », y autoriser le
+service « IoT Video Live Stream », relier le compte Smart Life (« Link Tuya App Account »). Puis, dans Vigie : protocole
+« Tuya / Smart Life », centre de données, identifiant de l'appareil, Access ID et Access Secret du projet.
+
+**Piloter une caméra motorisée.** Dans la fiche, section « Pilotage » : choisir le type (ONVIF d'abord ; sinon Hikvision, Dahua,
+Axis ou Foscam), puis « Essayer Le Pilotage » (la caméra ne bouge pas ; pour ONVIF le port est trouvé seul). Dans le direct, un pavé
+apparaît : maintenir une flèche pour tourner, relâcher pour arrêter ; zoom ; positions mémorisées dans la caméra.
+Le mouvement s'arrête seul après 4 secondes. En mode autonome (téléphone seul), le pilotage se fait par ONVIF.
+
+**Limites connues.** Les chemins et ordres suivent les notices des fabricants ; ils n'ont pas été essayés sur de vraies caméras.
+Le flux Tuya n'a pas été essayé sur un vrai compte. Pas de pilotage pour les caméras Tuya.

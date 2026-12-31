@@ -22,7 +22,7 @@ const il_y_a = (minutes) => new Date(maintenant - minutes * 60000).toISOString()
 export function etatInitial() {
   const cameras = [
     { id: 1, nom: "Portail Principal", emplacement: "Entrée nord", protocole: "rtsp", fabricant: "Hikvision", hote: "192.0.2.64", port: 554,
-      chemin: "/Streaming/Channels/101", securise: false, utilisateur: "admin", mot_de_passe: "x", url: "", detecter_visages: true, detecter_plaques: true, surveillance: true, cadence: 2 },
+      chemin: "/Streaming/Channels/101", securise: false, utilisateur: "admin", mot_de_passe: "x", url: "", detecter_visages: true, detecter_plaques: true, surveillance: true, cadence: 2, pilotage: "onvif", pilotage_port: 80 },
     { id: 2, nom: "Parking", emplacement: "Cour arrière", protocole: "onvif", fabricant: "", hote: "192.0.2.70", port: 80,
       chemin: "", securise: false, utilisateur: "admin", mot_de_passe: "x", url: "", detecter_visages: false, detecter_plaques: true, surveillance: false, cadence: 5 },
     { id: 3, nom: "Téléphone Du Salon", emplacement: "Salon", protocole: "telephone", fabricant: "", hote: "", port: null,
@@ -65,6 +65,7 @@ function texte(valeur) { return (valeur || "").normalize("NFD").replace(/[̀-ͯ]
 /** Adresse affichée d'une fiche (jamais de mot de passe), comme la passerelle. */
 function adresse(c) {
   if (c.protocole === "telephone") return "Téléphone (application Vigie)";
+  if (c.protocole === "tuya") return `Tuya (appareil ${String(c.chemin || "").slice(0, 4)}…${String(c.chemin || "").slice(-4)})`;
   if (c.protocole === "usb") return `Webcam n° ${c.chemin || 0}`;
   if (c.protocole === "fichier") return c.chemin;
   if (c.protocole === "url") return c.url;
@@ -161,6 +162,17 @@ export async function appelDemo(chemin, { methode = "GET", corps } = {}) {
     if (c.protocole !== "telephone") throw erreur("Cette caméra n'est pas un téléphone.");
     if (r[2]) c.mot_de_passe = `code-de-demonstration-${etat.prochain}`;
     return { code: `${c.id}.${c.mot_de_passe}` };
+  }
+  // Pilotage : en découverte, les ordres sont acceptés sans rien faire (aucune caméra réelle), avec deux positions d'exemple
+  if ((r = m(/^\/cameras\/(\d+)\/pilotage$/))) {
+    const c = cameraOuErreur(r[1]);
+    if (methode === "GET") return { type: c.pilotage || "", positions: c.pilotage ? [{ jeton: "1", nom: "Portail" }, { jeton: "2", nom: "Parking" }] : [] };
+    if (!["bouger", "arreter", "aller"].includes(corps.action)) throw erreur("Ordre de pilotage inconnu.");
+    return { ok: true };
+  }
+  if (route === "/pilotage/essayer") {
+    if (!corps.pilotage) throw erreur("Choisissez d'abord un type de pilotage.");
+    return { port: corps.pilotage_port || (REFERENCE.pilotages.find((p) => p.code === corps.pilotage) || {}).port || 80, positions: 2 };
   }
   if ((r = m(/^\/cameras\/(\d+)\/etat$/))) return direct(cameraOuErreur(r[1]));
   if ((r = m(/^\/cameras\/(\d+)$/))) {

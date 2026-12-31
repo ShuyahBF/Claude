@@ -158,6 +158,7 @@ def enveloppe(corps: str, utilisateur: str = "", mot_de_passe: str = "") -> str:
         '<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" '
         'xmlns:tds="http://www.onvif.org/ver10/device/wsdl" '
         'xmlns:trt="http://www.onvif.org/ver10/media/wsdl" '
+        'xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl" '
         'xmlns:tt="http://www.onvif.org/ver10/schema">'
         f"{entete_securite(utilisateur, mot_de_passe)}<s:Body>{corps}</s:Body></s:Envelope>"
     )
@@ -290,3 +291,163 @@ def lire_flux(hote: str, port: int, utilisateur: str = "", mot_de_passe: str = "
     if not resultat:
         raise ErreurOnvif("La caméra n'a donné l'adresse d'aucun flux vidéo.")
     return {"fabricant": fabricant, "modele": modele, "profils": resultat}
+
+
+# -----------------------------------------------------------------------------
+# 3. Pilotage (orientation et zoom) : service ONVIF « PTZ »
+# -----------------------------------------------------------------------------
+# Pour un développeur WinDev : quatre ordres simples envoyés à la caméra.
+#   bouger   : « tourne à telle vitesse » (la caméra continue jusqu'à l'ordre d'arrêt, ou 4 secondes au plus) ;
+#   arrêter  : stoppe le mouvement ;
+#   positions: liste des positions mémorisées dans la caméra ; aller à l'une d'elles.
+# Les fonctions corps_* fabriquent le message (logique PURE, testée) ; Pilote les envoie.
+# -----------------------------------------------------------------------------
+PORTS_PILOTAGE = [80, 2020, 8000, 8899, 8080, 5000]      # ports ONVIF les plus répandus (2020 = TP-Link Tapo, 8000 = Reolink, 8899 = OEM)
+
+
+def _xml(texte: str) -> str:
+    """Échappe un texte placé dans un message XML (jeton de profil, numéro de position)."""
+    return str(texte).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def corps_bouger(jeton: str, pan: float, tilt: float, zoom: float, duree: int = 4) -> str:
+    """Ordre « ContinuousMove ». pan / tilt / zoom vont de -1 à 1 (0 = immobile). Seuls les axes demandés sont cités :
+    une caméra sans zoom refuse un ordre qui en parle. La durée limite le mouvement si l'ordre d'arrêt se perdait."""
+    vitesse = ""
+    if pan or tilt:
+        vitesse += f'<tt:PanTilt x="{pan:.2f}" y="{tilt:.2f}"/>'
+    if zoom:
+        vitesse += f'<tt:Zoom x="{zoom:.2f}"/>'
+    return (f"<tptz:ContinuousMove><tptz:ProfileToken>{_xml(jeton)}</tptz:ProfileToken>"
+            f"<tptz:Velocity>{vitesse}</tptz:Velocity><tptz:Timeout>PT{int(duree)}S</tptz:Timeout></tptz:ContinuousMove>")
+
+
+def corps_arreter(jeton: str) -> str:
+    return (f"<tptz:Stop><tptz:ProfileToken>{_xml(jeton)}</tptz:ProfileToken>"
+            "<tptz:PanTilt>true</tptz:PanTilt><tptz:Zoom>true</tptz:Zoom></tptz:Stop>")
+
+
+def corps_aller(jeton: str, position: str) -> str:
+    return (f"<tptz:GotoPreset><tptz:ProfileToken>{_xml(jeton)}</tptz:ProfileToken>"
+            f"<tptz:PresetToken>{_xml(position)}</tptz:PresetToken></tptz:GotoPreset>")
+
+
+def lire_adresse_pilotage(xml: str) -> str:
+    """Réponse « GetCapabilities » : adresse du service de pilotage (vide = caméra fixe)."""
+    for el in ET.fromstring(xml).iter():
+        if _sans_espace_de_noms(el.tag) == "PTZ":
+            adresse = _premier(el, "XAddr")
+            if adresse:
+                return adresse
+    return ""
+
+
+def lire_jeton_pilotable(xml: str) -> str:
+    """Réponse « GetProfiles » : jeton du premier profil qui a un réglage de pilotage (sinon le premier profil)."""
+    premier = ""
+    for el in ET.fromstring(xml).iter():
+        if _sans_espace_de_noms(el.tag) != "Profiles" or not el.attrib.get("token"):
+            continue
+        premier = premier or el.attrib["token"]
+        if any(_sans_espace_de_noms(sous.tag) == "PTZConfiguration" for sous in el):
+            return el.attrib["token"]
+    return premier
+
+
+def lire_positions(xml: str) -> list:
+    """Réponse « GetPresets » : [{jeton, nom}] ; une position sans nom porte son numéro."""
+    positions = []
+    for el in ET.fromstring(xml).iter():
+        if _sans_espace_de_noms(el.tag) == "Preset" and el.attrib.get("token"):
+            jeton = el.attrib["token"]
+            positions.append({"jeton": jeton, "nom": _premier(el, "Name") or f"Position {jeton}"})
+    return positions
+
+
+class Pilote:
+    """Pilotage ONVIF d'UNE caméra. La première demande interroge la caméra (où est le service de pilotage ? quel profil ?) ;
+    le résultat est gardé pour que chaque appui sur une flèche parte tout de suite."""
+
+    def __init__(self, hote: str, port: int, utilisateur: str = "", mot_de_passe: str = "", delai: float = 5.0):
+        self.hote, self.port, self.utilisateur, self.mot_de_passe = hote, int(port), utilisateur, mot_de_passe
+        identification = httpx.DigestAuth(utilisateur, mot_de_passe) if utilisateur else None
+        self._client = httpx.Client(timeout=delai, verify=False, follow_redirects=True, auth=identification)  # noqa: S501 — caméra du réseau local
+        self._service = ""          # adresse du service de pilotage
+        self._jeton = ""            # profil à piloter
+
+    def fermer(self):
+        self._client.close()
+
+    def _demander(self, adresse: str, corps: str) -> str:
+        return _appeler(self._client, adresse, corps, self.utilisateur, self.mot_de_passe)
+
+    def preparer(self):
+        """Interroge la caméra une seule fois. Lève ErreurOnvif (en français) si elle n'est pas pilotable."""
+        if self._service:
+            return
+        appareil = f"http://{self.hote}:{self.port}/onvif/device_service"
+        try:
+            capacites = self._demander(appareil, "<tds:GetCapabilities><tds:Category>All</tds:Category></tds:GetCapabilities>")
+            annonce, media = lire_adresse_pilotage(capacites), lire_adresse_media(capacites)
+        except ET.ParseError as e:
+            raise ErreurOnvif("Réponse ONVIF illisible : cette adresse n'est peut-être pas une caméra ONVIF.") from e
+        if not annonce:
+            raise ErreurOnvif("Cette caméra n'annonce aucun pilotage ONVIF : c'est sans doute une caméra fixe.")
+        # (même précaution que pour la vidéo : on garde le chemin annoncé, mais l'hôte et le port qui répondent)
+        service = f"http://{self.hote}:{self.port}{urlsplit(annonce).path or '/onvif/PTZ'}"
+        adresse_media = _meme_hote(media, self.hote, self.port) if media else appareil
+        try:
+            jeton = lire_jeton_pilotable(self._demander(adresse_media, "<trt:GetProfiles/>"))
+        except ET.ParseError as e:
+            raise ErreurOnvif("Réponse ONVIF illisible à la lecture des profils de la caméra.") from e
+        if not jeton:
+            raise ErreurOnvif("La caméra n'annonce aucun profil à piloter.")
+        self._service, self._jeton = service, jeton
+
+    def bouger(self, pan: float, tilt: float, zoom: float):
+        self.preparer()
+        self._demander(self._service, corps_bouger(self._jeton, pan, tilt, zoom))
+
+    def arreter(self):
+        self.preparer()
+        self._demander(self._service, corps_arreter(self._jeton))
+
+    def positions(self) -> list:
+        self.preparer()
+        try:
+            return lire_positions(self._demander(self._service, f"<tptz:GetPresets><tptz:ProfileToken>{_xml(self._jeton)}</tptz:ProfileToken></tptz:GetPresets>"))
+        except (ErreurOnvif, ET.ParseError):
+            return []                                              # pas de positions mémorisées : jamais bloquant
+
+    def aller(self, position: str):
+        self.preparer()
+        self._demander(self._service, corps_aller(self._jeton, position))
+
+
+def chercher_port_pilotage(hote: str, utilisateur: str, mot_de_passe: str, ports: list = None, delai: float = 3.0) -> int:
+    """Essaie les ports ONVIF usuels EN PARALLÈLE et rend le premier (dans l'ordre de la liste) où le pilotage répond.
+    Lève la dernière ErreurOnvif si aucun ne convient (mauvais mot de passe, caméra fixe, ONVIF désactivé…)."""
+    from concurrent.futures import ThreadPoolExecutor
+    liste = list(dict.fromkeys(ports or PORTS_PILOTAGE))
+
+    def essai(port):
+        pilote = Pilote(hote, port, utilisateur, mot_de_passe, delai)
+        try:
+            pilote.preparer()
+            return None
+        except ErreurOnvif as e:
+            return e
+        finally:
+            pilote.fermer()
+
+    with ThreadPoolExecutor(max_workers=len(liste)) as piscine:
+        resultats = list(piscine.map(essai, liste))
+    for port, erreur in zip(liste, resultats):
+        if erreur is None:
+            return port
+    # Le refus le plus parlant : mot de passe refusé > caméra fixe > injoignable
+    for mot in ("identifiant", "fixe"):
+        for erreur in resultats:
+            if mot in str(erreur):
+                raise erreur
+    raise ErreurOnvif("Aucun service ONVIF ne répond sur cette caméra : activez ONVIF dans ses réglages (et créez-y un compte ONVIF si elle le demande).")

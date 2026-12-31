@@ -25,6 +25,12 @@ const TRACES = {
   retour: <><path d="M15 6l-6 6 6 6" /></>,
   valider: <path d="m5 12 5 5 9-11" />,
   alerte: <><path d="M12 3 2 20h20z" /><path d="M12 10v4M12 17h.01" /></>,
+  fleche: <><path d="M12 19V5" /><path d="m6 11 6-6 6 6" /></>,
+  arret: <rect x="7" y="7" width="10" height="10" rx="1.5" />,
+  zoomPlus: <><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /><path d="M11 8v6M8 11h6" /></>,
+  zoomMoins: <><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /><path d="M8 11h6" /></>,
+  pilotage: <><circle cx="12" cy="12" r="2" /><path d="M12 2v5M12 17v5M2 12h5M17 12h5" /><path d="m9.5 4.5 2.5-2.5 2.5 2.5M9.5 19.5 12 22l2.5-2.5M4.5 9.5 2 12l2.5 2.5M19.5 9.5 22 12l-2.5 2.5" /></>,
+  nuage: <path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10.5a3.75 3.75 0 0 1 .5 7.5z" />,
   menu: <><path d="M4 6h16M4 12h16M4 18h16" /></>,
 };
 

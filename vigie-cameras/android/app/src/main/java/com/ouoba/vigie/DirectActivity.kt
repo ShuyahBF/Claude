@@ -72,6 +72,14 @@ class DirectActivity : AppCompatActivity() {
     private var motDePasse = ""
     private var detecterVisages = false
 
+    // --- pilotage d'une caméra motorisée (vide = caméra fixe : aucune flèche affichée) ---
+    private var pilotageService = ""                                // adresse du service de pilotage ONVIF de la caméra
+    private var pilotageJeton = ""                                  // profil à piloter
+    private var positions = listOf<Pair<String, String>>()          // positions mémorisées dans la caméra : (jeton, nom)
+    private val pilotage = Executors.newSingleThreadExecutor()      // les ordres partent l'un après l'autre, jamais sur le fil de l'écran
+    @Volatile private var enMouvement = false
+    private var derniereErreurPilotage = 0L
+
     // --- éléments de l'écran ---
     private lateinit var cadre: FrameLayout
     private lateinit var video: TextureView
@@ -108,6 +116,14 @@ class DirectActivity : AppCompatActivity() {
         utilisateur = intent.getStringExtra(CLE_UTILISATEUR).orEmpty()
         motDePasse = intent.getStringExtra(CLE_MOT_DE_PASSE).orEmpty()
         detecterVisages = intent.getBooleanExtra(CLE_VISAGES, false)
+        pilotageService = intent.getStringExtra(CLE_PILOTAGE_SERVICE).orEmpty()
+        pilotageJeton = intent.getStringExtra(CLE_PILOTAGE_JETON).orEmpty()
+        positions = try {
+            val liste = org.json.JSONArray(intent.getStringExtra(CLE_PILOTAGE_POSITIONS).orEmpty().ifBlank { "[]" })
+            (0 until minOf(liste.length(), 100)).map { liste.getJSONObject(it).let { p -> p.getString("jeton") to p.optString("nom", p.getString("jeton")) } }
+        } catch (e: Exception) {
+            emptyList()
+        }
         if (type !in TYPES || adresse.isBlank()) { finish(); return }
 
         // L'écran reste allumé pendant le direct
@@ -156,6 +172,9 @@ class DirectActivity : AppCompatActivity() {
         espace = TextView(this).apply { setTextColor(Color.WHITE); textSize = 12f; setPadding(dp(16), dp(8), dp(16), 0) }
         racine.addView(espace)
 
+        // Pilotage : flèches et zoom « à maintenir », seulement pour une caméra motorisée
+        if (pilotageService.isNotEmpty() && pilotageJeton.isNotEmpty()) racine.addView(dessinerPilotage())
+
         // Boutons (zone tactile de 48 dp au moins)
         val boutons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(12), dp(8), dp(12), dp(12)) }
         fun bouton(texte: Int, action: () -> Unit) = MaterialButton(this).apply {
@@ -176,6 +195,86 @@ class DirectActivity : AppCompatActivity() {
             vue.updatePadding(left = barres.left, top = barres.top, right = barres.right, bottom = barres.bottom)
             WindowInsetsCompat.CONSUMED
         }
+    }
+
+    // ------------------------------------------------------------------ pilotage (caméra motorisée)
+    /** Ligne de pilotage : ◀ ▲ ▼ ▶ pour orienter, + et − pour le zoom, puis « Positions » s'il y en a de mémorisées.
+     *  Tant que le doigt reste sur un bouton, la caméra bouge ; au relâchement, l'ordre d'arrêt part. */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun dessinerPilotage(): View {
+        val ligne = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(12), dp(8), dp(12), 0) }
+        val poids = { LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(2); marginEnd = dp(2) } }
+        fun maintenir(signe: String, description: Int, pan: Double, tilt: Double, zoom: Double) = MaterialButton(this).apply {
+            text = signe; textSize = 18f; isAllCaps = false; minHeight = dp(48); minWidth = 0; minimumWidth = 0
+            setPadding(0, 0, 0, 0)
+            contentDescription = getString(description)
+            setOnTouchListener { vue, geste ->
+                when (geste.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> { vue.isPressed = true; bouger(pan, tilt, zoom) }
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> { vue.isPressed = false; arreterMouvement() }
+                }
+                true
+            }
+        }
+        ligne.addView(maintenir("◀", R.string.pilotage_gauche, -1.0, 0.0, 0.0), poids())
+        ligne.addView(maintenir("▲", R.string.pilotage_haut, 0.0, 1.0, 0.0), poids())
+        ligne.addView(maintenir("▼", R.string.pilotage_bas, 0.0, -1.0, 0.0), poids())
+        ligne.addView(maintenir("▶", R.string.pilotage_droite, 1.0, 0.0, 0.0), poids())
+        ligne.addView(maintenir("＋", R.string.pilotage_zoom_avant, 0.0, 0.0, 1.0), poids())
+        ligne.addView(maintenir("−", R.string.pilotage_zoom_arriere, 0.0, 0.0, -1.0), poids())
+        if (positions.isNotEmpty()) {
+            ligne.addView(MaterialButton(this).apply {
+                setText(R.string.pilotage_positions); isAllCaps = false; minHeight = dp(48); maxLines = 1
+                setOnClickListener { choisirPosition() }
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6) })
+        }
+        return ligne
+    }
+
+    /** Envoie un ordre hors du fil de l'écran ; un refus est affiché (au plus un message toutes les 5 secondes). */
+    private fun ordre(corps: String, apres: (() -> Unit)? = null) {
+        val service = pilotageService
+        pilotage.execute {
+            try {
+                PilotageOnvif.envoyer(service, corps, utilisateur, motDePasse)
+                if (apres != null) principal.post { if (!isFinishing && !isDestroyed) apres() }
+            } catch (e: PilotageOnvif.Erreur) {
+                principal.post {
+                    val maintenant = System.currentTimeMillis()
+                    if (!isFinishing && !isDestroyed && maintenant - derniereErreurPilotage > 5000) {
+                        derniereErreurPilotage = maintenant
+                        Toast.makeText(this, e.message, Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun bouger(pan: Double, tilt: Double, zoom: Double) {
+        enMouvement = true
+        // Demi-vitesse : plus facile à doser au doigt. La caméra s'arrête seule après 4 secondes si l'arrêt se perdait.
+        ordre(PilotageOnvif.corpsBouger(pilotageJeton, pan * 0.5, tilt * 0.5, zoom * 0.5))
+    }
+
+    private fun arreterMouvement() {
+        if (!enMouvement) return
+        enMouvement = false
+        ordre(PilotageOnvif.corpsArreter(pilotageJeton))
+    }
+
+    /** Liste des positions mémorisées dans la caméra : un choix y envoie la caméra, et le résultat est annoncé. */
+    private fun choisirPosition() {
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.pilotage_positions_titre)
+            .setItems(positions.map { it.second }.toTypedArray()) { _, i ->
+                val (jeton, nomPosition) = positions[i]
+                Toast.makeText(this, getString(R.string.pilotage_deplacement, nomPosition), Toast.LENGTH_SHORT).show()
+                ordre(PilotageOnvif.corpsAller(pilotageJeton, jeton)) {
+                    Toast.makeText(this, getString(R.string.pilotage_ordre_recu, nomPosition), Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton(R.string.pilotage_annuler, null)
+            .show()
     }
 
     /** Donne à la zone vidéo les proportions du flux (sinon l'image serait étirée). */
@@ -210,12 +309,14 @@ class DirectActivity : AppCompatActivity() {
         lectureImages = null
         enDirect = false
         if (enregistrement) basculerEnregistrement()
+        arreterMouvement()                                            // écran quitté pendant un mouvement : la caméra s'arrête
         super.onStop()
     }
 
     override fun onDestroy() {
         detecteur?.close()
         travail.shutdown()
+        pilotage.shutdown()                                           // (l'ordre d'arrêt déjà déposé est encore envoyé)
         super.onDestroy()
     }
 
@@ -486,6 +587,9 @@ class DirectActivity : AppCompatActivity() {
         const val CLE_UTILISATEUR = "utilisateur"
         const val CLE_MOT_DE_PASSE = "mot_de_passe"
         const val CLE_VISAGES = "visages"
+        const val CLE_PILOTAGE_SERVICE = "pilotage_service"
+        const val CLE_PILOTAGE_JETON = "pilotage_jeton"
+        const val CLE_PILOTAGE_POSITIONS = "pilotage_positions"
 
         /** Types de flux lisibles par le téléphone : vidéo RTSP, vidéo HLS, suite d'images MJPEG, image fixe. */
         val TYPES = setOf("rtsp", "hls", "mjpeg", "image")

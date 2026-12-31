@@ -22,6 +22,7 @@ from datetime import datetime, timedelta, timezone
 CHAMPS_CAMERA = [
     "nom", "emplacement", "protocole", "fabricant", "hote", "port", "chemin", "securise",
     "utilisateur", "mot_de_passe", "url", "detecter_visages", "detecter_plaques", "surveillance", "cadence",
+    "pilotage", "pilotage_port",
 ]
 
 # Colonnes triables du journal des détections (règle 19 : tri côté serveur, avant la pagination).
@@ -91,6 +92,8 @@ class Stockage:
                     detecter_plaques INTEGER DEFAULT 1,
                     surveillance INTEGER DEFAULT 0,
                     cadence REAL DEFAULT 2,
+                    pilotage TEXT DEFAULT '',        -- '' (caméra fixe), 'onvif', 'hikvision', 'dahua', 'axis', 'foscam'
+                    pilotage_port INTEGER,           -- vide = port habituel du type, ou cherché (ONVIF)
                     cree_le TEXT,
                     modifie_le TEXT
                 );
@@ -109,6 +112,12 @@ class Stockage:
                 CREATE TABLE IF NOT EXISTS reglages (cle TEXT PRIMARY KEY, valeur TEXT);
                 CREATE TABLE IF NOT EXISTS sessions (jeton TEXT PRIMARY KEY, expire TEXT NOT NULL);
             """)
+            # Base créée par une version d'avant la 2.2 : on AJOUTE les colonnes de pilotage (aucune donnée n'est perdue)
+            presentes = {ligne["name"] for ligne in self._base.execute("PRAGMA table_info(cameras)")}
+            if "pilotage" not in presentes:
+                self._base.execute("ALTER TABLE cameras ADD COLUMN pilotage TEXT DEFAULT ''")
+            if "pilotage_port" not in presentes:
+                self._base.execute("ALTER TABLE cameras ADD COLUMN pilotage_port INTEGER")
 
     def fermer(self):
         with self._verrou:

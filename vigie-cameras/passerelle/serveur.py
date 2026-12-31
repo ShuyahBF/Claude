@@ -20,6 +20,7 @@ import base64
 import hmac
 import logging
 import os
+import threading
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Optional
@@ -33,16 +34,21 @@ from pydantic import BaseModel, Field
 
 import modeles
 import onvif
+import pilotage
 import reseau
+import tuya
 from detection import Detecteurs
 from flux import ErreurFlux, Gestionnaire, essayer_connexion, purger_anciennes
-from protocoles import FABRICANTS, PROTOCOLES, ErreurCamera, construire_adresse, decomposer_flux, hote_propre, masquer
+from protocoles import CONSEILS, FABRICANTS, PROTOCOLES, ErreurCamera, construire_adresse, decomposer_flux, hote_propre, masquer
 from securite import LONGUEUR_MIN_MOT_DE_PASSE, Billets, Limiteur, empreinte, nouveau_jeton, verifier
 from stockage import Stockage
 from version import VERSION
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s : %(message)s")
 journal = logging.getLogger("vigie")
+# La bibliothèque HTTP écrit chaque adresse appelée dans le journal ; or certaines caméras (Foscam) reçoivent leur mot de passe
+# DANS l'adresse : ce journal est réduit aux avertissements pour qu'aucun mot de passe n'y soit jamais écrit.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 
@@ -78,6 +84,18 @@ class FicheCamera(BaseModel):
     detecter_plaques: bool = True
     surveillance: bool = False
     cadence: float = Field(default=2, ge=0.2, le=10)
+    # Pilotage (orientation, zoom) : « » = caméra fixe ; port vide = port habituel du type, ou cherché (ONVIF)
+    pilotage: str = Field(default="", max_length=20)
+    pilotage_port: Optional[int] = Field(default=None, ge=1, le=65535)
+
+
+class OrdrePilotage(BaseModel):
+    """Un appui sur le pavé de pilotage du direct."""
+    action: str = Field(max_length=10)                       # « bouger », « arreter » ou « aller »
+    pan: float = Field(default=0, ge=-1, le=1)               # -1 gauche … +1 droite
+    tilt: float = Field(default=0, ge=-1, le=1)              # -1 bas … +1 haut
+    zoom: float = Field(default=0, ge=-1, le=1)              # -1 élargir … +1 rapprocher
+    position: str = Field(default="", max_length=64)         # jeton d'une position mémorisée (action « aller »)
 
 
 class EssaiCamera(FicheCamera):
@@ -109,7 +127,7 @@ class Reglages(BaseModel):
 LIBELLES = {
     "nom": "Nom", "emplacement": "Emplacement", "protocole": "Protocole", "fabricant": "Fabricant", "hote": "Adresse de la caméra",
     "port": "Port", "chemin": "Chemin du flux", "utilisateur": "Identifiant", "mot_de_passe": "Mot de passe", "url": "Adresse complète",
-    "cadence": "Analyses par seconde", "retention_jours": "Durée de conservation", "ancien": "Mot de passe actuel", "nouveau": "Nouveau mot de passe",
+    "cadence": "Analyses par seconde", "pilotage": "Pilotage", "pilotage_port": "Port de pilotage", "retention_jours": "Durée de conservation", "ancien": "Mot de passe actuel", "nouveau": "Nouveau mot de passe",
 }
 
 
@@ -215,8 +233,39 @@ def creer_application(dossier_donnees: str = None, dossier_site: str = None, dem
         """Refuse une fiche que le lecteur ne saurait pas ouvrir (message en français)."""
         try:
             construire_adresse(fiche)
-        except ErreurCamera as e:
+            if fiche.get("protocole") == "tuya" and (fiche.get("hote") or "").strip() not in tuya.HOTES:
+                raise ErreurCamera("Centre de données Tuya inconnu : choisissez-le dans la liste.")
+            pilotage.controler(fiche)
+        except (ErreurCamera, pilotage.ErreurPilotage) as e:
             raise HTTPException(422, str(e)) from e
+
+    # ------------------------------------------------------------ pilotage (orientation, zoom)
+    # Un pilote par caméra, gardé en mémoire : chaque appui sur une flèche part tout de suite. Il est refait quand la fiche change.
+    pilotes = {}                    # camera_id → {"pilote", "verrou", "minuterie"}
+    verrou_pilotes = threading.Lock()
+
+    def oublier_pilote(camera_id: int):
+        with verrou_pilotes:
+            ancien = pilotes.pop(camera_id, None)
+        if ancien:
+            if ancien["minuterie"]:
+                ancien["minuterie"].cancel()
+            ancien["pilote"].fermer()
+
+    def pilote_de(camera: dict) -> dict:
+        """Rend le pilote de la caméra (créé au premier besoin). 502 en français si la caméra n'est pas pilotable."""
+        with verrou_pilotes:
+            connu = pilotes.get(camera["id"])
+        if connu:
+            return connu
+        try:
+            pilote, _port = pilotage.creer(camera, hote_propre(camera.get("hote") or ""))
+        except pilotage.ErreurPilotage as e:
+            raise HTTPException(502, str(e)) from e
+        connu = {"pilote": pilote, "verrou": threading.Lock(), "minuterie": None}
+        with verrou_pilotes:
+            pilotes[camera["id"]] = connu
+        return connu
 
     # ------------------------------------------------------------ accès
     @app.get("/api/version")
@@ -278,7 +327,8 @@ def creer_application(dossier_donnees: str = None, dossier_site: str = None, dem
     @app.get("/api/reference")
     def reference(_=Depends(connecte)):
         """Listes du formulaire : protocoles (liste finie), fabricants (suggestions), état des deux détections."""
-        return {"protocoles": PROTOCOLES, "fabricants": FABRICANTS, "detecteurs": detecteurs.disponibilite()}
+        return {"protocoles": PROTOCOLES, "fabricants": FABRICANTS, "conseils": CONSEILS, "pilotages": pilotage.TYPES,
+                "centres_tuya": tuya.CENTRES, "detecteurs": detecteurs.disponibilite()}
 
     @app.get("/api/resume")
     def resume(_=Depends(connecte)):
@@ -319,6 +369,7 @@ def creer_application(dossier_donnees: str = None, dossier_site: str = None, dem
             fiche["mot_de_passe"] = (ancienne.get("mot_de_passe") if ancienne.get("protocole") == "telephone" else "") or nouveau_jeton()
         controler(fiche)
         stockage.modifier_camera(camera_id, fiche)
+        oublier_pilote(camera_id)                                  # adresse ou identifiants peut-être changés
         gestionnaire.relancer(camera_id)
         return fiche_publique(stockage.camera(camera_id))
 
@@ -326,6 +377,7 @@ def creer_application(dossier_donnees: str = None, dossier_site: str = None, dem
     def supprimer_camera(camera_id: int, _=Depends(connecte)):
         camera_ou_404(camera_id)
         gestionnaire.arreter(camera_id)
+        oublier_pilote(camera_id)
         gestionnaire.depot.oublier(camera_id)
         stockage.supprimer_camera(camera_id)
         return {"ok": True}
@@ -354,6 +406,78 @@ def creer_application(dossier_donnees: str = None, dossier_site: str = None, dem
         jpeg = cv2.imencode(".jpg", apercu, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
         return {"largeur": largeur, "hauteur": hauteur, "adresse": masquer(construire_adresse(fiche)),
                 "image": "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()}
+
+    @app.get("/api/cameras/{camera_id}/pilotage")
+    def lire_pilotage(camera_id: int, _=Depends(connecte)):
+        """À l'ouverture du direct : la caméra est-elle pilotable, et quelles positions a-t-elle en mémoire ?"""
+        camera = camera_ou_404(camera_id)
+        if not camera.get("pilotage"):
+            return {"type": "", "positions": []}
+        p = pilote_de(camera)
+        try:
+            with p["verrou"]:
+                p["pilote"].preparer()
+                return {"type": camera["pilotage"], "positions": p["pilote"].positions()}
+        except pilotage.ErreurPilotage as e:
+            oublier_pilote(camera_id)                              # la prochaine demande repartira de zéro
+            raise HTTPException(502, str(e)) from e
+
+    @app.post("/api/cameras/{camera_id}/pilotage")
+    def piloter(camera_id: int, ordre: OrdrePilotage, _=Depends(connecte)):
+        """Pavé du direct : « bouger » tant que le bouton est tenu, « arreter » quand il est relâché, « aller » à une position.
+        SÉCURITÉ : tout mouvement est arrêté d'office au bout de 4 secondes si l'ordre d'arrêt ne vient pas (réseau coupé, écran fermé)."""
+        camera = camera_ou_404(camera_id)
+        if ordre.action not in ("bouger", "arreter", "aller"):
+            raise HTTPException(422, "Ordre de pilotage inconnu.")
+        p = pilote_de(camera)
+
+        def arret_d_office():
+            try:
+                with p["verrou"]:
+                    p["pilote"].arreter()
+            except pilotage.ErreurPilotage:
+                pass
+
+        try:
+            with p["verrou"]:
+                if p["minuterie"]:
+                    p["minuterie"].cancel()
+                    p["minuterie"] = None
+                if ordre.action == "bouger":
+                    p["pilote"].bouger(ordre.pan, ordre.tilt, ordre.zoom)
+                    p["minuterie"] = threading.Timer(4.0, arret_d_office)
+                    p["minuterie"].daemon = True
+                    p["minuterie"].start()
+                elif ordre.action == "arreter":
+                    p["pilote"].arreter()
+                else:
+                    p["pilote"].aller(ordre.position)
+        except pilotage.ErreurPilotage as e:
+            raise HTTPException(502, str(e)) from e
+        return {"ok": True}
+
+    @app.post("/api/pilotage/essayer")
+    def essayer_pilotage(saisie: EssaiCamera, _=Depends(connecte)):
+        """Bouton « Essayer Le Pilotage » du formulaire : vérifie que la caméra répond, SANS la faire bouger.
+        ONVIF sans port : les ports usuels sont essayés en parallèle ; le port trouvé est rendu pour remplir le champ."""
+        fiche = saisie.model_dump()
+        if fiche["mot_de_passe"] is None:
+            ancienne = stockage.camera(fiche["id"]) if fiche.get("id") else None
+            fiche["mot_de_passe"] = (ancienne or {}).get("mot_de_passe") or ""
+        if not fiche.get("pilotage"):
+            raise HTTPException(422, "Choisissez d'abord un type de pilotage.")
+        try:
+            pilotage.controler(fiche)
+            pilote, port = pilotage.creer(fiche, hote_propre(fiche.get("hote") or ""))
+        except pilotage.ErreurPilotage as e:
+            raise HTTPException(502, str(e)) from e
+        try:
+            pilote.preparer()
+            return {"port": port, "positions": len(pilote.positions())}
+        except pilotage.ErreurPilotage as e:
+            raise HTTPException(502, str(e)) from e
+        finally:
+            pilote.fermer()
 
     @app.post("/api/cameras/trouver")
     def trouver_reglage(saisie: DemandeTrouver, _=Depends(connecte)):

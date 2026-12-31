@@ -9,14 +9,16 @@
 import json
 import os
 
-from protocoles import FABRICANTS, PROTOCOLES
+import pilotage
+import tuya
+from protocoles import CONSEILS, FABRICANTS, PROTOCOLES
 
 CHEMIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site", "src", "lib", "demoReference.js")
 
 
 def contenu() -> str:
     """Texte exact du fichier : un module JavaScript qui exporte les deux listes."""
-    donnees = {"protocoles": PROTOCOLES, "fabricants": FABRICANTS,
+    donnees = {"protocoles": PROTOCOLES, "fabricants": FABRICANTS, "conseils": CONSEILS, "pilotages": pilotage.TYPES, "centres_tuya": tuya.CENTRES,
                "detecteurs": {"visages": {"disponible": True, "message": ""}, "plaques": {"disponible": True, "message": ""}}}
     return ("// Fichier GÉNÉRÉ par passerelle/exporter_reference.py : ne pas modifier à la main.\n"
             f"export default {json.dumps(donnees, ensure_ascii=False, indent=1)};\n")

@@ -7,6 +7,7 @@
 # Rien ici ne touche au réseau : tout est testable hors connexion
 # (tests/test_protocoles.py).
 # =============================================================================
+import re
 from urllib.parse import quote, urlsplit, urlunsplit
 
 # -----------------------------------------------------------------------------
@@ -45,6 +46,9 @@ PROTOCOLES = [
     {"code": "telephone", "nom": "Téléphone — utiliser un téléphone comme caméra", "port": None,
      "champs": [],
      "aide": "Le téléphone filme avec l'application Vigie (mode caméra) et envoie les images à la passerelle. Un code de liaison est fourni après l'enregistrement."},
+    {"code": "tuya", "nom": "Tuya / Smart Life — caméras Wi-Fi vendues avec l'application Smart Life ou Tuya Smart", "port": None,
+     "champs": ["tuya"],
+     "aide": "Ces caméras n'ont pas de flux local : la passerelle demande le flux au service officiel de Tuya (par Internet). Il faut un projet gratuit sur la plateforme développeur Tuya, relié à votre compte Smart Life."},
     {"code": "fichier", "nom": "Fichier vidéo (essai sans caméra)", "port": None,
      "champs": ["fichier"],
      "aide": "Vidéo déposée dans le dossier « videos » des données de la passerelle : pratique pour essayer les détections."},
@@ -63,25 +67,9 @@ SCHEMAS_ACCEPTES = {"rtsp", "rtsps", "rtmp", "rtmps", "http", "https", "udp", "r
 # Fabricants connus : SUGGESTIONS de saisie (le champ reste libre).
 # Choisir un fabricant pré-remplit le port et le chemin du flux principal ;
 # « secondaire » est le flux allégé (plus fluide sur un petit PC).
+# La liste (une soixantaine de marques des trois continents) est dans catalogue.py.
 # -----------------------------------------------------------------------------
-FABRICANTS = [
-    {"nom": "Hikvision", "port": 554, "principal": "/Streaming/Channels/101", "secondaire": "/Streaming/Channels/102"},
-    {"nom": "Dahua", "port": 554, "principal": "/cam/realmonitor?channel=1&subtype=0", "secondaire": "/cam/realmonitor?channel=1&subtype=1"},
-    {"nom": "Amcrest", "port": 554, "principal": "/cam/realmonitor?channel=1&subtype=0", "secondaire": "/cam/realmonitor?channel=1&subtype=1"},
-    {"nom": "Imou", "port": 554, "principal": "/cam/realmonitor?channel=1&subtype=0", "secondaire": "/cam/realmonitor?channel=1&subtype=1"},
-    {"nom": "Axis", "port": 554, "principal": "/axis-media/media.amp", "secondaire": "/axis-media/media.amp?resolution=640x360"},
-    {"nom": "Reolink", "port": 554, "principal": "/h264Preview_01_main", "secondaire": "/h264Preview_01_sub"},
-    {"nom": "TP-Link Tapo", "port": 554, "principal": "/stream1", "secondaire": "/stream2"},
-    {"nom": "TP-Link VIGI", "port": 554, "principal": "/stream1", "secondaire": "/stream2"},
-    {"nom": "Foscam", "port": 88, "principal": "/videoMain", "secondaire": "/videoSub"},
-    {"nom": "Uniview", "port": 554, "principal": "/media/video1", "secondaire": "/media/video2"},
-    {"nom": "Ezviz", "port": 554, "principal": "/h264/ch1/main/av_stream", "secondaire": "/h264/ch1/sub/av_stream"},
-    {"nom": "Hanwha (Samsung Wisenet)", "port": 554, "principal": "/profile1/media.smp", "secondaire": "/profile2/media.smp"},
-    {"nom": "Bosch", "port": 554, "principal": "/rtsp_tunnel", "secondaire": "/rtsp_tunnel?inst=2"},
-    {"nom": "Vivotek", "port": 554, "principal": "/live.sdp", "secondaire": "/live2.sdp"},
-    {"nom": "D-Link", "port": 554, "principal": "/live1.sdp", "secondaire": "/live2.sdp"},
-    {"nom": "Mobotix", "port": 554, "principal": "/mobotix.h264", "secondaire": "/mobotix.mjpeg"},
-]
+from catalogue import CONSEILS, FABRICANTS  # noqa: E402,F401 — réexportés : le reste du programme les lit ici
 
 
 # Texte affiché à la place d'une adresse pour une caméra « téléphone » (il n'y a pas d'adresse à ouvrir)
@@ -121,6 +109,12 @@ def _chemin_propre(chemin: str) -> str:
     return c if c.startswith("/") else f"/{c}"
 
 
+def _remplir_chemin(chemin: str, utilisateur: str, mot_de_passe: str) -> str:
+    """Certaines caméras (XMEye, iCSee…) veulent les identifiants DANS le chemin : les jokers {utilisateur} et
+    {mot_de_passe} du chemin sont remplacés par ceux de la fiche (caractères spéciaux encodés)."""
+    return chemin.replace("{utilisateur}", quote(utilisateur, safe="")).replace("{mot_de_passe}", quote(mot_de_passe, safe=""))
+
+
 def construire_adresse(camera: dict, avec_identifiants: bool = True):
     """Rend ce que le lecteur vidéo doit ouvrir pour cette caméra :
        - un ENTIER pour une webcam USB (numéro du périphérique) ;
@@ -144,6 +138,17 @@ def construire_adresse(camera: dict, avec_identifiants: bool = True):
     # --- Téléphone : aucune adresse à ouvrir, c'est le téléphone qui ENVOIE ses images à la passerelle ---
     if protocole == "telephone":
         return LIBELLE_TELEPHONE
+
+    # --- Tuya / Smart Life : aucune adresse fixe, le flux est demandé au service Tuya à chaque connexion (voir tuya.py) ---
+    if protocole == "tuya":
+        if not (camera.get("hote") or "").strip():
+            raise ErreurCamera("Tuya : choisissez le centre de données de votre compte.")
+        appareil = (camera.get("chemin") or "").strip()
+        if not appareil.isalnum():
+            raise ErreurCamera("Tuya : indiquez l'identifiant de l'appareil (« Device ID », lettres et chiffres seulement).")
+        if not (camera.get("utilisateur") or "").strip():
+            raise ErreurCamera("Tuya : indiquez l'« Access ID » du projet.")
+        return f"Tuya (appareil {appareil[:4]}…{appareil[-4:]})"
 
     # --- Fichier vidéo : seulement un NOM de fichier (le dossier est imposé par la passerelle) ---
     if protocole == "fichier":
@@ -191,7 +196,15 @@ def construire_adresse(camera: dict, avec_identifiants: bool = True):
     else:
         schema = protocole                                       # rtsp, rtsps, rtmp
     partie_port = f":{port}" if port else ""
-    return f"{schema}://{ident}{hote}{partie_port}{_chemin_propre(camera.get('chemin') or '')}"
+    chemin = _chemin_propre(camera.get("chemin") or "")
+    if "{" in chemin:
+        # Sans identifiants demandés (affichage, image fixe) : le mot de passe du chemin est remplacé par des points
+        chemin = _remplir_chemin(chemin, camera.get("utilisateur") or "", (camera.get("mot_de_passe") or "") if avec_identifiants else "••••")
+    return f"{schema}://{ident}{hote}{partie_port}{chemin}"
+
+
+# « password=secret_channel=1 » (XMEye) ou « pwd=secret&… » : la valeur s'arrête à « _channel= », à « & » ou à la fin
+_MOT_DE_PASSE_DANS_CHEMIN = re.compile(r"(?i)(?<![a-z])(password|passwd|pwd)=.*?(?=_channel=|&|$)")
 
 
 def masquer(adresse) -> str:
@@ -206,6 +219,8 @@ def masquer(adresse) -> str:
         ident, hote = autorite.rsplit("@", 1)
         utilisateur = ident.split(":", 1)[0]
         autorite = f"{utilisateur}:••••@{hote}" if ":" in ident else f"{utilisateur}@{hote}"
+    # Mot de passe écrit DANS le chemin ou les paramètres (« password=…_channel=1 », « &pwd=… ») : masqué lui aussi
+    suite = _MOT_DE_PASSE_DANS_CHEMIN.sub(lambda m: f"{m.group(1)}=••••", suite)
     return f"{schema}://{autorite}{barre}{suite}"
 
 

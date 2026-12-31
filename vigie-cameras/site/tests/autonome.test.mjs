@@ -2,7 +2,7 @@
 // Lancement : node tests/autonome.test.mjs
 import assert from "node:assert/strict";
 import { PROTOCOLES_AUTONOMES, adresseAffichee, assemblerRecherche, classerAppareil, controlerStockage, creerPasserelleLocale, filtrerJournal, referenceAutonome, sourceDirect } from "../src/lib/autonome.js";
-import { decomposerFlux, enteteSecurite, lireAdresseMedia, lireErreur, lireProfils } from "../src/lib/onvifLocal.js";
+import { decomposerFlux, enteteSecurite, lireAdresseMedia, lireAdressePilotage, lireErreur, lireJetonPilotable, lirePositions, lireProfils } from "../src/lib/onvifLocal.js";
 import { niveauLisible, octetsLisibles, quotaEnMo, quotaPourSaisie } from "../src/lib/stockage.js";
 
 // ------------------------------------------------------------------ faux téléphone
@@ -177,6 +177,46 @@ const FICHE = { nom: "Portail", emplacement: "Entrée", protocole: "rtsp", fabri
   await assert.rejects(api("/onvif/flux", { methode: "POST", corps: { hote: "192.168.1.90", port: 80 } }), /refuse l'identifiant/);
   t.http = async () => { throw new Error("connexion refusée"); };
   await assert.rejects(api("/onvif/flux", { methode: "POST", corps: { hote: "192.168.1.90", port: 80 } }), /injoignable/);
+}
+
+// ------------------------------------------------------------------ pilotage ONVIF préparé par le site, ordres laissés à l'écran vidéo
+{
+  assert.equal(lireAdressePilotage("<tt:PTZ><tt:XAddr>http://10.9.9.9/onvif/ptz</tt:XAddr></tt:PTZ>"), "http://10.9.9.9/onvif/ptz");
+  assert.equal(lireAdressePilotage("<tt:Media><tt:XAddr>http://x/m</tt:XAddr></tt:Media>"), "");
+  assert.equal(lireJetonPilotable('<trt:Profiles token="a"><tt:Name>1</tt:Name></trt:Profiles><trt:Profiles token="b"><tt:PTZConfiguration token="z"/></trt:Profiles>'), "b");
+  assert.deepEqual(lirePositions('<tptz:Preset token="1"><tt:Name>Portail</tt:Name></tptz:Preset><tptz:Preset token="2"/>'), [{ jeton: "1", nom: "Portail" }, { jeton: "2", nom: "Position 2" }]);
+
+  const t = fauxTelephone();
+  const demandes = [];
+  // Fausse caméra motorisée : elle ne répond que sur le port 2020 (comme une TP-Link Tapo)
+  t.http = async (d) => {
+    demandes.push(d);
+    if (!d.url.includes(":2020/")) throw new Error("connexion refusée");
+    if (d.corps.includes("GetCapabilities")) return { statut: 200, corps: "<tt:Media><tt:XAddr>http://10.9.9.9/onvif/media</tt:XAddr></tt:Media><tt:PTZ><tt:XAddr>http://10.9.9.9/onvif/ptz</tt:XAddr></tt:PTZ>" };
+    if (d.corps.includes("GetProfiles")) return { statut: 200, corps: '<trt:Profiles token="mobile"><tt:PTZConfiguration token="z"/></trt:Profiles>' };
+    if (d.corps.includes("GetPresets")) return { statut: 200, corps: '<tptz:Preset token="1"><tt:Name>Portail</tt:Name></tptz:Preset>' };
+    return { statut: 500, corps: "" };
+  };
+  const api = creerPasserelleLocale(t.natif);
+  const fiche = { ...FICHE, pilotage: "onvif", mot_de_passe: "secret" };
+  // Essai du formulaire : le port est trouvé parmi les ports usuels, sans faire bouger la caméra
+  assert.deepEqual(await api("/pilotage/essayer", { methode: "POST", corps: fiche }), { port: 2020, positions: 1 });
+  assert.ok(demandes.every((d) => !d.corps.includes("ContinuousMove") && !d.corps.includes("secret")));
+  // Le direct reçoit de quoi piloter : adresse du service (hôte saisi + chemin annoncé), profil et positions
+  const c = await api("/cameras", { methode: "POST", corps: fiche });
+  assert.deepEqual([c.pilotage, c.pilotage_port], ["onvif", null]);
+  await api(`/cameras/${c.id}/ouvrir`, { methode: "POST" });
+  const ouverture = t.appels.findLast(([nom]) => nom === "direct.ouvrir")[1];
+  assert.deepEqual([ouverture.pilotage_service, ouverture.pilotage_jeton, ouverture.pilotage_positions], ["http://192.168.1.90:2020/onvif/ptz", "mobile", [{ jeton: "1", nom: "Portail" }]]);
+  // Caméra qui ne répond plus au pilotage : le direct s'ouvre quand même, avec un avertissement et sans flèches
+  t.http = async () => { throw new Error("connexion refusée"); };
+  await api(`/cameras/${c.id}`, { methode: "PUT", corps: { ...fiche, mot_de_passe: null } });
+  const r = await api(`/cameras/${c.id}/ouvrir`, { methode: "POST" });
+  assert.match(r.avertissement, /sans pilotage/);
+  assert.equal(t.appels.findLast(([nom]) => nom === "direct.ouvrir")[1].pilotage_service, undefined);
+  // Le téléphone seul ne pilote que par ONVIF ; les autres types demandent une passerelle
+  await assert.rejects(api("/cameras", { methode: "POST", corps: { ...fiche, pilotage: "hikvision" } }), /passerelle/);
+  assert.deepEqual(referenceAutonome().pilotages.map((p) => p.code), ["", "onvif"]);
 }
 
 // ------------------------------------------------------------------ journal : filtres, tri (vides en dernier), pagination, compteurs

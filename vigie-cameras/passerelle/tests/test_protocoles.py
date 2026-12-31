@@ -87,3 +87,28 @@ def test_reference_du_mode_decouverte_a_jour():
     import exporter_reference
     with open(exporter_reference.CHEMIN, encoding="utf-8") as f:
         assert f.read() == exporter_reference.contenu(), "Relancez : python exporter_reference.py"
+
+
+def test_identifiants_dans_le_chemin_xmeye():
+    # Caméras XMEye / iCSee : les identifiants sont écrits DANS le chemin (jokers du catalogue)
+    cam = {"protocole": "rtsp", "hote": "192.0.2.9", "port": 554, "utilisateur": "admin", "mot_de_passe": "s3_cr&t",
+           "chemin": "/user={utilisateur}_password={mot_de_passe}_channel=1_stream=0.sdp?real_stream"}
+    adresse = construire_adresse(cam)
+    assert "/user=admin_password=s3_cr%26t_channel=1_stream=0.sdp?real_stream" in adresse
+    # Affichage : le mot de passe n'apparaît NULLE PART (ni avant « @ », ni dans le chemin)
+    assert "s3_cr" not in masquer(adresse) and "password=••••_channel=1" in masquer(adresse)
+    assert "s3_cr" not in construire_adresse(cam, False)
+
+
+def test_catalogue_mondial_complet_et_coherent():
+    from catalogue import CONSEILS, FABRICANTS, conseil_pour
+    noms = [f["nom"] for f in FABRICANTS]
+    assert len(noms) >= 60 and len(set(noms)) == len(noms)                      # aucune marque en double
+    assert {f["region"] for f in FABRICANTS} == {"Amériques", "Europe", "Asie-Pacifique"}
+    for f in FABRICANTS:
+        assert f["principal"].startswith("/") and f["secondaire"].startswith("/") and 1 <= f["port"] <= 65535
+        assert f["pilotage"] in ("", "onvif", "hikvision", "dahua", "axis", "foscam")
+    # Marques « nuage » : un conseil, jamais un faux positif sur un mot voisin
+    assert "Tuya" in conseil_pour("Smart Life") and "partenaires" in conseil_pour("Ring")
+    assert conseil_pour("Monitoring") == "" and conseil_pour("Hikvision") == "" and conseil_pour("") == ""
+    assert all(c["acces"] in ("api", "partenaires", "reglage", "aucun") for c in CONSEILS)
