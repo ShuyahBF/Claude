@@ -1,6 +1,6 @@
 // Test de la logique de la recherche sur le réseau (src/lib/reseau.js) : fusion ONVIF + sondage, tri, fiche pré-remplie.
 import assert from "node:assert/strict";
-import { bilanRecherche, comparerAdresses, ficheDepuisAppareil, fusionner, libelleAppareil, ligneManuelle, selectionnable, trierAppareils } from "../src/lib/reseau.js";
+import { bilanRecherche, comparerAdresses, ficheDepuisAppareil, fusionner, libelleAppareil, ligneManuelle, selectionnable, trierAppareils, diagnosticPorts } from "../src/lib/reseau.js";
 import REFERENCE from "../src/lib/demoReference.js";
 
 // Le réseau de l'essai : une caméra ONVIF aussi vue par le sondage, une caméra Xiaomi sans ONVIF, un téléphone, la box
@@ -49,4 +49,15 @@ assert.ok(dahua.fabricant === "Dahua" && dahua.chemin.startsWith("/cam/realmonit
 // « TP-Link » : deux fabricants connus commencent ainsi (Tapo, VIGI) → on ne choisit pas à la place de l'utilisateur
 assert.equal(ficheDepuisAppareil({ hote: "192.168.1.21", marque: "TP-Link", ports: [] }, REFERENCE.fabricants).fabricant, "TP-Link");
 assert.equal(ficheDepuisAppareil({ hote: "192.168.1.22", marque: "", ports: [] }, REFERENCE.fabricants).nom, "Caméra 192.168.1.22");
+// Ports affichés sous l'adresse, et ce qu'ils disent du flux local
+const ligne = (ports, plus = {}) => ({ hote: "192.0.2.10", ports, onvif: false, manuelle: false, type: "", ...plus });
+assert.deepEqual(diagnosticPorts(ligne([554, 80])), { ports: "Ports : 80, 554", texte: "Flux local probable", ton: "oui" });
+assert.equal(diagnosticPorts(ligne([34567])).ton, "oui");
+assert.equal(diagnosticPorts(ligne([8899])).texte, "Flux local possible");
+assert.equal(diagnosticPorts(ligne([80])).texte, "Flux local incertain");
+assert.deepEqual(diagnosticPorts(ligne([])), { ports: "Aucun port de caméra ouvert", texte: "Pas de flux local détecté", ton: "non" });
+assert.equal(diagnosticPorts(ligne([], { onvif: true })).texte, "Flux local : oui (ONVIF)");
+assert.equal(diagnosticPorts(ligne([80], { type: "Routeur / box" })), null);
+assert.equal(diagnosticPorts(ligne([], { manuelle: true })), null);
+
 console.log("reseau : OK");

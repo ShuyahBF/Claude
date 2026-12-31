@@ -7,7 +7,7 @@ import Picto from "@/components/Picto";
 import ThTri from "@/components/ThTri";
 import { useToast } from "@/components/Toast";
 import { MODE_AUTONOME, MODE_DEMO, api } from "@/lib/api";
-import { bilanRecherche, ficheDepuisAppareil, fusionner, libelleAppareil, ligneManuelle, selectionnable, trierAppareils } from "@/lib/reseau";
+import { bilanRecherche, diagnosticPorts, ficheDepuisAppareil, fusionner, libelleAppareil, ligneManuelle, selectionnable, trierAppareils } from "@/lib/reseau";
 
 // Recherche des caméras du réseau, en TROIS temps (règle des imports) : 1. chercher, 2. cocher, 3. importer.
 // La recherche réunit DEUX méthodes de la passerelle :
@@ -162,13 +162,23 @@ export default function FenetreReseau({ reference, onFermer, onImportees }) {
                 <tbody>
                   {affichees.map((l) => {
                     const peut = selectionnable(l);
+                    const diag = diagnosticPorts(l);
                     return (
                       <tr key={l.hote} aria-selected={!!cochees[l.hote] && peut} onClick={() => basculer(l)} className={peut ? "" : "!cursor-default text-slate-500"}>
                         <td>
                           <input type="checkbox" className="h-4 w-4 accent-primary" checked={!!cochees[l.hote] && peut} disabled={!peut} onChange={() => basculer(l)} onClick={(e) => e.stopPropagation()}
                             aria-label={peut ? `Importer ${l.hote}` : `${l.hote} n'est pas une caméra`} />
                         </td>
-                        <td className="whitespace-nowrap font-mono">{l.hote}{l.onvif || l.manuelle ? `:${l.port}` : ""}</td>
+                        <td className="whitespace-nowrap">
+                          <span className="font-mono">{l.hote}{l.onvif || l.manuelle ? `:${l.port}` : ""}</span>
+                          {/* Sous l'adresse : visible sur un téléphone sans faire défiler le tableau */}
+                          {diag && (
+                            <>
+                              {diag.ports && <div className="text-xs text-slate-600">{diag.ports}</div>}
+                              <div className={`text-xs font-semibold ${{ oui: "text-emerald-700", "peut-etre": "text-amber-700", non: "text-slate-500" }[diag.ton]}`}>{diag.texte}</div>
+                            </>
+                          )}
+                        </td>
                         <td>
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span>{libelleAppareil(l) || <span className="text-slate-400">—</span>}</span>
@@ -197,7 +207,9 @@ export default function FenetreReseau({ reference, onFermer, onImportees }) {
                 </tbody>
               </table>
             </div>
-            <p className="mt-2 text-xs text-slate-600">Le type est une estimation. Caméra <b>ONVIF</b> : cochez-la puis importez. Caméra sans ONVIF : crayon « Créer la fiche », avec l'adresse et le fabricant déjà remplis.</p>
+            <p className="mt-2 text-xs text-slate-600">Sous chaque adresse : les ports ouverts et ce qu'ils disent du flux local. « Pas de flux local détecté » = la vidéo passe
+              sans doute par les serveurs du fabricant, ou le flux local est à activer dans son application. Une caméra sur batterie endormie peut ne pas apparaître.
+              Le type est une estimation. Caméra <b>ONVIF</b> : cochez-la puis importez. Caméra sans ONVIF : crayon « Créer la fiche », avec l'adresse et le fabricant déjà remplis.</p>
           </>
         )}
       </div>
