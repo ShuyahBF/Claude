@@ -23,6 +23,7 @@ import httpx
 import numpy as np
 
 import onvif
+import tuya
 from detection import Detecteurs, decouper, dessiner
 from protocoles import ErreurCamera, construire_adresse, decomposer_flux, hote_propre
 from stockage import Stockage
@@ -229,12 +230,16 @@ def ouvrir_source(camera: dict, dossier_videos: str, depot: DepotTelephones = No
             fiche = {**decomposer_flux(resultat["profils"][0]["flux"]),
                      "utilisateur": camera.get("utilisateur"), "mot_de_passe": camera.get("mot_de_passe")}
             return SourceVideo(construire_adresse(fiche))
+        if protocole == "tuya":
+            # Tuya / Smart Life : le service officiel de Tuya donne une adresse de flux TEMPORAIRE, redemandée à chaque connexion
+            construire_adresse(camera)                             # contrôle de la fiche : lève ErreurCamera si incomplète
+            return SourceVideo(tuya.adresse_flux(camera))
         if protocole == "instantane":
             return SourceInstantane(construire_adresse(camera, False), camera.get("utilisateur") or "", camera.get("mot_de_passe") or "")
         if protocole == "fichier":
             return SourceVideo(os.path.join(dossier_videos, construire_adresse(camera)), fichier=True)
         return SourceVideo(construire_adresse(camera))
-    except (ErreurCamera, onvif.ErreurOnvif) as e:
+    except (ErreurCamera, onvif.ErreurOnvif, tuya.ErreurTuya) as e:
         raise ErreurFlux(str(e)) from e
 
 

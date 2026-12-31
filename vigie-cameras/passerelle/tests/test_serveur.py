@@ -278,3 +278,54 @@ def test_trouver_le_reglage_exige_la_connexion_et_explique_l_echec(client, conne
     monkeypatch.setattr(serveur.modeles, "trouver", lambda *a, **k: {"fiche": None, "essais": 7})
     r = connecte.post("/api/cameras/trouver", json={"hote": "192.0.2.9", "marque": "Xiaomi"})
     assert r.status_code == 404 and "Mi Home" in r.json()["detail"] and "7 essais" in r.json()["detail"]
+
+
+def test_pilotage_par_l_api(connecte, monkeypatch):
+    """Fiche avec pilotage, pavé du direct (bouger / arrêter / aller), arrêt d'office, et fiche Tuya contrôlée."""
+    import time
+
+    import pilotage
+
+    ordres = []
+
+    class FauxPilote:
+        def preparer(self): ordres.append("preparer")
+        def bouger(self, pan, tilt, zoom): ordres.append(("bouger", pan, tilt, zoom))
+        def arreter(self): ordres.append("arreter")
+        def positions(self): return [{"jeton": "1", "nom": "Portail"}]
+        def aller(self, position): ordres.append(("aller", position))
+        def fermer(self): ordres.append("fermer")
+
+    monkeypatch.setattr(pilotage, "creer", lambda camera, hote: (FauxPilote(), 2020))
+    fiche = {"nom": "Dôme", "protocole": "rtsp", "hote": "192.0.2.20", "port": 554, "chemin": "/stream1", "pilotage": "onvif"}
+    camera = connecte.post("/api/cameras", json=fiche).json()
+    assert camera["pilotage"] == "onvif" and camera["pilotage_port"] is None
+    ident = camera["id"]
+    assert connecte.get(f"/api/cameras/{ident}/pilotage").json() == {"type": "onvif", "positions": [{"jeton": "1", "nom": "Portail"}]}
+    assert connecte.post(f"/api/cameras/{ident}/pilotage", json={"action": "bouger", "pan": 1}).status_code == 200
+    assert connecte.post(f"/api/cameras/{ident}/pilotage", json={"action": "arreter"}).status_code == 200
+    assert connecte.post(f"/api/cameras/{ident}/pilotage", json={"action": "aller", "position": "1"}).status_code == 200
+    assert ordres[-3:] == [("bouger", 1.0, 0.0, 0.0), "arreter", ("aller", "1")]
+    # Refus : ordre inconnu, vitesse hors bornes, type de pilotage inconnu, webcam USB « pilotée »
+    assert connecte.post(f"/api/cameras/{ident}/pilotage", json={"action": "danser"}).status_code == 422
+    assert connecte.post(f"/api/cameras/{ident}/pilotage", json={"action": "bouger", "pan": 5}).status_code == 422
+    assert connecte.post("/api/cameras", json={**fiche, "pilotage": "magie"}).status_code == 422
+    assert connecte.post("/api/cameras", json={"nom": "W", "protocole": "usb", "chemin": "0", "pilotage": "onvif"}).status_code == 422
+    # Essai du formulaire : rend le port trouvé
+    assert connecte.post("/api/pilotage/essayer", json={**fiche, "nom": ""}).json() == {"port": 2020, "positions": 1}
+    # Caméra sans pilotage : rien à piloter, jamais d'erreur à l'ouverture du direct
+    fixe = connecte.post("/api/cameras", json={**fiche, "nom": "Fixe", "pilotage": ""}).json()
+    assert connecte.get(f"/api/cameras/{fixe['id']}/pilotage").json() == {"type": "", "positions": []}
+    # Modifier la fiche referme le pilote gardé en mémoire
+    connecte.put(f"/api/cameras/{ident}", json={**fiche, "pilotage_port": 8899})
+    assert "fermer" in ordres
+    # La référence du formulaire donne les listes finies (pilotages, centres Tuya, conseils de marques)
+    ref = connecte.get("/api/reference").json()
+    assert [p["code"] for p in ref["pilotages"]][:2] == ["", "onvif"] and len(ref["fabricants"]) >= 60
+    assert any(c["hote"] == "openapi.tuyaeu.com" for c in ref["centres_tuya"]) and ref["conseils"]
+    # Fiche Tuya : centre de données hors liste refusé ; fiche correcte acceptée, secret jamais rendu
+    tuya_ok = {"nom": "Salon", "protocole": "tuya", "hote": "openapi.tuyaeu.com", "chemin": "bf12345678abcdef", "utilisateur": "idprojet", "mot_de_passe": "secretprojet"}
+    assert connecte.post("/api/cameras", json={**tuya_ok, "hote": "exemple.invalid"}).status_code == 422
+    r = connecte.post("/api/cameras", json=tuya_ok).json()
+    assert r["adresse"] == "Tuya (appareil bf12…cdef)" and "secretprojet" not in str(r)
+    time.sleep(0.05)

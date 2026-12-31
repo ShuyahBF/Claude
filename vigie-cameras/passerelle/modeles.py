@@ -14,24 +14,17 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Callable, List, Optional
 
-from protocoles import FABRICANTS
+from catalogue import FABRICANTS, conseil_pour  # noqa: F401 — conseil_pour est appelé par serveur.py (modeles.conseil_pour)
 
 # Chemins RTSP « génériques » : OEM chinois (XMEye, Hisilicon, Anyka…), marques bon marché.
 CHEMINS_GENERIQUES = [
     "/Streaming/Channels/101", "/stream1", "/live/ch00_0", "/11", "/1", "/h264", "/live.sdp", "/onvif1",
-    "/cam/realmonitor?channel=1&subtype=0", "/user=admin_password=_channel=1_stream=0.sdp?real_stream",
+    "/cam/realmonitor?channel=1&subtype=0", "/user={utilisateur}_password={mot_de_passe}_channel=1_stream=0.sdp?real_stream",
     "/live/main", "/ch0_0.h264", "/av0_0", "/videoMain", "/media/video1", "/h264_stream", "/MediaInput/h264",
     "/12", "/stream2", "/live1.sdp",
 ]
 PORTS_RTSP = [554, 8554, 88, 10554]
 PORTS_ONVIF = [2020, 80, 8000, 8899]          # 2020 = TP-Link Tapo ; 8899 = nombreuses caméras chinoises
-
-# Marques dont le flux n'est PAS du RTSP ordinaire : conseil affiché au lieu d'un essai inutile
-CONSEILS = {
-    "xiaomi": "Les caméras Xiaomi n'ouvrent en général pas de flux standard : elles passent par le nuage Xiaomi. Cherchez dans l'application Mi Home une option « RTSP » (certains modèles l'ont) ; sinon une passerelle go2rtc est nécessaire.",
-    "imilab": "Les caméras Imilab suivent le principe Xiaomi : activez l'option RTSP dans leur application si elle existe.",
-}
-
 
 def _marque_connue(marque: str) -> Optional[dict]:
     """Retrouve le fabricant du référentiel dont le nom commence comme la marque reconnue (« TP-Link » → « TP-Link Tapo »)."""
@@ -43,12 +36,6 @@ def _marque_connue(marque: str) -> Optional[dict]:
         if nom.startswith(m) or m.startswith(nom.split(" ")[0]):
             return f
     return None
-
-
-def conseil_pour(marque: str) -> str:
-    """Phrase d'avertissement propre à une marque, sinon vide."""
-    m = (marque or "").strip().lower()
-    return next((t for cle, t in CONSEILS.items() if cle in m), "")
 
 
 def candidats(marque: str = "", ports: Optional[List[int]] = None) -> List[dict]:
